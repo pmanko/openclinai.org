@@ -4,6 +4,10 @@ This prepares a fresh local OpenMRS instance with the HIV dataset, ChartSearchAI
 and [seven evaluation accounts](chartsearch-research/accounts.json). The
 validation harness runs experiments afterward; it does not install this stack.
 
+Prepared resets without indexing and named local baselines are proposed in the
+[baseline roadmap](../specs/prepared-research-baselines-roadmap.md). They are not
+yet delivered; the commands below describe the current setup.
+
 ## First Setup
 
 Start from the recursive umbrella checkout described in the [README](../README.md#workspace-checkout).
@@ -91,6 +95,16 @@ overrides; without overrides it uses the local demo login.
 
 Stop with `make local-stack-down`. Startup retains the loaded data; repeat
 `make chartsearch-research-setup` only when you want to reload the HIV baseline.
+
+Research setup selects Elasticsearch for QueryStore before OpenMRS starts after
+the HIV import. MariaDB remains the clinical database, not the selected search
+store. Normal startup retains this selection and the existing index.
+
+To correct an earlier installation that indexed into MySQL, run
+`make chartsearch-backend BACKEND=elasticsearch`. This restarts OpenMRS and builds
+the Elasticsearch index without importing or changing clinical records. Allow
+indexing to finish before evaluation. Prepared-index reuse is still pending;
+do not use raw Elasticsearch data-directory copies as a cache.
 
 These are the only full-environment setup and start/stop commands. Fresh setup
 uses the same startup path. Focused component build/configuration commands remain

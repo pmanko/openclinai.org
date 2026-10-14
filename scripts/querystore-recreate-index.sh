@@ -29,6 +29,16 @@ ES_URL="${QUERYSTORE_ES_URL:-http://localhost:${QUERYSTORE_ES_PORT:-9200}}"
 QUERYSTORE_OMOD_PROVENANCE="${ROOT}/artifacts/chartsearchai-local/module-provenance/querystore-1.0.0-SNAPSHOT.omod.provenance.json"
 DEPLOYED_QUERYSTORE_PROVENANCE="${ROOT}/artifacts/chartsearchai-local/deployed-querystore-omod.json"
 
+# This command resets Elasticsearch only. Refuse before touching either store.
+selected_backend="$(docker exec "${DB_CONTAINER}" mariadb \
+  --user="${DB_USER}" --password="${DB_PASSWORD}" "${DB_NAME}" \
+  --batch --skip-column-names -e \
+  "SELECT property_value FROM global_property WHERE property='querystore.backend'")"
+if [[ "${selected_backend}" != "elasticsearch" ]]; then
+  echo "ERROR: QueryStore is not configured for Elasticsearch. Run 'make chartsearch-backend BACKEND=elasticsearch' first." >&2
+  exit 1
+fi
+
 echo "==> clearing cached Querystore module files before restart"
 docker exec "${BACKEND}" sh -c \
   'rm -rf /openmrs/data/.openmrs-lib-cache/querystore'

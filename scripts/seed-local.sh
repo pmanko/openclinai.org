@@ -97,6 +97,14 @@ else
     --user=root --password="$DB_ROOT_PASS" --default-character-set=utf8mb4 "$TARGET_DB" < "$DUMP"
 fi
 
+# The umbrella uses Elasticsearch, independently of QueryStore's module default.
+# Set it before module startup; indexing starts explicitly after asset configuration.
+docker exec "$DB_CONTAINER" mariadb --user=root --password="$DB_ROOT_PASS" "$TARGET_DB" -e "
+  INSERT INTO global_property (property, property_value, uuid)
+    VALUES ('querystore.backend', 'elasticsearch', UUID()),
+           ('querystore.bootstrap.autostart', 'false', UUID())
+    ON DUPLICATE KEY UPDATE property_value=VALUES(property_value);"
+
 echo "    restored. row counts (sample):"
 docker exec "$DB_CONTAINER" mariadb --user=root --password="$DB_ROOT_PASS" "$TARGET_DB" -e "
   SELECT 'patient' AS tbl, COUNT(*) AS rows_ct FROM patient
