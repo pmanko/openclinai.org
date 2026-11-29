@@ -87,8 +87,11 @@ from `make review` through `make run-eval` (`scripts/run-eval.py`, delegating to
 `harness-cli validate run`, `harness-cli validate judge`, and `harness-cli validate report`).
 `make run-eval` runs the harness on `SET` (default `full-default`) against the set's arms,
 optionally scores blind multi-judge sessions via `harness/validate/judge_runner.py`, and
-emits a pure `v2` JSON report packet (`run-summary.json`, `report-data.json`,
-`dashboard-data.json`). `PROFILES=` adds arms from the profiles the Hub
+stores one copy of each captured chart per run, and emits a pure `v2` JSON report packet (`run-summary.json`, `report-data.json`,
+`dashboard-data.json`). To score a saved packet again, run `make run-eval REJUDGE=<run_dir>`.
+A pending human pass keeps its input folders in the packet’s `judge-work/` directory.
+Rerun the same command after supplying the verdicts. Completed sessions release their temporary inputs.
+`PROFILES=` adds arms from the profiles the Hub
 advertises at run time (read from ChartSearchAI's `/models`, the same list the picker
 shows), so a team or validated profile becomes an arm by being published on the Hub,
 never by editing a list here. Use `python3 scripts/preview-report.py <run_dir>` for local
