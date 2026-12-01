@@ -69,6 +69,7 @@
       <nav class="doc-toc" aria-label="On this page">
         <p class="doc-toc-title">System</p>
         <ol>
+          <li><a href="#logic-model">Logic model &amp; lifecycle</a></li>
           <li><a href="#system-topology">Services &amp; networks</a></li>
           <li><a href="#pilot-architecture">Request pipeline</a></li>
           <li><a href="#worked-query-example">Request trace</a></li>
@@ -123,6 +124,7 @@
           <details class="doc-toc-mobile">
             <summary>On this page</summary>
             <ol>
+              <li><a href="#logic-model">Logic model &amp; lifecycle</a></li>
               <li><a href="#system-topology">Services &amp; networks</a></li>
               <li><a href="#pilot-architecture">Request pipeline</a></li>
               <li><a href="#worked-query-example">Request trace</a></li>
@@ -140,9 +142,198 @@
           </details>
         </section>
 
+        <!-- SYSTEM LOGIC MODEL & LIFECYCLE -->
+        <section class="strategy-section" id="logic-model" tabindex="-1" aria-labelledby="logic-model-heading">
+          <p class="section-kicker">Part 1 &middot; System Logic Model</p>
+          <h2 id="logic-model-heading">Platform ownership, shared backend, and client lifecycle</h2>
+          <p>
+            WA Health Summary operates as <strong>one unified clinical platform</strong> rather than separate web and mobile systems. A permanent core foundation owns patient identity, per-user FHIR R4 authorization, linked clinical and patient-authored datasets, encrypted SMART Health Links sharing, and the canonical SvelteKit web application (<code>uwcirg/shl-ips</code>). A permanent stateless AI middleware service (<code>wahs-engine</code>) powers question answering across routes without holding database or administrative credentials. Beside the canonical web app, a thin mobile UX and evaluation surface (<code>wahs-mobile-frontend</code>) runs against the exact same identity provider, FHIR repository, sharing server, and AI engine so mobile interaction flows and clinical evaluations can advance in parallel before converging into <code>shl-ips</code>.
+          </p>
+
+          <figure class="audit-arch-figure">
+            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="WAHS system logic model, architectural boundaries, and frontend convergence diagram">
+              <svg class="audit-arch-svg" viewBox="0 0 960 550" role="img" aria-labelledby="wahs-logic-model-title wahs-logic-model-desc" xmlns="http://www.w3.org/2000/svg">
+                <title id="wahs-logic-model-title">WA Health Summary system logic model: permanent shared platform, stateless AI engine, and converging client surfaces</title>
+                <desc id="wahs-logic-model-desc">Three-layer architectural boundary diagram. At the bottom, the permanent shared clinical and identity platform holds Keycloak 26 OIDC, fhir-auth (uwcirg/jwt-proxy), HAPI FHIR R4 with MasterPatient and linked clinic and patient-story datasets, and smart.health.links-server. In the middle, wahs-engine serves as permanent stateless AI middleware behind /api/health-chat and /api/chat, forwarding the caller's Keycloak bearer token through fhir-auth, running deterministic three-tier condensation and enrichers, and returning [N], [P], and [K] citations with HL7 AI-Provenance. At the top left, the canonical SvelteKit web app (uwcirg/shl-ips) is marked as the permanent frontend target. At the top right, inside a dashed amber boundary marked temporary and retireable, wahs-mobile-frontend implements the MHCID mobile interaction flow on top of the exact same Keycloak, FHIR, SHL, and wahs-engine services, with a convergence arrow showing validated mobile UX patterns merging into shl-ips.</desc>
+                <defs>
+                  <marker id="arr-lm-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
+                  </marker>
+                  <marker id="arr-lm-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0f766e" />
+                  </marker>
+                  <marker id="arr-lm-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#d97706" />
+                  </marker>
+                </defs>
+
+                <!-- TOP LEFT: CANONICAL WEB APP (PERMANENT FRONTEND) -->
+                <rect x="16" y="16" width="426" height="186" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.2" />
+                <rect x="26" y="24" width="406" height="32" rx="8" fill="#0f766e" />
+                <text x="36" y="44" fill="#ffffff" font-size="10.8" font-weight="700">CANONICAL WEB APP (uwcirg/shl-ips)</text>
+                <rect x="292" y="30" width="132" height="20" rx="10" fill="#ccfbf1" />
+                <text x="358" y="43.5" text-anchor="middle" fill="#115e59" font-size="9" font-weight="700">PERMANENT FRONTEND</text>
+
+                <rect x="26" y="64" width="406" height="128" rx="8" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+                <text x="229" y="84" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">SvelteKit Health Summary &amp; Record Workspace</text>
+                <text x="229" y="103" text-anchor="middle" fill="#475569" font-size="10.5">SMART clinic &amp; pharmacy imports, IPS curation, QR sharing</text>
+                <text x="229" y="120" text-anchor="middle" fill="#475569" font-size="10.5">Patient-authored notes, care goals, care needs &amp; flags</text>
+                <text x="229" y="137" text-anchor="middle" fill="#475569" font-size="10.5">Server routes: /api/health-chat &amp; /api/chat &rarr; wahs-engine</text>
+                <rect x="38" y="150" width="382" height="30" rx="6" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.2" />
+                <text x="229" y="169" text-anchor="middle" fill="#0f766e" font-size="10.2" font-weight="700">Long-term production UI (desktop &amp; responsive mobile)</text>
+
+                <!-- CENTER CONVERGENCE BRIDGE (MOBILE UX -> SHL-IPS) -->
+                <rect x="445" y="68" width="70" height="40" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.3" />
+                <text x="480" y="85" text-anchor="middle" fill="#92400e" font-size="9.2" font-weight="700">UX patterns</text>
+                <text x="480" y="98" text-anchor="middle" fill="#92400e" font-size="9.2" font-weight="700">converge</text>
+                <line x1="516" y1="124" x2="446" y2="124" stroke="#d97706" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-lm-amber)" />
+
+                <!-- TOP RIGHT: PARALLEL MOBILE UX & EVALUATION LAYER (TEMPORARY / RETIREABLE) -->
+                <rect x="518" y="16" width="426" height="186" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2.4" stroke-dasharray="8 5" />
+                <rect x="528" y="24" width="406" height="32" rx="8" fill="#b45309" />
+                <text x="538" y="44" fill="#ffffff" font-size="10.6" font-weight="700">MOBILE UX LAYER (wahs-mobile-frontend)</text>
+                <rect x="788" y="30" width="138" height="20" rx="10" fill="#fef3c7" />
+                <text x="857" y="43.5" text-anchor="middle" fill="#78350f" font-size="9" font-weight="700">TEMPORARY / RETIREABLE</text>
+
+                <rect x="528" y="64" width="406" height="128" rx="8" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" />
+                <text x="731" y="84" text-anchor="middle" fill="#78350f" font-size="12" font-weight="700">MHCID Mobile Flow Prototype (React UI + Thin BFF)</text>
+                <text x="731" y="103" text-anchor="middle" fill="#475569" font-size="10.5">Zero separate database, user directory, or clinical rules</text>
+                <text x="731" y="120" text-anchor="middle" fill="#475569" font-size="10.5">Reads &amp; writes the exact same MasterPatient FHIR datasets</text>
+                <text x="731" y="137" text-anchor="middle" fill="#475569" font-size="10.5">Enables parallel usability &amp; clinical evaluation</text>
+                <rect x="540" y="150" width="382" height="30" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2" />
+                <text x="731" y="169" text-anchor="middle" fill="#92400e" font-size="10.2" font-weight="700">Retires as validated mobile UX converges into shl-ips</text>
+
+                <!-- OUTER VERTICAL CHANNELS: DIRECT OIDC / FHIR / SHL TO SHARED PLATFORM -->
+                <line x1="96" y1="202" x2="96" y2="408" stroke="#0f766e" stroke-width="2" marker-end="url(#arr-lm-teal)" />
+                <rect x="20" y="286" width="152" height="42" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.3" />
+                <text x="96" y="303" text-anchor="middle" fill="#115e59" font-size="9.8" font-weight="700">Direct OIDC, FHIR R4</text>
+                <text x="96" y="318" text-anchor="middle" fill="#0f766e" font-size="9.6">&amp; SHL JWE reads/writes</text>
+
+                <line x1="864" y1="202" x2="864" y2="408" stroke="#0f766e" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-lm-teal)" />
+                <rect x="788" y="286" width="152" height="42" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.3" />
+                <text x="864" y="303" text-anchor="middle" fill="#115e59" font-size="9.8" font-weight="700">Same OIDC, FHIR R4</text>
+                <text x="864" y="318" text-anchor="middle" fill="#0f766e" font-size="9.6">&amp; SHL JWE endpoints</text>
+
+                <!-- INNER VERTICAL ARROWS: BOTH CLIENTS -> WAHS-ENGINE -->
+                <line x1="250" y1="202" x2="250" y2="240" stroke="#4b2e83" stroke-width="2" marker-end="url(#arr-lm-purple)" />
+                <text x="258" y="225" fill="#4b2e83" font-size="9.8" font-weight="700">/api/health-chat &amp; /api/chat (JWT)</text>
+
+                <line x1="710" y1="202" x2="710" y2="240" stroke="#4b2e83" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-lm-purple)" />
+                <text x="702" y="225" text-anchor="end" fill="#4b2e83" font-size="9.8" font-weight="700">/api/chat &amp; preview (same JWT)</text>
+
+                <!-- MIDDLE LAYER: SHARED STATELESS AI ENGINE (PERMANENT AI MIDDLEWARE) -->
+                <rect x="184" y="242" width="592" height="130" rx="12" fill="#fcfaff" stroke="#4b2e83" stroke-width="2.2" />
+                <rect x="194" y="250" width="572" height="32" rx="8" fill="#4b2e83" />
+                <text x="206" y="270" fill="#ffffff" font-size="11" font-weight="700">SHARED STATELESS AI ENGINE (wahs-engine)</text>
+                <rect x="592" y="256" width="166" height="20" rx="10" fill="#ede9fe" />
+                <text x="675" y="269.5" text-anchor="middle" fill="#4b2e83" font-size="9" font-weight="700">PERMANENT AI MIDDLEWARE</text>
+
+                <rect x="194" y="290" width="182" height="72" rx="7" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.3" />
+                <text x="285" y="309" text-anchor="middle" fill="#24133f" font-size="11" font-weight="700">Per-User Auth Only</text>
+                <text x="285" y="326" text-anchor="middle" fill="#475569" font-size="10">Zero HAPI DB/admin creds</text>
+                <text x="285" y="341" text-anchor="middle" fill="#475569" font-size="10">Forwards caller Bearer JWT</text>
+                <text x="285" y="355" text-anchor="middle" fill="#64748b" font-size="9.8">Single-patient scope guard</text>
+
+                <rect x="389" y="290" width="182" height="72" rx="7" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.3" />
+                <text x="480" y="309" text-anchor="middle" fill="#24133f" font-size="11" font-weight="700">Deterministic Context</text>
+                <text x="480" y="326" text-anchor="middle" fill="#475569" font-size="10">3-tier FHIR condensation</text>
+                <text x="480" y="341" text-anchor="middle" fill="#475569" font-size="10">Warm Region 1 prefix cache</text>
+                <text x="480" y="355" text-anchor="middle" fill="#64748b" font-size="9.8">Bounded suffix enrichers</text>
+
+                <rect x="584" y="290" width="182" height="72" rx="7" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.3" />
+                <text x="675" y="309" text-anchor="middle" fill="#24133f" font-size="11" font-weight="700">Grounded Generation</text>
+                <text x="675" y="326" text-anchor="middle" fill="#475569" font-size="10">OpenAI /v1 &rarr; Gemma 4 GPU</text>
+                <text x="675" y="341" text-anchor="middle" fill="#475569" font-size="10">[N] [P] [K] citation_map</text>
+                <text x="675" y="355" text-anchor="middle" fill="#64748b" font-size="9.8">HL7 AI-Provenance envelope</text>
+
+                <!-- CENTER ARROW: WAHS-ENGINE -> FHIR-AUTH / HAPI FHIR -->
+                <line x1="480" y1="372" x2="480" y2="408" stroke="#0f766e" stroke-width="2.2" marker-end="url(#arr-lm-teal)" />
+                <text x="490" y="394" fill="#115e59" font-size="9.8" font-weight="700">Paged $everything via fhir-auth (caller Bearer JWT)</text>
+
+                <!-- BOTTOM LAYER: CORE PRODUCTION CLINICAL & IDENTITY PLATFORM -->
+                <rect x="16" y="410" width="928" height="126" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.2" />
+                <rect x="26" y="418" width="908" height="32" rx="8" fill="#115e59" />
+                <text x="38" y="438" fill="#ffffff" font-size="11" font-weight="700">SHARED CLINICAL &amp; IDENTITY PLATFORM (SINGLE SOURCE OF TRUTH)</text>
+                <rect x="752" y="424" width="174" height="20" rx="10" fill="#ccfbf1" />
+                <text x="839" y="437.5" text-anchor="middle" fill="#115e59" font-size="9" font-weight="700">PERMANENT FOUNDATION</text>
+
+                <rect x="26" y="458" width="215" height="68" rx="7" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+                <text x="133.5" y="477" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">Keycloak 26 OIDC (wahs)</text>
+                <text x="133.5" y="494" text-anchor="middle" fill="#475569" font-size="10">Single patient identity (sub)</text>
+                <text x="133.5" y="510" text-anchor="middle" fill="#64748b" font-size="9.8">One login across web &amp; mobile</text>
+
+                <rect x="257" y="458" width="215" height="68" rx="7" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+                <text x="364.5" y="477" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">fhir-auth (uwcirg/jwt-proxy)</text>
+                <text x="364.5" y="494" text-anchor="middle" fill="#475569" font-size="10">Validates Keycloak Bearer JWT</text>
+                <text x="364.5" y="510" text-anchor="middle" fill="#64748b" font-size="9.8">Per-user FHIR security policy</text>
+
+                <rect x="488" y="458" width="215" height="68" rx="7" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+                <text x="595.5" y="477" text-anchor="middle" fill="#0f766e" font-size="11" font-weight="700">HAPI FHIR R4 + PostgreSQL</text>
+                <text x="595.5" y="494" text-anchor="middle" fill="#475569" font-size="10">MasterPatient + clinic imports</text>
+                <text x="595.5" y="510" text-anchor="middle" fill="#64748b" font-size="9.8">Shared patient-story &amp; flags</text>
+
+                <rect x="719" y="458" width="215" height="68" rx="7" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+                <text x="826.5" y="477" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">smart.health.links-server</text>
+                <text x="826.5" y="494" text-anchor="middle" fill="#475569" font-size="10">Encrypted JWE summary blobs</text>
+                <text x="826.5" y="510" text-anchor="middle" fill="#64748b" font-size="9.8">shlink:/ manifests &amp; QR sharing</text>
+              </svg>
+            </div>
+            <div class="audit-arch-legend" aria-label="Diagram boundary legend">
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#0f766e;"></span>Permanent clinical platform &amp; canonical web app (<code>uwcirg/shl-ips</code>)</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#4b2e83;"></span>Permanent stateless AI middleware (<code>wahs-engine</code>)</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#fef3c7; border:1.5px dashed #d97706;"></span>Temporary mobile UX &amp; evaluation surface (<code>wahs-mobile-frontend</code>, converges into <code>shl-ips</code>)</span>
+            </div>
+            <figcaption>
+              <strong>Single backend, converging frontends:</strong> Any record imported in <code>shl-ips</code> or personal note saved in <code>wahs-mobile-frontend</code> writes to the same authorized <code>MasterPatient</code> dataset graph in HAPI FHIR R4 and is immediately reflected in both interfaces and in <code>wahs-engine</code>.
+            </figcaption>
+          </figure>
+
+          <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Architectural ownership and component lifecycle">
+            <table class="strategy-table">
+              <thead>
+                <tr>
+                  <th style="width:24%;">Architectural boundary</th>
+                  <th style="width:24%;">Components</th>
+                  <th style="width:18%;">Lifecycle status</th>
+                  <th style="width:34%;">Ownership &amp; convergence role</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Core clinical &amp; identity infrastructure</strong></td>
+                  <td>Keycloak 26, <code>fhir-auth</code> (<code>uwcirg/jwt-proxy</code>), HAPI FHIR R4, PostgreSQL, <code>smart.health.links-server</code></td>
+                  <td><span class="safe-pill">Permanent foundation</span></td>
+                  <td>Single source of truth for OIDC identity, per-user FHIR access control, linked clinical and <code>patient-story</code> datasets, and JWE-encrypted SMART Health Links.</td>
+                </tr>
+                <tr>
+                  <td><strong>Canonical web application</strong></td>
+                  <td>SvelteKit web app (<code>uwcirg/shl-ips</code>, including <code>/api/health-chat</code> and <code>/api/chat</code>)</td>
+                  <td><span class="safe-pill">Permanent frontend</span></td>
+                  <td>Primary patient-facing application for SMART record imports, IPS summary curation, QR sharing, and grounded question answering; long-term destination for mobile-responsive UX.</td>
+                </tr>
+                <tr>
+                  <td><strong>Shared stateless AI engine</strong></td>
+                  <td><code>wahs-engine</code> (<code>wahs_core</code> + <code>wahs_extensions</code>)</td>
+                  <td><span class="score-pill">Permanent middleware</span></td>
+                  <td>Stateless Python service behind <code>/api/health-chat</code> and <code>/api/chat</code>. Holds zero HAPI admin credentials, forwards the caller's Keycloak JWT, runs deterministic condensation and enrichers, and emits <code>[N]</code>/<code>[P]</code>/<code>[K]</code> citations with HL7 <code>AI-Provenance</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Parallel mobile UX &amp; evaluation layer</strong></td>
+                  <td><code>wahs-mobile-frontend</code> (React UI + pass-through BFF implementing the MHCID mobile design flow)</td>
+                  <td><span class="strategy-badge future" style="margin-bottom:0;">Temporary / retireable</span></td>
+                  <td>Zero-backend companion layered on the same Keycloak realm, HAPI FHIR datasets, SHL server, and <code>wahs-engine</code> contract so usability studies and clinical evaluations run ahead of schedule; retires as validated mobile workflows merge into <code>shl-ips</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="strategy-note">
+            <strong>Public Research Sandbox note:</strong> For unauthenticated public inspection (<a href="/wahs/sandbox/index.html">Research Sandbox</a>), a separate <code>wahs-sandbox-engine</code> container runs the same <code>wahs-engine</code> image over read-only synthetic bundles on <code>openclinai-edge</code> with no network route to Keycloak, <code>fhir-auth</code>, or HAPI FHIR.
+          </p>
+        </section>
+
         <!-- SERVICES & NETWORKS -->
         <section class="strategy-section" id="system-topology" tabindex="-1" aria-labelledby="topology-heading">
-          <p class="section-kicker">Part 1 &middot; System</p>
+          <p class="section-kicker">Services &amp; Network Boundaries</p>
           <h2 id="topology-heading">Services and network boundaries</h2>
           <p>
             The hosted stack runs under Docker Compose behind a Caddy reverse proxy with two Docker networks: <code>wahs-net</code> (internal, carrying all patient FHIR and database traffic) and <code>openclinai-edge</code> (connecting services reachable from Caddy). <code>wahs-sandbox-engine</code> attaches only to <code>openclinai-edge</code> and has no route to HAPI FHIR, Keycloak, or PostgreSQL.
