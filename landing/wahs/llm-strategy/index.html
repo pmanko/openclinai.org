@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WAHS LLM Strategy &middot; OpenClinAI</title>
-  <meta name="description" content="Technical approach for question answering in WA Health Summary: two-region prompt structure, three-tier deterministic FHIR condensation, modular context enrichment, single-pass orchestration, Gemma 4 model tiers, and context sizing." />
+  <meta name="description" content="How question answering works in WA Health Summary: two-region prompt layout, three-tier FHIR condensation, optional context modules, single-pass generation, Gemma 4 model tiers, and context sizing." />
   <link rel="canonical" href="https://openclinai.org/wahs/llm-strategy/" />
   <meta property="og:url" content="https://openclinai.org/wahs/llm-strategy/" />
   <meta property="og:title" content="WAHS LLM Strategy &middot; OpenClinAI" />
@@ -73,11 +73,11 @@
           <li><a href="#context-engineering">Prompt structure</a></li>
           <li><a href="#condensation">Condensation</a></li>
           <li><a href="#enrichment">Context enrichment</a></li>
-          <li><a href="#inference-strategy">Model orchestration</a></li>
+          <li><a href="#inference-strategy">Why one LLM call</a></li>
           <li><a href="#model-selection">Model selection</a></li>
           <li><a href="#context-sizing">Context sizing</a></li>
-          <li><a href="#security-governance">Privacy &amp; provenance</a></li>
-          <li><a href="#evaluation">Evaluation design</a></li>
+          <li><a href="#security-governance">Access &amp; provenance</a></li>
+          <li><a href="#evaluation">How we test</a></li>
           <li><a href="#limitations">Current limitations</a></li>
         </ol>
         <p class="doc-toc-more">System details: <a href="/wahs/architecture/index.html">Architecture</a></p>
@@ -98,7 +98,7 @@
           <p class="section-kicker">WA Health Summary &middot; LLM Strategy</p>
           <h1>Condensation, context engineering, and model selection</h1>
           <p class="overview-lead">
-            Question answering in WA Health Summary pairs deterministic FHIR R4 record preparation with single-pass open-weight model generation. The engine cleans and condenses the chart in code, attaches bounded question-specific context in a separate prompt region, and routes requests across three Gemma 4 model sizes. System wiring is documented under <a href="/wahs/architecture/index.html">Architecture</a>, and benchmark readouts are published under <a href="https://reports.openclinai.org/#wahs">Reports</a>.
+            Question answering in WA Health Summary prepares FHIR R4 records in Python first and then calls an open-weight model once to generate the reply. The engine cleans and condenses the chart, appends bounded question-specific context in a separate prompt region, and routes requests across three Gemma 4 model sizes. System wiring is documented under <a href="/wahs/architecture/index.html">Architecture</a>, and benchmark readouts are published under <a href="https://reports.openclinai.org/#wahs">Reports</a>.
           </p>
           <p class="strategy-meta">
             Exploratory applied research &middot; University of Washington Clinical Informatics Research Group
@@ -107,11 +107,11 @@
           <div class="decision" role="region" aria-labelledby="approach-title">
             <h2 id="approach-title">Core design choices</h2>
             <ol>
-              <li><strong>Deterministic FHIR preparation.</strong> Extraction, deduplication, condensation, and passage retrieval execute in standard Python before the model is called, presenting a clean numbered ledger instead of raw FHIR JSON.</li>
-              <li><strong>Verbatim-first condensation.</strong> Records that fit the target chart budget are rendered in full; larger histories are reduced monotonically while preserving the HL7 International Patient Summary (IPS) safety core and logging every omission in a manifest.</li>
-              <li><strong>Two-region prompt layout.</strong> System instructions, the condensed chart, and unsaved draft overlays form a question-invariant prefix for KV-cache reuse; optional enrichers append strictly to the user turn suffix.</li>
-              <li><strong>Single-pass generation.</strong> Question-aware retrieval runs ahead of generation rather than inside multi-step tool-calling loops, keeping latency predictable and every module independently toggleable.</li>
-              <li><strong>Portable open-weight models.</strong> Three Gemma 4 tiers share one tokenizer and prompt contract across university GPU servers and local workstations behind a standard OpenAI <code>/v1</code> interface.</li>
+              <li><strong>Prepare FHIR records in code first.</strong> Extraction, deduplication, condensation, and note search run in plain Python before the model is called, giving the model a clean numbered list of records instead of raw FHIR JSON.</li>
+              <li><strong>Keep records verbatim until the budget requires compression.</strong> Charts that fit the target token budget are sent in full. Larger histories are compressed step by step while keeping the HL7 International Patient Summary (IPS) safety core intact and logging every omitted count in a manifest.</li>
+              <li><strong>Split the prompt into two regions.</strong> System rules, the condensed chart, and unsaved draft notes stay unchanged across follow-up turns so the GPU can reuse its KV cache. Optional context modules append only to the active user turn at the end.</li>
+              <li><strong>Generate in a single pass.</strong> Question-specific lookups run ahead of the model call instead of inside multi-step tool-calling loops, keeping response times predictable and letting each module be turned on or off independently.</li>
+              <li><strong>Run portable open-weight models.</strong> Three Gemma 4 sizes share one tokenizer and prompt format across university GPU servers and local workstations behind a standard OpenAI <code>/v1</code> API.</li>
             </ol>
           </div>
 
@@ -122,11 +122,11 @@
               <li><a href="#context-engineering">Prompt structure</a></li>
               <li><a href="#condensation">Condensation</a></li>
               <li><a href="#enrichment">Context enrichment</a></li>
-              <li><a href="#inference-strategy">Model orchestration</a></li>
+              <li><a href="#inference-strategy">Why one LLM call</a></li>
               <li><a href="#model-selection">Model selection</a></li>
               <li><a href="#context-sizing">Context sizing</a></li>
-              <li><a href="#security-governance">Privacy &amp; provenance</a></li>
-              <li><a href="#evaluation">Evaluation design</a></li>
+              <li><a href="#security-governance">Access &amp; provenance</a></li>
+              <li><a href="#evaluation">How we test</a></li>
               <li><a href="#limitations">Current limitations</a></li>
             </ol>
           </details>
@@ -139,19 +139,19 @@
           <div class="strategy-grid-2">
             <article class="strategy-card">
               <h3>Record size and FHIR noise</h3>
-              <p>Multi-clinic FHIR R4 exports range from a few dozen resources to several thousand entries containing JSON wrapper boilerplate, repeated routine observations, Base64-encoded notes, and conflicting medication lists across clinics.</p>
+              <p>Multi-clinic FHIR R4 exports range from a few dozen records to several thousand entries filled with JSON wrapper fields, repeated routine labs and vitals, Base64-encoded notes, and conflicting medication lists across clinics.</p>
             </article>
             <article class="strategy-card">
-              <h3>Patient-mediated use</h3>
-              <p>Users are patients and caregivers preparing for visits. Responses must separate active from stopped entries, avoid prescribing or dose-change instructions, and state explicitly when requested records are absent or outside the visible scope.</p>
+              <h3>Built for patients and caregivers</h3>
+              <p>Users are patients and caregivers preparing for appointments. Answers need to separate active from stopped items, avoid prescribing or dose-change advice, and state clearly when requested records are missing or outside the current view.</p>
             </article>
             <article class="strategy-card">
-              <h3>Resource-level traceability</h3>
-              <p>Every clinical claim needs a direct link back to the originating FHIR resource, date, and organization so patients and clinicians can inspect the source record. Pre-summarizing the chart with an LLM breaks that 1-to-1 link.</p>
+              <h3>Direct links to source records</h3>
+              <p>Every clinical claim needs a link back to its originating FHIR resource, date, and clinic so patients and clinicians can verify it. Pre-summarizing a chart with another LLM breaks that 1-to-1 link.</p>
             </article>
             <article class="strategy-card">
-              <h3>Self-hosted execution</h3>
-              <p>Keeping health records inside university or user-controlled environments requires open-weight models with modest memory footprints and per-user authorization enforced outside the model.</p>
+              <h3>Running on local or university hardware</h3>
+              <p>Keeping health records inside university or user-controlled environments requires open-weight models with manageable memory needs and per-user access checks enforced outside the model.</p>
             </article>
           </div>
         </section>
@@ -161,14 +161,14 @@
           <p class="section-kicker">Context Engineering</p>
           <h2 id="context-heading">Prompt structure and grounding rules</h2>
           <p>
-            <code>wahs-engine</code> splits the prompt into a question-invariant system prefix and a question-specific turn suffix.
+            <code>wahs-engine</code> splits every prompt into two parts: a stable system prefix that stays identical across follow-up turns, and a turn suffix that changes with each question.
           </p>
 
           <figure class="audit-arch-figure">
             <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="Two-region prompt layout and multi-turn GPU KV-cache reuse diagram">
               <svg class="audit-arch-svg" viewBox="0 0 960 364" role="img" aria-labelledby="wahs-prompt-title wahs-prompt-desc" xmlns="http://www.w3.org/2000/svg">
                 <title id="wahs-prompt-title">Two-Region Prompt Layout and Multi-Turn KV-Cache Reuse</title>
-                <desc id="wahs-prompt-desc">Left: Assembled prompt payload divided into Region 1 (System prefix: wahs-default.txt rules, [1] Patient header, [2] Completeness Manifest, [3]..[N] Condensed clinical ledger, and [P1]..[PM] Unsaved draft overlays) and Region 2 (Turn suffix: prior messages[] turns plus active user question and capped enricher blocks up to 2,048 tokens). Right: Turn 1 prefills both regions and caches Region 1 in GPU VRAM under X-WAHS-Prefix-Hash; Turn 2+ hits the cached Region 1 KV state and prefills only Region 2.</desc>
+                <desc id="wahs-prompt-desc">Left: Assembled prompt divided into Region 1 (stable system prefix: wahs-default.txt rules, [1] Patient header, [2] Completeness Manifest, [3]..[N] Condensed chart, and [P1]..[PM] Unsaved draft notes) and Region 2 (turn suffix: prior conversation turns plus active user question and capped enricher blocks up to 2,048 tokens). Right: Turn 1 encodes both regions and caches Region 1 in GPU memory under X-WAHS-Prefix-Hash; Turn 2+ reuses the cached Region 1 KV state and encodes only Region 2.</desc>
                 <defs>
                   <marker id="pr-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                     <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
@@ -182,7 +182,7 @@
                 <rect x="20" y="16" width="540" height="206" rx="11" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
                 <rect x="20" y="16" width="540" height="30" rx="11" fill="#4b2e83" />
                 <rect x="20" y="36" width="540" height="10" fill="#4b2e83" />
-                <text x="36" y="36" fill="#ffffff" font-size="11.5" font-weight="700">REGION 1 &middot; SYSTEM PREFIX (messages[0] &middot; Question-Invariant)</text>
+                <text x="36" y="36" fill="#ffffff" font-size="11.5" font-weight="700">REGION 1 &middot; SYSTEM PREFIX (messages[0] &middot; Stable Across Turns)</text>
                 <text x="544" y="36" text-anchor="end" fill="#e9d5ff" font-size="10.5" font-weight="600">X-WAHS-Prefix-Hash</text>
 
                 <rect x="36" y="56" width="508" height="32" rx="6" fill="#ffffff" stroke="#ddd6fe" />
@@ -194,43 +194,43 @@
                 <text x="532" y="117" text-anchor="end" fill="#4b2e83" font-size="10">tier, included &amp; omitted counts</text>
 
                 <rect x="36" y="138" width="508" height="40" rx="6" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.4" />
-                <text x="48" y="162" fill="#0f172a" font-size="11.2" font-weight="700">[3]..[N] Condensed Clinical Ledger (dated, source-labeled FHIR items)</text>
+                <text x="48" y="162" fill="#0f172a" font-size="11.2" font-weight="700">[3]..[N] Numbered Chart (dated, source-labeled FHIR records)</text>
                 <text x="532" y="162" text-anchor="end" fill="#0f766e" font-size="10" font-weight="600">16k default (2k..64k)</text>
 
                 <rect x="36" y="184" width="508" height="28" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4 3" />
-                <text x="48" y="202" fill="#475569" font-size="10.5" font-weight="600">[P1]..[PM] Unsaved Client Draft Overlays (optional wahs.overlay_resources)</text>
+                <text x="48" y="202" fill="#475569" font-size="10.5" font-weight="600">[P1]..[PM] Unsaved Draft Notes &amp; Flags (wahs.overlay_resources)</text>
                 <text x="532" y="202" text-anchor="end" fill="#64748b" font-size="10">&le; 5,120 bytes</text>
 
                 <!-- Left: Region 2 Turn Suffix -->
                 <rect x="20" y="236" width="540" height="114" rx="11" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
                 <rect x="20" y="236" width="540" height="28" rx="11" fill="#b45309" />
                 <rect x="20" y="254" width="540" height="10" fill="#b45309" />
-                <text x="36" y="255" fill="#ffffff" font-size="11.5" font-weight="700">REGION 2 &middot; TURN SUFFIX (messages[1..k] &middot; Question-Specific)</text>
+                <text x="36" y="255" fill="#ffffff" font-size="11.5" font-weight="700">REGION 2 &middot; TURN SUFFIX (messages[1..k] &middot; Per Question)</text>
 
                 <rect x="36" y="274" width="508" height="28" rx="6" fill="#ffffff" stroke="#fde68a" />
-                <text x="48" y="292" fill="#0f172a" font-size="10.8" font-weight="600">Prior Conversation Turns (oldest trimmed if window full)</text>
+                <text x="48" y="292" fill="#0f172a" font-size="10.8" font-weight="600">Prior Conversation Turns (oldest trimmed if window fills)</text>
 
                 <rect x="36" y="308" width="508" height="32" rx="6" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4" />
-                <text x="48" y="328" fill="#78350f" font-size="11" font-weight="700">User Question + Enricher Appendix (temporal, terminology_kb, RAG, [K])</text>
+                <text x="48" y="328" fill="#78350f" font-size="11" font-weight="700">User Question + Context Modules (temporal, terminology, RAG, [K])</text>
                 <text x="532" y="328" text-anchor="end" fill="#92400e" font-size="10" font-weight="700">&le; 2,048 tok cap</text>
 
                 <!-- Right: Multi-Turn GPU KV Reuse -->
                 <rect x="608" y="28" width="332" height="136" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
-                <text x="624" y="52" fill="#0f172a" font-size="12" font-weight="700">Turn 1: Initial Question</text>
+                <text x="624" y="52" fill="#0f172a" font-size="12" font-weight="700">Turn 1: First Question</text>
                 <text x="624" y="74" fill="#475569" font-size="10.8">1. Encodes Region 1 + Region 2 in one pass</text>
-                <text x="624" y="94" fill="#475569" font-size="10.8">2. Caches Region 1 attention KV states in</text>
-                <text x="638" y="110" fill="#475569" font-size="10.8">the warm 64k GPU slot</text>
+                <text x="624" y="94" fill="#475569" font-size="10.8">2. Keeps Region 1 KV cache warm in the</text>
+                <text x="638" y="110" fill="#475569" font-size="10.8">64k GPU context slot</text>
                 <rect x="624" y="124" width="300" height="26" rx="5" fill="#ede9fe" />
-                <text x="774" y="141" text-anchor="middle" fill="#4b2e83" font-size="10.5" font-weight="700">Prefix stored under X-WAHS-Prefix-Hash</text>
+                <text x="774" y="141" text-anchor="middle" fill="#4b2e83" font-size="10.5" font-weight="700">Prefix keyed by X-WAHS-Prefix-Hash</text>
 
                 <rect x="608" y="192" width="332" height="150" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2" />
-                <text x="624" y="216" fill="#065f46" font-size="12" font-weight="700">Turn 2+: Follow-Up or Enricher Toggle</text>
+                <text x="624" y="216" fill="#065f46" font-size="12" font-weight="700">Turn 2+: Follow-Up or Module Toggle</text>
                 <text x="624" y="238" fill="#1e293b" font-size="10.8">1. Region 1 bytes stay identical</text>
-                <text x="624" y="258" fill="#0f766e" font-size="10.8" font-weight="700">2. GPU KV Cache HIT on Region 1 (zero chart</text>
-                <text x="638" y="274" fill="#0f766e" font-size="10.8" font-weight="700">re-prefill even if enrichers change)</text>
-                <text x="624" y="294" fill="#1e293b" font-size="10.8">3. Prefills only the short Region 2 suffix</text>
+                <text x="624" y="258" fill="#0f766e" font-size="10.8" font-weight="700">2. GPU KV Cache HIT on Region 1 (skips</text>
+                <text x="638" y="274" fill="#0f766e" font-size="10.8" font-weight="700">re-encoding chart even if modules change)</text>
+                <text x="624" y="294" fill="#1e293b" font-size="10.8">3. Encodes only the short Region 2 suffix</text>
                 <rect x="624" y="306" width="300" height="24" rx="5" fill="#ccfbf1" />
-                <text x="774" y="322" text-anchor="middle" fill="#115e59" font-size="10.5" font-weight="700">Fast follow-ups + clean module ablations</text>
+                <text x="774" y="322" text-anchor="middle" fill="#115e59" font-size="10.5" font-weight="700">Fast follow-ups + clean side-by-side tests</text>
 
                 <!-- Connectors Left -> Right -->
                 <path d="M 560 118 L 584 118 L 584 88 L 606 88" fill="none" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#pr-p)" />
@@ -239,25 +239,25 @@
               </svg>
             </div>
             <figcaption>
-              <strong>Two-region prompt split:</strong> Isolating all question-dependent enrichers in Region 2 guarantees that Region 1 remains byte-identical across follow-up turns and across enricher ablations.
+              <strong>Two-region prompt split:</strong> Keeping question-specific modules in Region 2 leaves Region 1 byte-identical across follow-up turns and when toggling modules on or off.
             </figcaption>
           </figure>
 
           <div class="strategy-grid-2">
             <article class="strategy-card recommended">
               <span class="strategy-badge">Region 1 &middot; System prefix</span>
-              <h3>Instructions, condensed chart, and draft overlays</h3>
+              <h3>Instructions, condensed chart, and draft notes</h3>
               <ul>
-                <li>Line <code>[1]</code> renders patient demographics, line <code>[2]</code> renders the <code>Completeness Manifest</code> (active tier, included counts, and any folded, excerpted, or omitted counts), and lines <code>[3]..[N]</code> render dated, source-labeled clinical entries, followed by any unsaved client draft notes or flags (<code>[P1]..[PM]</code>).</li>
-                <li>Because Region 1 depends only on the patient's datasets, active scope, model tokenizer, prompt template, and target chart budget, follow-up questions hit the same prefix cache key and reuse cached GPU KV states.</li>
+                <li>Line <code>[1]</code> lists patient demographics, line <code>[2]</code> lists the <code>Completeness Manifest</code> (active tier, included counts, and any folded, shortened, or omitted counts), and lines <code>[3]..[N]</code> list dated, source-labeled clinical records, followed by any unsaved draft notes or flags (<code>[P1]..[PM]</code>).</li>
+                <li>Because Region 1 depends only on the patient's records, active scope, tokenizer, prompt file, and chart budget, follow-up turns match the same prefix cache key and reuse the GPU's cached KV state.</li>
               </ul>
             </article>
             <article class="strategy-card">
               <span class="strategy-badge secondary">Region 2 &middot; Turn suffix</span>
-              <h3>Conversation history and enricher output</h3>
+              <h3>Conversation history and optional context</h3>
               <ul>
-                <li>Prior turns and the current user question sit in <code>messages[]</code>, with enabled enricher blocks appended to the active user turn inside a shared <code>2,048</code>-token ceiling.</li>
-                <li>Keeping question-dependent context in Region 2 leaves the condensed chart untouched and lets individual enrichers be toggled on or off without altering Region 1.</li>
+                <li>Prior turns and the current question live in <code>messages[]</code>, with enabled enricher blocks appended to the active user message inside a shared <code>2,048</code>-token cap.</li>
+                <li>Putting question-specific context in Region 2 leaves the condensed chart untouched and lets individual enrichers be turned on or off without rebuilding Region 1.</li>
               </ul>
             </article>
           </div>
@@ -272,10 +272,10 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td><strong>Numeric and typed citation tags only</strong></td><td>Supporting facts use only <code>[N]</code> (chart and recovered entries), <code>[P]</code> (unsaved patient overlays), or <code>[K]</code> (public reference snippets). Prohibiting square brackets around lab names or section headers prevents unmapped pseudo-citations.</td></tr>
-                <tr><td><strong>Manifest-checked abstention</strong></td><td>The model checks <code>[2]</code> first: if nothing was omitted and an item is absent, it reports that no record is documented; if history was condensed or scoped, it states what is visible and notes that omitted history may hold earlier entries.</td></tr>
-                <tr><td><strong>Quantitative and temporal fidelity</strong></td><td>Values, units, comparators, reference ranges, vaccine dose counts, and ISO <code>YYYY-MM-DD</code> dates are copied verbatim. Single measurements (<code>n=1</code>) are not extrapolated into trends, and relative time is anchored to the latest clinical event date rather than administrative or device dates.</td></tr>
-                <tr><td><strong>Non-prescriptive clinical framing</strong></td><td>Responses distinguish active from stopped or historical items, never instruct a patient to start, stop, or adjust medications on their own, and suggest follow-up questions for the care team.</td></tr>
+                <tr><td><strong>Numeric and typed citation tags only</strong></td><td>Supporting facts use only <code>[N]</code> (chart and recovered records), <code>[P]</code> (unsaved patient drafts), or <code>[K]</code> (public reference snippets). Disallowing square brackets around lab names or headers prevents broken brackets that look like citations.</td></tr>
+                <tr><td><strong>Check <code>[2]</code> before saying something is missing</strong></td><td>The model checks line <code>[2]</code> first: if nothing was omitted and an item is absent, it says no record is documented; if older history was omitted or filtered out, it states what is visible and notes that omitted records may exist.</td></tr>
+                <tr><td><strong>Exact numbers and dates</strong></td><td>Values, units, comparators, reference ranges, vaccine dose counts, and <code>YYYY-MM-DD</code> dates are copied verbatim. A single lab value (<code>n=1</code>) is not described as a trend, and relative time uses the latest clinical event date rather than a device or export timestamp.</td></tr>
+                <tr><td><strong>No prescribing or medication-change advice</strong></td><td>Replies separate active from stopped or historical items, never tell a patient to start, stop, or adjust medications on their own, and suggest questions to raise with their care team.</td></tr>
               </tbody>
             </table>
           </div>
@@ -286,14 +286,14 @@
           <p class="section-kicker">Condensation</p>
           <h2 id="condensation-heading">Three-tier deterministic condensation</h2>
           <p id="engine-internals">
-            <code>wahs_core</code> operates on typed clinical items extracted from FHIR R4 rather than raw text chunks. It applies no static item caps or fixed note truncation lengths, stepping down only when the rendered chart exceeds the active token budget.
+            <code>wahs_core</code> works on structured FHIR R4 items rather than raw text chunks. It uses no fixed per-section item caps or hardcoded note cutoffs, compressing the chart only when it does not fit the active token budget.
           </p>
 
           <figure class="audit-arch-figure">
-            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="Three-tier deterministic condensation and Tier-2 retrieval recovery diagram">
+            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="Three-tier deterministic condensation and Tier-2 recovery diagram">
               <svg class="audit-arch-svg" viewBox="0 0 960 390" role="img" aria-labelledby="wahs-cond-title wahs-cond-desc" xmlns="http://www.w3.org/2000/svg">
-                <title id="wahs-cond-title">Three-Tier Monotonic Condensation and Self-Gated Tier-2 Recovery</title>
-                <desc id="wahs-cond-desc">Flowchart from FHIR R4 extraction through token budget checks using the offline Gemma 4 tokenizer: if the chart fits budget, Tier 0 renders all items and notes verbatim and note_rag/overflow_lookup stay inactive; if Tier 0 exceeds budget, Tier 1 applies uniform RLE series folding while keeping the IPS safety core and full notes intact; if Tier 1 still exceeds budget, Tier 2 reserves the IPS safety core, binary-searches a monotonic recency prefix and dynamic note horizon, logs omissions in [2] Completeness Manifest, and activates self-gated note_rag and overflow_lookup to recover question-relevant passages and omitted records into Region 2.</desc>
+                <title id="wahs-cond-title">Three-Tier Condensation and Tier-2 Recovery</title>
+                <desc id="wahs-cond-desc">Flowchart from FHIR R4 extraction through token budget checks using the offline Gemma 4 tokenizer: if the chart fits the budget, Tier 0 keeps all items and notes verbatim and recovery modules stay off; if Tier 0 exceeds the budget, Tier 1 groups repeated routine entries while keeping the IPS safety core and full notes intact; if Tier 1 still exceeds the budget, Tier 2 keeps the IPS safety core, fills remaining space from newest to oldest and across notes, logs omissions in [2] Completeness Manifest, and activates note_rag and overflow_lookup to pull relevant excerpts and omitted items into Region 2.</desc>
                 <defs>
                   <marker id="cd-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                     <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
@@ -313,31 +313,31 @@
                 <text x="106" y="144" text-anchor="middle" fill="#ffffff" font-size="11.2" font-weight="700">FHIR R4 Extraction</text>
                 <text x="106" y="172" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="600">wahs_core/extractors.py</text>
                 <text x="106" y="192" text-anchor="middle" fill="#475569" font-size="10">Drops entered-in-error</text>
-                <text x="106" y="208" text-anchor="middle" fill="#475569" font-size="10">&amp; cancelled resources</text>
-                <text x="106" y="226" text-anchor="middle" fill="#475569" font-size="10">SHA-256 note dedupe</text>
+                <text x="106" y="208" text-anchor="middle" fill="#475569" font-size="10">&amp; cancelled records</text>
+                <text x="106" y="226" text-anchor="middle" fill="#475569" font-size="10">Deduplicates identical notes</text>
                 <text x="106" y="246" text-anchor="middle" fill="#4b2e83" font-size="10" font-weight="700">Offline Gemma 4 count</text>
 
                 <!-- Tier 0 -->
                 <rect x="242" y="20" width="388" height="92" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
-                <text x="258" y="43" fill="#065f46" font-size="12" font-weight="700">Tier 0 &middot; Verbatim Ledger (tokens &le; budget)</text>
-                <text x="258" y="64" fill="#1e293b" font-size="10.5">Emits 100% of extracted items and full clinical notes verbatim.</text>
-                <text x="258" y="82" fill="#0f766e" font-size="10.2" font-weight="600">folded = 0 &middot; excerpted = 0 &middot; omitted = 0</text>
-                <text x="258" y="99" fill="#64748b" font-size="9.8">note_rag &amp; overflow_lookup self-gate OFF (nothing omitted)</text>
+                <text x="258" y="43" fill="#065f46" font-size="12" font-weight="700">Tier 0 &middot; Verbatim Chart (tokens &le; budget)</text>
+                <text x="258" y="64" fill="#1e293b" font-size="10.5">Includes every extracted item and full clinical note verbatim.</text>
+                <text x="258" y="82" fill="#0f766e" font-size="10.2" font-weight="600">folded = 0 &middot; shortened = 0 &middot; omitted = 0</text>
+                <text x="258" y="99" fill="#64748b" font-size="9.8">note_rag &amp; overflow_lookup stay OFF (nothing omitted)</text>
 
                 <!-- Tier 1 -->
                 <rect x="242" y="140" width="388" height="104" rx="10" fill="#f8fafc" stroke="#0284c7" stroke-width="1.8" />
-                <text x="258" y="163" fill="#075985" font-size="12" font-weight="700">Tier 1 &middot; Uniform RLE Folding (Tier 0 &gt; budget)</text>
-                <text x="258" y="183" fill="#1e293b" font-size="10.5">IPS safety core, acute visits, care plans, imaging &amp; full notes intact.</text>
-                <text x="258" y="200" fill="#1e293b" font-size="10.5">Folds repeated labs, vitals, panels, meds, conditions &amp; visits into:</text>
-                <text x="258" y="218" fill="#0369a1" font-size="10.2" font-weight="600">latest + count + date span + min..max + merged memberUuids</text>
-                <text x="258" y="235" fill="#64748b" font-size="9.8">If tokens &le; budget: omitted = 0 (retrieval enrichers stay OFF)</text>
+                <text x="258" y="163" fill="#075985" font-size="12" font-weight="700">Tier 1 &middot; Repeated-Entry Folding (Tier 0 &gt; budget)</text>
+                <text x="258" y="183" fill="#1e293b" font-size="10.5">IPS safety core, acute visits, care plans, imaging &amp; notes stay full.</text>
+                <text x="258" y="200" fill="#1e293b" font-size="10.5">Groups repeated labs, vitals, panels, meds, conditions &amp; visits into:</text>
+                <text x="258" y="218" fill="#0369a1" font-size="10.2" font-weight="600">latest value + count + date span + min..max + source IDs</text>
+                <text x="258" y="235" fill="#64748b" font-size="9.8">If tokens &le; budget: omitted = 0 (recovery modules stay OFF)</text>
 
                 <!-- Tier 2 -->
                 <rect x="242" y="272" width="388" height="102" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
-                <text x="258" y="295" fill="#24133f" font-size="12" font-weight="700">Tier 2 &middot; IPS Core + Note Horizon (Tier 1 &gt; budget)</text>
-                <text x="258" y="315" fill="#1e293b" font-size="10.5">1. Reserves HL7 IPS safety core (allergies, active meds/conds/devices, imms)</text>
-                <text x="258" y="332" fill="#1e293b" font-size="10.5">2. Binary-searches monotonic recency prefix + dynamic note char horizon</text>
-                <text x="258" y="351" fill="#4b2e83" font-size="10.2" font-weight="700">3. Logs exact excerpted &amp; omitted counts in [2] Completeness Manifest</text>
+                <text x="258" y="295" fill="#24133f" font-size="12" font-weight="700">Tier 2 &middot; IPS Core + Note Sizing (Tier 1 &gt; budget)</text>
+                <text x="258" y="315" fill="#1e293b" font-size="10.5">1. Keeps HL7 IPS safety core (allergies, active meds/conds/devices, imms)</text>
+                <text x="258" y="332" fill="#1e293b" font-size="10.5">2. Fills remaining space newest-first across sections &amp; trims long notes</text>
+                <text x="258" y="351" fill="#4b2e83" font-size="10.2" font-weight="700">3. Logs exact shortened &amp; omitted counts in [2] Completeness Manifest</text>
 
                 <!-- Branching Extraction -> Tiers -->
                 <path d="M 194 166 L 216 166 L 216 66 L 240 66" fill="none" stroke="#0f766e" stroke-width="1.7" marker-end="url(#cd-t)" />
@@ -354,19 +354,19 @@
                 <text x="811" y="67" text-anchor="middle" fill="#ffffff" font-size="11.2" font-weight="700">Region 1 &middot; System Prefix</text>
                 <text x="811" y="96" text-anchor="middle" fill="#24133f" font-size="10.8" font-weight="700">[1] Patient + [2] Manifest</text>
                 <text x="811" y="116" text-anchor="middle" fill="#475569" font-size="10.3">[3]..[N] Condensed Chart</text>
-                <text x="811" y="136" text-anchor="middle" fill="#475569" font-size="10.3">Question-invariant KV prefix</text>
+                <text x="811" y="136" text-anchor="middle" fill="#475569" font-size="10.3">Stable KV-cached prefix</text>
                 <rect x="698" y="152" width="226" height="28" rx="5" fill="#f5f3ff" />
-                <text x="811" y="170" text-anchor="middle" fill="#4b2e83" font-size="10" font-weight="700">Fits strictly inside budget_effective</text>
+                <text x="811" y="170" text-anchor="middle" fill="#4b2e83" font-size="10" font-weight="700">Fits within active token budget</text>
 
-                <!-- Right bottom: Self-Gated Tier 2 Recovery -> Region 2 -->
+                <!-- Right bottom: Tier-2 Recovery -> Region 2 -->
                 <rect x="680" y="232" width="262" height="142" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
                 <rect x="680" y="232" width="262" height="28" rx="10" fill="#b45309" />
                 <rect x="680" y="250" width="262" height="10" fill="#b45309" />
-                <text x="811" y="251" text-anchor="middle" fill="#ffffff" font-size="11.2" font-weight="700">Self-Gated Tier-2 Recovery</text>
+                <text x="811" y="251" text-anchor="middle" fill="#ffffff" font-size="11.2" font-weight="700">Tier-2 Recovery (On Demand)</text>
                 <text x="696" y="280" fill="#78350f" font-size="10.5" font-weight="700">&bull; note_rag (cap 1,100t):</text>
-                <text x="706" y="296" fill="#475569" font-size="10">BM25 over unseen note tails &rarr; [N]</text>
+                <text x="706" y="296" fill="#475569" font-size="10">Searches unseen note text &rarr; [N]</text>
                 <text x="696" y="318" fill="#78350f" font-size="10.5" font-weight="700">&bull; overflow_lookup (cap 550t):</text>
-                <text x="706" y="334" fill="#475569" font-size="10">BM25 + code match on omitted &rarr; [N]</text>
+                <text x="706" y="334" fill="#475569" font-size="10">Matches omitted records &rarr; [N]</text>
                 <rect x="698" y="344" width="226" height="22" rx="5" fill="#fef3c7" />
                 <text x="811" y="359" text-anchor="middle" fill="#92400e" font-size="10" font-weight="700">Appended to Region 2 (turn suffix)</text>
 
@@ -378,7 +378,7 @@
               </svg>
             </div>
             <figcaption>
-              <strong>Condensation and recovery loop:</strong> Retrieval modules stay dormant on Tier 0 and Tier 1 charts, activating automatically under Tier 2 to recover question-relevant note passages and omitted structured items without mutating Region 1.
+              <strong>Condensation and recovery:</strong> Recovery modules stay off on Tier 0 and Tier 1 charts and turn on automatically under Tier 2 to bring back relevant note excerpts and omitted items without changing Region 1.
             </figcaption>
           </figure>
 
@@ -388,18 +388,18 @@
                 <tr>
                   <th style="width:24%;">Tier</th>
                   <th style="width:38%;">Behavior</th>
-                  <th style="width:38%;">Rationale</th>
+                  <th style="width:38%;">Why we do it this way</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td><strong>Tier 0 &middot; Verbatim</strong></td><td>Strips FHIR wrapper boilerplate, invalidated entries (<code>entered-in-error</code>, <code>cancelled</code>), and duplicate Base64 notes; emits all remaining items and full clinical notes verbatim.</td><td>Once transport overhead is stripped, typical outpatient multi-clinic charts fit inside a <code>16k</code> budget with zero information loss.</td></tr>
-                <tr><td><strong>Tier 1 &middot; Uniform RLE folding</strong></td><td>Keeps the HL7 IPS safety core, acute encounters, active care plans, imaging, and full notes verbatim. Run-length folds repeated historical observations, panels, immunizations, historical meds, resolved conditions, procedures, and routine visits into the latest entry plus count, date span, numeric <code>min..max</code> range, and merged <code>memberUuids</code>.</td><td>Serial vitals, recurring lab panels, and routine visits account for most token growth in longitudinal records. Folding preserves span, bounds, and source UUIDs without domain-specific heuristics.</td></tr>
-                <tr><td><strong>Tier 2 &middot; IPS core &amp; note horizon</strong></td><td>Reserves the HL7 IPS safety core (patient header, active allergies, active conditions, active medications, active devices, and folded immunizations), binary-searches a monotonic recency prefix across remaining sections, and binary-searches a dynamic character horizon across included notes.</td><td>Guarantees safety-critical active problems, allergies, and medications are retained under tight budgets while allocating remaining capacity smoothly across clinical narratives and logging exact omitted counts in <code>[2]</code>.</td></tr>
+                <tr><td><strong>Tier 0 &middot; Verbatim</strong></td><td>Removes FHIR wrapper fields, cancelled or entered-in-error entries, and duplicate Base64 notes; includes every remaining item and full clinical note as-is.</td><td>Once JSON wrapper overhead is removed, most outpatient multi-clinic charts fit inside a <code>16k</code> budget without losing any clinical data.</td></tr>
+                <tr><td><strong>Tier 1 &middot; Repeated-entry folding</strong></td><td>Keeps the HL7 IPS safety core, acute visits, active care plans, imaging, and full notes untouched. Groups repeated historical labs, vitals, panels, immunizations, past medications, resolved conditions, procedures, and routine visits into one line showing the latest value, count, date span, <code>min..max</code> range, and all source IDs.</td><td>Repeated vitals, recurring lab panels, and routine office visits drive most token growth in long histories. Grouping them preserves bounds and citation IDs without disease-specific rules.</td></tr>
+                <tr><td><strong>Tier 2 &middot; IPS core &amp; note sizing</strong></td><td>Reserves the HL7 IPS safety core (patient header, active allergies, active conditions, active medications, active devices, and folded immunizations), fills remaining room from newest to oldest across sections, and sizes clinical note excerpts to use the remaining budget.</td><td>Guarantees safety-critical allergies, active problems, and active medications survive tight budgets while spreading remaining room across notes and recording exact omitted counts in <code>[2]</code>.</td></tr>
               </tbody>
             </table>
           </div>
           <div class="strategy-callout">
-            <strong>Structural vs. abstractive compression.</strong> Pre-summarizing a chart with a language model risks silent omissions, altered values, and loss of per-resource citation links. Deterministic structural condensation is reproducible, strictly monotonic as token budgets increase, and preserves exact FHIR resource IDs (including <code>memberUuids</code> across folded series) on every line.
+            <strong>Why code condensation instead of an LLM summary.</strong> Pre-summarizing a chart with a language model risks quiet omissions, altered values, and broken per-record links. Code-based condensation is repeatable, predictable as budgets increase (a larger budget never drops items included at a smaller budget), and keeps exact FHIR resource IDs (including merged <code>memberUuids</code> on folded rows) on every line.
           </div>
         </section>
 
@@ -408,41 +408,41 @@
           <p class="section-kicker">Context Enrichment</p>
           <h2 id="enrichment-heading">Question-aware context enrichment</h2>
           <p>
-            Enrichers supply structured facts or retrieved spans that are tedious or error-prone for a model to derive from a condensed chart alone. Each module runs deterministically under its own token cap, writes only to Region 2, and emits an explicit disclosure in <code>x_wahs.enrichers</code>.
+            Optional modules add structured facts or retrieved passages that models often miscalculate or miss in long records. Each module runs in Python under its own token cap, appends only to Region 2, and reports whether it fired and how many tokens it used in <code>x_wahs.enrichers</code>.
           </p>
           <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Enrichers and targeted failure modes">
             <table class="strategy-table">
               <thead>
                 <tr>
                   <th style="width:20%;">Module</th>
-                  <th style="width:40%;">Failure mode addressed</th>
-                  <th style="width:40%;">Mechanism</th>
+                  <th style="width:40%;">Problem it addresses</th>
+                  <th style="width:40%;">How it works</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td><code>temporal</code></td><td>Date arithmetic slips and confusion between historical and recent measurements.</td><td>Computes chart anchor date, lookback cutoffs, elapsed vaccine intervals, and unit-checked numeric lab deltas.</td></tr>
-                <tr><td><code>terminology_kb</code></td><td>Missed therapeutic duplication across brand/generic names and unstated reference ranges.</td><td>Queries an embedded SQLite knowledge base (CIEL, RxNorm/ATC, CDC CVX/ACIP, LOINC) for active ingredients, ATC drug classes, vaccine series rules, and standard lab intervals.</td></tr>
-                <tr><td><code>note_rag</code></td><td>Relevant narrative details truncated when Tier 2 excerpts long hospital or consult notes.</td><td>Runs single-patient Okapi BM25 with terminology synonym expansion over unseen note spans, registering sequential <code>[N]</code> citations. Inactive when all notes fit verbatim.</td></tr>
-                <tr><td><code>overflow_lookup</code></td><td>Question-specific older structured entries omitted under tight Tier 2 budgets.</td><td>Runs IDF-weighted BM25 and code matching over omitted <code>ClinicalItem</code> records and restores matching entries with sequential <code>[N]</code> citations. Inactive when nothing was omitted.</td></tr>
-                <tr><td><code>guideline_kb</code></td><td>Limited parametric clinical reference knowledge in smaller open-weight models.</td><td>Matches chart codes against an embedded SQLite FTS5 index of public guideline snippets, cited as <code>[K1]..[KM]</code>. Kept opt-in (<code>full-enriched</code>) so baseline clinical grounding stays separate from external reference text.</td></tr>
+                <tr><td><code>temporal</code></td><td>Date math errors and mixing up old and recent measurements.</td><td>Calculates the chart anchor date, lookback cutoffs, time since vaccine doses, and unit-checked numeric lab changes.</td></tr>
+                <tr><td><code>terminology_kb</code></td><td>Missed duplicate drugs across brand and generic names, or missing lab reference ranges.</td><td>Looks up active ingredients, ATC drug classes, adult vaccine rules, and standard lab ranges in an embedded SQLite table (CIEL, RxNorm/ATC, CDC CVX/ACIP, LOINC).</td></tr>
+                <tr><td><code>note_rag</code></td><td>Important details cut off when Tier 2 shortens long hospital or consult notes.</td><td>Searches unseen note text for the current patient using keyword search with clinical synonym expansion, registering sequential <code>[N]</code> citations. Stays off when all notes fit in full.</td></tr>
+                <tr><td><code>overflow_lookup</code></td><td>Older structured items dropped under tight Tier 2 budgets that matter to the current question.</td><td>Searches omitted records by keywords and clinical codes, restoring matching items with sequential <code>[N]</code> citations. Stays off when nothing was omitted.</td></tr>
+                <tr><td><code>guideline_kb</code></td><td>Smaller open-weight models know fewer clinical reference details on their own.</td><td>Matches chart codes against an embedded index of public guideline excerpts, cited as <code>[K1]..[KM]</code>. Kept opt-in (<code>full-enriched</code>) so external reference text stays separate from chart facts by default.</td></tr>
               </tbody>
             </table>
           </div>
           <p>
-            Hosted deployments default to <code>core-enriched</code> (the first four modules). Because <code>note_rag</code> and <code>overflow_lookup</code> self-gate on Tier 2 omissions, Tier 0 charts run only lightweight temporal and terminology lookups.
+            Hosted deployments default to <code>core-enriched</code> (the first four modules). Because <code>note_rag</code> and <code>overflow_lookup</code> run only when Tier 2 shortens notes or drops items, Tier 0 charts run only the lightweight temporal and terminology lookups.
           </p>
         </section>
 
         <!-- MODEL ORCHESTRATION -->
         <section class="strategy-section" id="inference-strategy" tabindex="-1" aria-labelledby="orchestration-heading">
           <p class="section-kicker">Model Orchestration</p>
-          <h2 id="orchestration-heading">Single-pass orchestration vs. multi-step alternatives</h2>
+          <h2 id="orchestration-heading">Why one LLM call instead of multi-step loops</h2>
 
           <figure class="audit-arch-figure">
-            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="Comparison of four LLM orchestration patterns for clinical records">
+            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="Comparison of four LLM patterns for clinical records">
               <svg class="audit-arch-svg" viewBox="0 0 960 336" role="img" aria-labelledby="wahs-orch-title wahs-orch-desc" xmlns="http://www.w3.org/2000/svg">
-                <title id="wahs-orch-title">Clinical Record Orchestration Patterns Compared</title>
-                <desc id="wahs-orch-desc">Four horizontal swimlanes comparing orchestration patterns: A. Raw FHIR in unbounded context (JSON token bloat and diluted attention); B. Multi-step agentic tool loops (multiple LLM round-trips and silent lookup misses); C. Multi-model summarize chains (unverified intermediate summary loses 1-to-1 resource UUID links); D. WAHS deterministic pre-assembly plus single LLM call (wahs_core condensation, bounded enrichers, inspectable context preview, one streamed LLM call, and direct [N]/[P]/[K] UUID provenance).</desc>
+                <title id="wahs-orch-title">Clinical Record Patterns Compared</title>
+                <desc id="wahs-orch-desc">Four horizontal lanes comparing patterns: A. Raw FHIR in an unbounded context window (JSON bloat and slow memory usage); B. Multi-step agentic tool loops (multiple LLM round-trips and silent lookup misses); C. Multi-model summarize chains (intermediate LLM summary breaks 1-to-1 resource UUID links); D. WAHS pre-assembly plus one LLM call (Python condensation, capped enrichers, inspectable context preview, one streamed LLM call, and direct [N]/[P]/[K] resource links).</desc>
                 <defs>
                   <marker id="or-s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                     <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#64748b" />
@@ -455,7 +455,7 @@
                 <!-- Lane A -->
                 <rect x="16" y="14" width="928" height="66" rx="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
                 <text x="32" y="42" fill="#334155" font-size="11.5" font-weight="700">A. Raw FHIR Window</text>
-                <text x="32" y="60" fill="#64748b" font-size="10">Control baseline only</text>
+                <text x="32" y="60" fill="#64748b" font-size="10">Evaluation baseline only</text>
                 <rect x="210" y="26" width="196" height="42" rx="6" fill="#ffffff" stroke="#cbd5e1" />
                 <text x="308" y="51" text-anchor="middle" fill="#475569" font-size="10.8">Raw FHIR JSON (up to 22 MB)</text>
                 <line x1="406" y1="47" x2="438" y2="47" stroke="#64748b" stroke-width="1.5" marker-end="url(#or-s)" />
@@ -463,8 +463,8 @@
                 <text x="523" y="51" text-anchor="middle" fill="#475569" font-size="10.8">1 Oversized LLM Call</text>
                 <line x1="606" y1="47" x2="638" y2="47" stroke="#64748b" stroke-width="1.5" marker-end="url(#or-s)" />
                 <rect x="640" y="26" width="288" height="42" rx="6" fill="#fef2f2" stroke="#fecaca" />
-                <text x="784" y="45" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">JSON syntax wastes budget; long-context</text>
-                <text x="784" y="60" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">attention dilution &amp; VRAM stalls</text>
+                <text x="784" y="45" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">JSON syntax wastes budget; noisy context</text>
+                <text x="784" y="60" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">hides details and strains GPU memory</text>
 
                 <!-- Lane B -->
                 <rect x="16" y="92" width="928" height="66" rx="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
@@ -478,8 +478,8 @@
                 <text x="488" y="138" text-anchor="middle" fill="#64748b" font-size="9.8">Model decides whether &amp; what to query</text>
                 <line x1="606" y1="125" x2="638" y2="125" stroke="#64748b" stroke-width="1.5" marker-end="url(#or-s)" />
                 <rect x="640" y="104" width="288" height="42" rx="6" fill="#fef2f2" stroke="#fecaca" />
-                <text x="784" y="123" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">Multi-round latency; silent clinical misses</text>
-                <text x="784" y="138" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">when model skips a needed lookup</text>
+                <text x="784" y="123" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">Multi-round latency; quiet misses when</text>
+                <text x="784" y="138" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">the model skips a needed lookup</text>
 
                 <!-- Lane C -->
                 <rect x="16" y="170" width="928" height="66" rx="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
@@ -493,16 +493,16 @@
                 <line x1="606" y1="203" x2="638" y2="203" stroke="#64748b" stroke-width="1.5" marker-end="url(#or-s)" />
                 <rect x="640" y="182" width="288" height="42" rx="6" fill="#fef2f2" stroke="#fecaca" />
                 <text x="784" y="201" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">2x GPU cost &amp; latency; paraphrasing</text>
-                <text x="784" y="216" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">breaks 1-to-1 FHIR resource UUID links</text>
+                <text x="784" y="216" text-anchor="middle" fill="#991b1b" font-size="10.3" font-weight="600">breaks 1-to-1 FHIR source links</text>
 
                 <!-- Lane D: WAHS -->
                 <rect x="16" y="248" width="928" height="74" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
                 <text x="32" y="279" fill="#24133f" font-size="11.8" font-weight="700">D. WAHS Pre-Assembly</text>
-                <text x="32" y="297" fill="#4b2e83" font-size="10.2" font-weight="700">Shipped architecture</text>
+                <text x="32" y="297" fill="#4b2e83" font-size="10.2" font-weight="700">Used in WAHS</text>
 
                 <rect x="210" y="262" width="212" height="46" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
-                <text x="316" y="282" text-anchor="middle" fill="#24133f" font-size="10.6" font-weight="700">Deterministic Python Prep</text>
-                <text x="316" y="298" text-anchor="middle" fill="#4b2e83" font-size="9.8">wahs_core + capped enrichers</text>
+                <text x="316" y="282" text-anchor="middle" fill="#24133f" font-size="10.6" font-weight="700">Python Record Prep</text>
+                <text x="316" y="298" text-anchor="middle" fill="#4b2e83" font-size="9.8">wahs_core + capped modules</text>
 
                 <line x1="422" y1="285" x2="452" y2="285" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#or-p)" />
 
@@ -513,12 +513,12 @@
                 <line x1="606" y1="285" x2="638" y2="285" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#or-p)" />
 
                 <rect x="640" y="262" width="288" height="46" rx="6" fill="#ecfdf5" stroke="#0f766e" stroke-width="1.6" />
-                <text x="784" y="282" text-anchor="middle" fill="#065f46" font-size="10.5" font-weight="700">Predictable latency + inspectable preview</text>
-                <text x="784" y="298" text-anchor="middle" fill="#0f766e" font-size="10.2" font-weight="600">+ direct [N] / [P] / [K] resource provenance</text>
+                <text x="784" y="282" text-anchor="middle" fill="#065f46" font-size="10.5" font-weight="700">Predictable speed + inspectable preview</text>
+                <text x="784" y="298" text-anchor="middle" fill="#0f766e" font-size="10.2" font-weight="600">+ direct [N] / [P] / [K] source links</text>
               </svg>
             </div>
             <figcaption>
-              <strong>Why pre-assembly + single pass:</strong> Moving extraction, condensation, and BM25 recovery into deterministic Python ahead of generation eliminates tool-skipping failure modes and preserves 1-to-1 resource citations.
+              <strong>Why pre-assembly + one call:</strong> Running extraction, condensation, and keyword recovery in Python before generation avoids skipped tool lookups and keeps 1-to-1 resource citations intact.
             </figcaption>
           </figure>
 
@@ -532,10 +532,10 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td><strong>Raw FHIR in an unbounded window</strong></td><td>Requires no parser, but wastes context capacity on JSON syntax and degrades attention over multi-thousand-resource exports.</td><td>Evaluation control arm only.</td></tr>
-                <tr><td><strong>Multi-step agentic tool loops</strong></td><td>Allows iterative search over tiny summaries, but adds round-trip latency and fails silently when a model skips a needed lookup or queries the wrong term.</td><td>Not used; deterministic retrieval runs pre-turn instead.</td></tr>
-                <tr><td><strong>Multi-model summarize- or verify-chains</strong></td><td>Can filter outputs, but multiplies GPU cost and time-to-first-token while complicating direct citation mapping.</td><td>Not used on interactive requests; multi-judge verification runs offline in evaluation.</td></tr>
-                <tr class="highlight-row"><td><strong>Deterministic pre-assembly + single LLM call</strong></td><td>Bounded preparation latency, single generation pass, inspectable prompt state via <code>/v1/wahs/context/preview</code>, and orthogonal module flags.</td><td>Production and sandbox path.</td></tr>
+                <tr><td><strong>Raw FHIR in an unbounded window</strong></td><td>Requires no parser, but wastes context space on JSON syntax and buries clinical facts in multi-thousand-resource exports.</td><td>Evaluation baseline only.</td></tr>
+                <tr><td><strong>Multi-step agentic tool loops</strong></td><td>Allows iterative search over short summaries, but adds round-trip wait time and fails quietly when a model skips a needed lookup or searches the wrong term.</td><td>Not used; Python search runs ahead of the turn instead.</td></tr>
+                <tr><td><strong>Multi-model summarize or verify chains</strong></td><td>Can filter answers, but multiplies GPU cost and time to first token while breaking direct citation links.</td><td>Not used on live requests; multi-judge scoring runs offline during evaluation.</td></tr>
+                <tr class="highlight-row"><td><strong>Python pre-assembly + one LLM call</strong></td><td>Fast, predictable preparation, a single model pass, inspectable prompt previews via <code>/v1/wahs/context/preview</code>, and independent module flags.</td><td>Default path in the apps and sandbox.</td></tr>
               </tbody>
             </table>
           </div>
@@ -546,7 +546,7 @@
           <p class="section-kicker">Model Selection</p>
           <h2 id="models-heading">Open-weight model tiers</h2>
           <p>
-            Standardizing on three open-weight tiers within the Gemma 4 family keeps the chat template, offline SentencePiece tokenizer, and citation/abstention behavior aligned from shared datacenter GPUs down to laptops.
+            Using three sizes from the Gemma 4 family keeps the chat template, offline tokenizer, and citation behavior consistent from shared university GPUs down to laptops.
           </p>
           <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Model tiers">
             <table class="strategy-table">
@@ -559,14 +559,14 @@
                 </tr>
               </thead>
               <tbody>
-                <tr class="highlight-row"><td><code>wahs-26b</code> (default)</td><td>Gemma 4 26B-A4B sparse MoE (~4B active parameters per token)</td><td>Shared university GPU server</td><td>Hosted default for multi-source synthesis and Tier-2 retrieval integration, combining 26B capacity with 4B active-parameter throughput.</td></tr>
-                <tr><td><code>wahs-12b</code></td><td>Gemma 4 12B dense</td><td>Single 24 GB GPU or 32-64 GB unified-memory workstation</td><td>Self-hosted clinic or workstation tier when server-grade VRAM is unavailable.</td></tr>
-                <tr><td><code>wahs-e4b</code></td><td>Gemma 4 E4B</td><td>Laptops and CPU/edge devices</td><td>Low-footprint tier for constrained hardware; pairs well with <code>full-enriched</code> when extra clinical reference context is helpful.</td></tr>
+                <tr class="highlight-row"><td><code>wahs-26b</code> (default)</td><td>Gemma 4 26B-A4B mixture-of-experts (~4B active parameters per token)</td><td>Shared university GPU server</td><td>Hosted default for combining records across clinics and integrating Tier-2 excerpts, pairing 26B capacity with 4B-level speed.</td></tr>
+                <tr><td><code>wahs-12b</code></td><td>Gemma 4 12B dense</td><td>Single 24 GB GPU or 32-64 GB unified-memory workstation</td><td>Self-hosted clinic or desktop option when server-grade GPU memory is unavailable.</td></tr>
+                <tr><td><code>wahs-e4b</code></td><td>Gemma 4 E4B</td><td>Laptops and CPU/edge devices</td><td>Low-memory option for constrained hardware; pairs well with <code>full-enriched</code> when extra clinical reference context helps.</td></tr>
               </tbody>
             </table>
           </div>
           <p>
-            Because clients address models through logical aliases (<code>WAHS_MODEL_MAP_JSON</code>) and standard OpenAI <code>/v1</code> payloads, substituting a new open-weight model family requires only updating server configuration and selecting the matching offline tokenizer family.
+            Because clients refer to models through logical aliases (<code>WAHS_MODEL_MAP_JSON</code>) and standard OpenAI <code>/v1</code> requests, switching to another open-weight model family requires only updating server config and the matching offline tokenizer.
           </p>
         </section>
 
@@ -578,12 +578,12 @@
           <figure class="audit-arch-figure">
             <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="64k fixed KV allocation bar and Gemma 4 hardware tiers diagram">
               <svg class="audit-arch-svg" viewBox="0 0 960 284" role="img" aria-labelledby="wahs-kv-title wahs-kv-desc" xmlns="http://www.w3.org/2000/svg">
-                <title id="wahs-kv-title">Warm 64k KV-Cache Slot Partitioning and Gemma 4 Model Tiers</title>
-                <desc id="wahs-kv-desc">Top: A 65,536-token (64k) fixed Ollama num_ctx allocation containing system framing, the 16k default condensed chart (adjustable from 2k to 64k without reloading the model), the capped 2k enricher suffix, conversation turns, output reserve, and warm KV headroom. Bottom: Three Gemma 4 model tiers sharing the same tokenizer and prompt contract across university GPU servers (wahs-26b MoE), 24 GB GPU or unified-memory workstations (wahs-12b), and laptops/CPU edge hardware (wahs-e4b).</desc>
+                <title id="wahs-kv-title">Warm 64k KV-Cache Slot Layout and Gemma 4 Model Tiers</title>
+                <desc id="wahs-kv-desc">Top: A 65,536-token (64k) fixed Ollama num_ctx slot containing system rules, the 16k default condensed chart (adjustable from 2k to 64k without reloading the model), the capped 2k enricher suffix, conversation turns, output reserve, and warm KV headroom. Bottom: Three Gemma 4 model sizes sharing the same tokenizer and prompt contract across university GPU servers (wahs-26b), 24 GB GPU or unified-memory workstations (wahs-12b), and laptops or CPU hardware (wahs-e4b).</desc>
 
                 <!-- Top: 64k KV Allocation Bar -->
-                <text x="20" y="26" fill="#24133f" font-size="12" font-weight="700">Pinned Upstream KV Allocation (WAHS_OLLAMA_NUM_CTX = 65,536 tokens)</text>
-                <text x="940" y="26" text-anchor="end" fill="#0f766e" font-size="10.8" font-weight="700">Zero model reloads across 2k..64k</text>
+                <text x="20" y="26" fill="#24133f" font-size="12" font-weight="700">Pinned Model Context Slot (WAHS_OLLAMA_NUM_CTX = 65,536 tokens)</text>
+                <text x="940" y="26" text-anchor="end" fill="#0f766e" font-size="10.8" font-weight="700">No model reloads across 2k..64k</text>
 
                 <!-- Outer 64k bar -->
                 <rect x="20" y="38" width="920" height="58" rx="8" fill="#f8fafc" stroke="#4b2e83" stroke-width="1.8" />
@@ -610,8 +610,8 @@
                 <text x="580" y="80" text-anchor="middle" fill="#ccfbf1" font-size="9.8">History + reply</text>
 
                 <!-- Segment 5: Elastic headroom up to 64k -->
-                <text x="796" y="64" text-anchor="middle" fill="#4b2e83" font-size="10.8" font-weight="700">Warm KV Headroom (up to 64k)</text>
-                <text x="796" y="80" text-anchor="middle" fill="#64748b" font-size="9.8">Accommodates 32k / 64k chart presets</text>
+                <text x="796" y="64" text-anchor="middle" fill="#4b2e83" font-size="10.8" font-weight="700">Headroom (up to 64k)</text>
+                <text x="796" y="80" text-anchor="middle" fill="#64748b" font-size="9.8">Fits 32k / 64k chart presets</text>
 
                 <!-- Bracket showing 2k..64k chart range -->
                 <line x1="104" y1="108" x2="880" y2="108" stroke="#4b2e83" stroke-width="1.4" stroke-dasharray="5 3" />
@@ -621,13 +621,13 @@
                 <text x="492" y="112" text-anchor="middle" fill="#4b2e83" font-size="10.2" font-weight="700">Caller target_budget_tokens selectable from 2k to 64k</text>
 
                 <!-- Bottom: 3 Hardware / Model Cards -->
-                <text x="20" y="148" fill="#24133f" font-size="12" font-weight="700">Three Open-Weight Gemma 4 Tiers (Shared Tokenizer &amp; Prompt Contract)</text>
+                <text x="20" y="148" fill="#24133f" font-size="12" font-weight="700">Three Open-Weight Gemma 4 Tiers (Shared Tokenizer &amp; Prompt Format)</text>
 
                 <rect x="20" y="160" width="296" height="108" rx="9" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
                 <text x="36" y="184" fill="#4b2e83" font-size="12" font-weight="700">wahs-26b (Hosted Default)</text>
-                <text x="36" y="203" fill="#0f172a" font-size="10.8" font-weight="600">Gemma 4 26B-A4B Sparse MoE</text>
+                <text x="36" y="203" fill="#0f172a" font-size="10.8" font-weight="600">Gemma 4 26B-A4B MoE</text>
                 <text x="36" y="221" fill="#475569" font-size="10.2">~4B active params/token &middot; Shared GPU server</text>
-                <text x="36" y="241" fill="#0f766e" font-size="10" font-weight="700">Multi-source synthesis + Tier-2 recovery</text>
+                <text x="36" y="241" fill="#0f766e" font-size="10" font-weight="700">Multi-clinic answers + Tier-2 recovery</text>
 
                 <rect x="332" y="160" width="296" height="108" rx="9" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
                 <text x="348" y="184" fill="#0f172a" font-size="12" font-weight="700">wahs-12b (Workstation)</text>
@@ -639,43 +639,43 @@
                 <text x="660" y="184" fill="#0f172a" font-size="12" font-weight="700">wahs-e4b (Laptop / Edge)</text>
                 <text x="660" y="203" fill="#0f172a" font-size="10.8" font-weight="600">Gemma 4 E4B</text>
                 <text x="660" y="221" fill="#475569" font-size="10.2">Laptops, Apple Silicon, or CPU hosts</text>
-                <text x="660" y="241" fill="#475569" font-size="10" font-weight="600">Low-memory footprint; pairs with full-enriched</text>
+                <text x="660" y="241" fill="#475569" font-size="10" font-weight="600">Low memory footprint; pairs with full-enriched</text>
               </svg>
             </div>
             <figcaption>
-              <strong>Decoupled budget vs. KV slot:</strong> Keeping one fixed 64k KV allocation on the GPU host avoids reload stalls when toggling budgets, while offline Gemma 4 tokenizers size each tier across all three model weights.
+              <strong>Separate chart budget and KV slot:</strong> Keeping one fixed 64k slot on the GPU host avoids reload pauses when changing chart budgets, while the offline Gemma 4 tokenizer sizes every tier consistently across all three models.
             </figcaption>
           </figure>
 
           <div class="strategy-grid-2">
             <article class="strategy-card recommended">
               <span class="strategy-badge">Target chart budget</span>
-              <h3>16k default with retrieval recovery</h3>
-              <p>Even when a model supports very long windows, packing tens of thousands of tokens of repetitive history dilutes attention across clinical details and slows prefill. Defaulting the condensed chart to <code>16,384</code> tokens keeps Tier 0 records intact while letting <code>note_rag</code> and <code>overflow_lookup</code> pull in question-specific details from larger Tier 2 records. Callers can override the budget from <code>2k</code> to <code>64k</code>.</p>
+              <h3>16k default with on-demand recovery</h3>
+              <p>Even when a model accepts very long prompts, stuffing tens of thousands of repetitive tokens into the window slows processing and makes key facts easier to miss. Defaulting the chart to <code>16,384</code> tokens keeps smaller Tier 0 records intact while letting <code>note_rag</code> and <code>overflow_lookup</code> pull in question-specific details from larger Tier 2 records. Callers can adjust the budget from <code>2k</code> to <code>64k</code>.</p>
             </article>
             <article class="strategy-card">
-              <span class="strategy-badge secondary">Upstream KV allocation</span>
+              <span class="strategy-badge secondary">GPU context slot</span>
               <h3>Fixed 64k <code>num_ctx</code> pin</h3>
-              <p>Changing Ollama's <code>num_ctx</code> per request forces a full model reload whenever a user switches budget presets, while oversized allocations strain shared GPU memory. Pinning <code>WAHS_OLLAMA_NUM_CTX=65536</code> accommodates every chart budget up to <code>64k</code> inside a single warm KV slot without reloads. Mechanics are covered under <a href="/wahs/architecture/index.html#budget-and-num-ctx">Architecture: Token accounting</a>.</p>
+              <p>Changing Ollama's <code>num_ctx</code> on each request forces a full model reload whenever someone switches budget presets, while huge context allocations strain shared GPU memory. Pinning <code>WAHS_OLLAMA_NUM_CTX=65536</code> fits every preset up to <code>64k</code> inside one warm slot without reloads. Details are under <a href="/wahs/architecture/index.html#budget-and-num-ctx">Architecture: Token accounting</a>.</p>
             </article>
           </div>
         </section>
 
         <!-- PRIVACY & PROVENANCE -->
         <section class="strategy-section" id="security-governance" tabindex="-1" aria-labelledby="security-heading">
-          <p class="section-kicker">Privacy &amp; Provenance</p>
-          <h2 id="security-heading">Authorization, selective disclosure, and provenance</h2>
+          <p class="section-kicker">Access &amp; Provenance</p>
+          <h2 id="security-heading">Access control, sharing, and provenance</h2>
           <p>
-            Access control and selective sharing are enforced in deterministic infrastructure rather than prompt instructions. Per-user data access is gated by Keycloak bearer tokens at <code>fhir-auth</code> and verified again by single-patient scope checks in <code>wahs-engine</code> before extraction, with zero server-side chat persistence. Selective sharing with clinicians or family members is handled by client-side JWE encryption in SMART Health Links (with standards-based HL7 DS4P segmentation as a separate platform track) rather than heuristic prompt redaction. Every engine response attaches an HL7 <code>AI-Provenance</code> resource recording the resolved model, profile, prompt SHA-256, active enrichers, and <code>human_review_required: true</code>.
+            Access control and sharing rules are enforced in application infrastructure rather than left to prompt instructions. Keycloak tokens gate every read at <code>fhir-auth</code>, and <code>wahs-engine</code> verifies single-patient ownership again before extraction without saving chat history on the server. Selective sharing with clinicians or family members uses browser-side encryption in SMART Health Links (with standards-based data tagging as a separate platform track) rather than heuristic prompt filtering. Each reply attaches an HL7 <code>AI-Provenance</code> record noting the model, profile, prompt SHA-256, active modules, and <code>human_review_required: true</code>.
           </p>
         </section>
 
         <!-- EVALUATION DESIGN -->
         <section class="strategy-section" id="evaluation" tabindex="-1" aria-labelledby="evaluation-heading">
           <p class="section-kicker">Evaluation</p>
-          <h2 id="evaluation-heading">Factorial evaluation design</h2>
+          <h2 id="evaluation-heading">How we test each piece</h2>
           <p>
-            Because condensation budgets, profiles, individual enrichers, and model aliases are orthogonal request parameters, <code>wahs-engine</code> can be evaluated across controlled ablations without code changes. Using the <a href="/validation-harness/index.html">clinical AI validation harness</a>, candidate configurations are tested on synthetic multi-clinic charts and de-identified hospital records (<code>MIMIC-IV-FHIR</code>), comparing raw FHIR inputs, un-enriched condensation across token budgets, and individual or combined enricher modules across model tiers under blinded multi-judge rubric grading for clinical accuracy, completeness, citation validity, abstention, and safety.
+            Because chart budgets, profiles, individual enrichers, and model aliases can all be changed independently per request, we can compare configurations side by side without editing engine code. Using the <a href="/validation-harness/index.html">clinical AI validation harness</a>, we test synthetic multi-clinic charts and de-identified hospital records (<code>MIMIC-IV-FHIR</code>), comparing raw FHIR, condensed charts alone across token budgets, and individual or combined context modules across models under blinded multi-judge grading for clinical accuracy, completeness, citation validity, abstention, and safety.
           </p>
           <p>
             Published study protocols, score tables, and full question-level transcripts are maintained at <a href="https://reports.openclinai.org/#wahs">WAHS Evaluation Reports <span aria-hidden="true">↗</span></a>.
@@ -687,11 +687,11 @@
           <p class="section-kicker">Limitations</p>
           <h2 id="limitations-heading">Current limitations and open questions</h2>
           <ul style="max-width:860px; color:var(--ink); font-size:15.5px; line-height:1.7;">
-            <li><strong>Dataset and judge scope:</strong> Evaluations to date run on synthetic multi-clinic personas and de-identified hospital records with blinded automated judges; clinician-adjudicated calibration and prospective usability studies with patients remain ahead.</li>
-            <li><strong>Upstream EHR coding quality:</strong> Deterministic folding, unit-checked trend math, and terminology lookups depend on source coding consistency; uncoded free-text labs, missing units, or undated entries limit what rule-free extraction can normalize.</li>
-            <li><strong>Complex cross-document timelines:</strong> Single-pass generation with BM25 note retrieval handles targeted lookup and medication/problem reconciliation well, whereas questions requiring multi-hop reasoning across dozens of long inpatient notes remain constrained by single-pass attention.</li>
-            <li><strong>Upstream web chat parity:</strong> The synced upstream <code>/api/health-chat</code> tab in <code>shl-ips</code> routes through <code>wahs-engine</code>, but does not yet surface interactive <code>[N]</code> provenance drawers or pass per-resource UI selection filters (unlike the primary Ask WAHS view).</li>
-            <li><strong>Non-diagnostic scope:</strong> Outputs are designed to help patients review records and prepare questions for a clinician, not to provide autonomous clinical decision support.</li>
+            <li><strong>Dataset and judge scope:</strong> Evaluations so far use synthetic multi-clinic personas and de-identified hospital records with blinded automated judges. Clinician calibration and usability studies with patients are still ahead.</li>
+            <li><strong>Source record quality:</strong> Grouping repeated records, checking lab units, and matching drug or lab codes depend on clean source coding. Uncoded free-text labs, missing units, or undated entries limit what automated extraction can normalize.</li>
+            <li><strong>Long multi-document timelines:</strong> One model pass with keyword note search works well for targeted questions and medication/problem review, but questions that require connecting details across dozens of long inpatient notes remain harder in a single pass.</li>
+            <li><strong>Upstream web chat parity:</strong> The synced upstream <code>/api/health-chat</code> tab in <code>shl-ips</code> routes through <code>wahs-engine</code>, but does not yet show clickable <code>[N]</code> citation drawers or pass per-resource UI filters (unlike the Ask WAHS view).</li>
+            <li><strong>Not a diagnostic tool:</strong> Answers are meant to help patients review their records and prepare questions for a clinician, not to give medical advice or autonomous clinical recommendations.</li>
           </ul>
           <p class="scope-note" style="margin-top:24px;">
             WA Health Summary is an exploratory research and demonstration project using synthetic and de-identified records. AI outputs can contain errors and do not constitute medical advice or replace clinical review.
