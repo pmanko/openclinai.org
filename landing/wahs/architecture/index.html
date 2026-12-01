@@ -55,7 +55,7 @@
       <span class="wahs-subnav-label">WA Health Summary</span>
       <nav class="wahs-subnav" aria-label="WA Health Summary navigation">
         <a href="/wahs/index.html">Overview</a>
-        <a href="/wahs/walkthrough/index.html">Mobile App</a>
+        <a href="/wahs/walkthrough/index.html">Mobile Prototype</a>
         <a href="/wahs/sandbox/index.html">Research Sandbox</a>
         <a href="/wahs/architecture/index.html" aria-current="page">Architecture</a>
         <a href="/wahs/llm-strategy/index.html">LLM Strategy</a>
@@ -69,7 +69,7 @@
       <nav class="doc-toc" aria-label="On this page">
         <p class="doc-toc-title">System</p>
         <ol>
-          <li><a href="#system-topology">Services &amp; networks</a></li>
+          <li><a href="#system-topology">Platform &amp; shared backend</a></li>
           <li><a href="#pilot-architecture">Request pipeline</a></li>
           <li><a href="#worked-query-example">Request trace</a></li>
           <li><a href="#client-integrations">Client integrations</a></li>
@@ -83,7 +83,7 @@
           <li><a href="#profiles-and-enrichers">Enrichers &amp; profiles</a></li>
           <li><a href="#budget-and-num-ctx">Token accounting</a></li>
           <li><a href="#sharing">SMART Health Links</a></li>
-          <li><a href="#edge-access">Edge routing &amp; gate</a></li>
+          <li><a href="#edge-access">Edge &amp; network isolation</a></li>
           <li><a href="#env-config">Configuration &amp; local stack</a></li>
         </ol>
         <p class="doc-toc-more">Design rationale: <a href="/wahs/llm-strategy/index.html">LLM Strategy</a></p>
@@ -104,7 +104,7 @@
           <p class="section-kicker">WA Health Summary &middot; Architecture &amp; Builder Reference</p>
           <h1>WA Health Summary system architecture</h1>
           <p class="overview-lead">
-            WA Health Summary stores patient records in HAPI FHIR R4, authorizes every read through a per-user proxy (<code>fhir-auth</code>), and routes question answering through <code>wahs-engine</code>, a stateless OpenAI-compatible Python service. Client applications (the web app, mobile companion, and public Research Sandbox) handle presentation and session state while delegating FHIR extraction, condensation, enrichment, prompt assembly, and citation mapping to the engine. Design rationale for condensation, context engineering, and model selection is covered under <a href="/wahs/llm-strategy/index.html">LLM Strategy</a>.
+            WA Health Summary stores patient records in HAPI FHIR R4, authorizes every read through a per-user proxy (<code>fhir-auth</code>), and routes question answering through <code>wahs-engine</code>, a stateless OpenAI-compatible Python service. The primary WAHS web app (<code>shl-ips</code>) and a lightweight mobile UI prototype (built on the same WAHS backend to evaluate workflows from the summer design session) handle presentation and session state while delegating FHIR extraction, condensation, enrichment, prompt assembly, and citation mapping to the engine. Design rationale for condensation, context engineering, and model selection is covered under <a href="/wahs/llm-strategy/index.html">LLM Strategy</a>.
           </p>
           <p class="strategy-meta">
             Repositories: <a href="https://github.com/pmanko/wahs-engine"><code>pmanko/wahs-engine</code> ↗</a> &middot; <a href="https://github.com/pmanko/shl-ips"><code>pmanko/shl-ips</code> ↗</a> &middot; <a href="https://github.com/pmanko/wahs-mobile-frontend"><code>pmanko/wahs-mobile-frontend</code> ↗</a> &middot; <a href="https://github.com/pmanko/openclinai.org"><code>pmanko/openclinai.org</code> ↗</a>
@@ -123,7 +123,7 @@
           <details class="doc-toc-mobile">
             <summary>On this page</summary>
             <ol>
-              <li><a href="#system-topology">Services &amp; networks</a></li>
+              <li><a href="#system-topology">Platform &amp; shared backend</a></li>
               <li><a href="#pilot-architecture">Request pipeline</a></li>
               <li><a href="#worked-query-example">Request trace</a></li>
               <li><a href="#client-integrations">Client integrations</a></li>
@@ -134,164 +134,170 @@
               <li><a href="#profiles-and-enrichers">Enrichers &amp; profiles</a></li>
               <li><a href="#budget-and-num-ctx">Token accounting</a></li>
               <li><a href="#sharing">SMART Health Links</a></li>
-              <li><a href="#edge-access">Edge routing &amp; gate</a></li>
+              <li><a href="#edge-access">Edge &amp; network isolation</a></li>
               <li><a href="#env-config">Configuration &amp; local stack</a></li>
             </ol>
           </details>
         </section>
 
-        <!-- SERVICES & NETWORKS -->
+        <!-- PLATFORM & SHARED BACKEND -->
         <section class="strategy-section" id="system-topology" tabindex="-1" aria-labelledby="topology-heading">
           <p class="section-kicker">Part 1 &middot; System</p>
-          <h2 id="topology-heading">Services and network boundaries</h2>
+          <h2 id="topology-heading">Platform components and shared backend</h2>
           <p>
-            The hosted stack runs under Docker Compose behind a Caddy reverse proxy with two Docker networks: <code>wahs-net</code> (internal, carrying all patient FHIR and database traffic) and <code>openclinai-edge</code> (connecting services reachable from Caddy). <code>wahs-sandbox-engine</code> attaches only to <code>openclinai-edge</code> and has no route to HAPI FHIR, Keycloak, or PostgreSQL.
+            The core UW CIRG WAHS platform combines the <code>shl-ips</code> web application with a shared identity, authorization, FHIR R4, and SMART Health Links backend. To evaluate the phone workflows proposed during the summer design session without standing up a separate backend, a lightweight mobile UI prototype (<code>wahs-mobile-frontend</code>) connects directly to the same Keycloak, <code>fhir-auth</code>, HAPI FHIR, and <code>shl-server</code> services. Both frontends call <code>wahs-engine</code> over an OpenAI-compatible HTTP contract for record condensation, enrichment, and citation provenance, while the public Research Sandbox runs a separate engine instance over synthetic bundles only.
           </p>
 
           <figure class="audit-arch-figure">
-            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="WAHS system landscape and network boundaries diagram">
-              <svg class="audit-arch-svg" viewBox="0 0 960 510" role="img" aria-labelledby="wahs-landscape-title wahs-landscape-desc" xmlns="http://www.w3.org/2000/svg">
-                <title id="wahs-landscape-title">WA Health Summary System Landscape and Network Boundaries</title>
-                <desc id="wahs-landscape-desc">System landscape across four zones: user browsers at the top (Web App, Mobile Companion, and Public Research Sandbox), the openclinai-edge network containing Caddy, wahs-auth-gate, Web and Mobile BFFs, and the isolated wahs-sandbox-engine (with no route to wahs-net), the private wahs-net network containing wahs-engine, fhir-auth, Keycloak, shl-server, HAPI FHIR R4, and PostgreSQL, and the outbound OpenAI-compatible GPU model host on the right.</desc>
+            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="WAHS shared platform, pluggable AI engine, and mobile prototype diagram">
+              <svg class="audit-arch-svg" viewBox="0 0 960 472" role="img" aria-labelledby="wahs-platform-title wahs-platform-desc" xmlns="http://www.w3.org/2000/svg">
+                <title id="wahs-platform-title">WA Health Summary Shared Platform, Pluggable AI Engine, and Mobile Prototype</title>
+                <desc id="wahs-platform-desc">Layered architecture showing the primary WAHS Web App (shl-ips) and the lightweight WAHS Mobile Prototype (evaluating summer design session workflows) sitting on top of the same Shared WAHS Backend (Keycloak OIDC, fhir-auth jwt-proxy, HAPI FHIR R4, and shl-server). Both frontends route AI chat requests to wahs-engine, which reads patient records strictly via fhir-auth using the caller's JWT and calls an OpenAI-compatible GPU model host. On the right, the isolated Research Sandbox runs against synthetic bundles only with zero connection to the WAHS backend.</desc>
                 <defs>
-                  <marker id="arr-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <marker id="plat-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                     <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
                   </marker>
-                  <marker id="arr-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <marker id="plat-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                     <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0f766e" />
                   </marker>
-                  <marker id="arr-s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#475569" />
+                  <marker id="plat-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0284c7" />
+                  </marker>
+                  <marker id="plat-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#b45309" />
                   </marker>
                 </defs>
 
-                <!-- ROW 1: BROWSERS / CLIENTS -->
-                <rect x="20" y="14" width="286" height="68" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
-                <text x="163" y="37" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700">WAHS Web App Browser</text>
-                <text x="163" y="55" text-anchor="middle" fill="#475569" font-size="11">wahs-web.openclinai.org</text>
-                <text x="163" y="71" text-anchor="middle" fill="#64748b" font-size="10.2">OIDC PKCE &middot; WebCrypto A256GCM JWE</text>
+                <!-- ROW 1: CLIENT INTERFACES -->
+                <!-- Primary Web App -->
+                <rect x="92" y="16" width="284" height="126" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="2" />
+                <rect x="108" y="28" width="124" height="20" rx="10" fill="#ccfbf1" />
+                <text x="170" y="42" text-anchor="middle" fill="#115e59" font-size="9.3" font-weight="700" letter-spacing="0.04em">PRIMARY WEB APP</text>
+                <text x="108" y="67" fill="#0f172a" font-size="12.8" font-weight="700">WAHS Web App (shl-ips)</text>
+                <text x="108" y="86" fill="#334155" font-size="10.4">SvelteKit workspace for clinic record imports,</text>
+                <text x="108" y="102" fill="#334155" font-size="10.4">IPS builder, SMART Health Links, and Ask WAHS</text>
+                <text x="108" y="123" fill="#0f766e" font-size="10" font-weight="700">Core UW CIRG web application</text>
 
-                <rect x="330" y="14" width="286" height="68" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
-                <text x="473" y="37" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700">WAHS Mobile Browser</text>
-                <text x="473" y="55" text-anchor="middle" fill="#475569" font-size="11">wahs-mobile.openclinai.org</text>
-                <text x="473" y="71" text-anchor="middle" fill="#64748b" font-size="10.2">Phone UI &middot; WebCrypto A256GCM JWE</text>
+                <!-- Lightweight Mobile Prototype -->
+                <rect x="396" y="16" width="288" height="126" rx="10" fill="#f8fafc" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 4" />
+                <rect x="412" y="28" width="168" height="20" rx="10" fill="#e0f2fe" />
+                <text x="496" y="42" text-anchor="middle" fill="#0369a1" font-size="9.3" font-weight="700" letter-spacing="0.04em">LIGHTWEIGHT UI PROTOTYPE</text>
+                <text x="412" y="67" fill="#0f172a" font-size="12.8" font-weight="700">WAHS Mobile Prototype</text>
+                <text x="412" y="86" fill="#334155" font-size="10.4">Evaluates phone flows from the summer design</text>
+                <text x="412" y="102" fill="#334155" font-size="10.4">session (summary, notes, QR share, Ask WAHS)</text>
+                <text x="412" y="123" fill="#0369a1" font-size="10" font-weight="700">Uses the shared WAHS backend (no separate store)</text>
 
-                <rect x="644" y="14" width="296" height="68" rx="9" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" />
-                <text x="792" y="37" text-anchor="middle" fill="#78350f" font-size="12.5" font-weight="700">Research Sandbox Browser</text>
-                <text x="792" y="55" text-anchor="middle" fill="#92400e" font-size="11">wahs-demo.openclinai.org</text>
-                <text x="792" y="71" text-anchor="middle" fill="#a16207" font-size="10.2">Public preview &middot; Optional Local BYO-Model</text>
+                <!-- ROW 2: SHARED WAHS BACKEND -->
+                <rect x="92" y="182" width="592" height="114" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2" />
+                <text x="108" y="201" fill="#115e59" font-size="10.3" font-weight="700" letter-spacing="0.05em">SHARED WAHS BACKEND (CORE UW CIRG PLATFORM)</text>
 
-                <!-- ZONE 2: EDGE NETWORK (openclinai-edge) -->
-                <rect x="14" y="102" width="932" height="162" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4" />
-                <text x="180" y="118" fill="#334155" font-size="10.5" font-weight="700" letter-spacing="0.05em">EDGE NETWORK BOUNDARY (openclinai-edge)</text>
+                <rect x="106" y="212" width="132" height="70" rx="8" fill="#ffffff" stroke="#5eead4" stroke-width="1.5" />
+                <text x="172" y="233" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">Keycloak OIDC</text>
+                <text x="172" y="250" text-anchor="middle" fill="#475569" font-size="9.8">Patient sign-in &amp;</text>
+                <text x="172" y="264" text-anchor="middle" fill="#475569" font-size="9.8">Bearer access tokens</text>
 
-                <!-- Caddy + Gate bar -->
-                <rect x="28" y="126" width="690" height="42" rx="8" fill="#334155" />
-                <text x="373" y="145" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">Caddy Edge Proxy (TLS, Host Routing, SSE flush_interval -1, 25 MB Sandbox Cap)</text>
-                <text x="373" y="160" text-anchor="middle" fill="#cbd5e1" font-size="10.3">Enforces forward_auth on app subdomains and /api/engine/v1/chat/completions; keeps /context/preview public</text>
+                <rect x="248" y="212" width="138" height="70" rx="8" fill="#ffffff" stroke="#5eead4" stroke-width="1.5" />
+                <text x="317" y="233" text-anchor="middle" fill="#0f766e" font-size="11" font-weight="700">fhir-auth</text>
+                <text x="317" y="250" text-anchor="middle" fill="#475569" font-size="9.8">uwcirg/jwt-proxy</text>
+                <text x="317" y="264" text-anchor="middle" fill="#475569" font-size="9.8">per-user FHIR policy</text>
 
-                <!-- Arrows Browsers -> Caddy / Gate -->
-                <line x1="163" y1="82" x2="163" y2="124" stroke="#475569" stroke-width="1.7" marker-end="url(#arr-s)" />
-                <line x1="473" y1="82" x2="473" y2="124" stroke="#475569" stroke-width="1.7" marker-end="url(#arr-s)" />
-                <line x1="690" y1="82" x2="690" y2="124" stroke="#475569" stroke-width="1.7" marker-end="url(#arr-s)" />
+                <rect x="396" y="212" width="138" height="70" rx="8" fill="#ffffff" stroke="#5eead4" stroke-width="1.5" />
+                <text x="465" y="233" text-anchor="middle" fill="#0f766e" font-size="11" font-weight="700">HAPI FHIR R4</text>
+                <text x="465" y="250" text-anchor="middle" fill="#475569" font-size="9.8">MasterPatient + clinic</text>
+                <text x="465" y="264" text-anchor="middle" fill="#475569" font-size="9.8">&amp; patient-story data</text>
 
-                <rect x="734" y="126" width="198" height="42" rx="8" fill="#1e293b" />
-                <text x="833" y="145" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700">wahs-auth-gate (:8096)</text>
-                <text x="833" y="160" text-anchor="middle" fill="#cbd5e1" font-size="10">Google allowlist + HMAC cookie</text>
-                <line x1="718" y1="147" x2="732" y2="147" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
+                <rect x="544" y="212" width="126" height="70" rx="8" fill="#ffffff" stroke="#5eead4" stroke-width="1.5" />
+                <text x="607" y="233" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">shl-server</text>
+                <text x="607" y="250" text-anchor="middle" fill="#475569" font-size="9.8">SMART Health Links</text>
+                <text x="607" y="264" text-anchor="middle" fill="#475569" font-size="9.8">A256GCM JWE blobs</text>
 
-                <!-- Edge services row -->
-                <rect x="28" y="186" width="276" height="66" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
-                <text x="166" y="207" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">wahs-shl-ips (:4000)</text>
-                <text x="166" y="224" text-anchor="middle" fill="#475569" font-size="10.5">SvelteKit Web UI + /api/chat</text>
-                <text x="166" y="240" text-anchor="middle" fill="#64748b" font-size="10">&amp; /api/health-chat BFF routes</text>
+                <!-- Frontends -> Shared WAHS Backend arrows -->
+                <line x1="234" y1="142" x2="234" y2="180" stroke="#0f766e" stroke-width="1.9" marker-end="url(#plat-t)" />
+                <rect x="172" y="150" width="124" height="18" rx="5" fill="#ffffff" stroke="#99f6e4" />
+                <text x="234" y="163" text-anchor="middle" fill="#115e59" font-size="9.6" font-weight="700">OIDC &middot; FHIR &middot; SHL</text>
 
-                <rect x="322" y="186" width="276" height="66" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
-                <text x="460" y="207" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">wahs-mobile-frontend (:4001)</text>
-                <text x="460" y="224" text-anchor="middle" fill="#475569" font-size="10.5">Mobile UI + Node /api/chat BFF</text>
-                <text x="460" y="240" text-anchor="middle" fill="#64748b" font-size="10">Strips browser fhir_bundle; warms preview</text>
+                <line x1="540" y1="142" x2="540" y2="180" stroke="#0284c7" stroke-width="1.9" stroke-dasharray="4 3" marker-end="url(#plat-b)" />
+                <rect x="464" y="150" width="152" height="18" rx="5" fill="#ffffff" stroke="#bae6fd" />
+                <text x="540" y="163" text-anchor="middle" fill="#0369a1" font-size="9.6" font-weight="700">Same OIDC &middot; FHIR &middot; SHL</text>
 
-                <rect x="644" y="186" width="288" height="66" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" />
-                <text x="788" y="207" text-anchor="middle" fill="#78350f" font-size="12" font-weight="700">wahs-sandbox-engine (:8080)</text>
-                <text x="788" y="224" text-anchor="middle" fill="#92400e" font-size="10.5">Read-only /bundles:ro + JSON uploads</text>
-                <text x="788" y="240" text-anchor="middle" fill="#991b1b" font-size="10" font-weight="700">Isolated: zero route to wahs-net</text>
+                <!-- ROW 3: PLUGGABLE AI SERVICE (wahs-engine) -->
+                <rect x="92" y="338" width="592" height="118" rx="12" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
+                <rect x="92" y="338" width="592" height="30" rx="12" fill="#4b2e83" />
+                <rect x="92" y="356" width="592" height="12" fill="#4b2e83" />
+                <text x="388" y="358" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700">wahs-engine &middot; Pluggable Stateless AI Middleware (/v1/chat/completions)</text>
 
-                <line x1="166" y1="168" x2="166" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
-                <line x1="460" y1="168" x2="460" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
-                <line x1="680" y1="168" x2="680" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
+                <rect x="106" y="378" width="178" height="48" rx="7" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.4" />
+                <text x="195" y="397" text-anchor="middle" fill="#24133f" font-size="10.6" font-weight="700">3-Tier Condenser</text>
+                <text x="195" y="414" text-anchor="middle" fill="#475569" font-size="9.6">wahs_core deterministic Python</text>
 
-                <!-- ZONE 3: PRIVATE PATIENT-DATA NETWORK (wahs-net) -->
-                <rect x="14" y="284" width="606" height="178" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
-                <text x="296" y="302" fill="#115e59" font-size="10.5" font-weight="700" letter-spacing="0.05em">PRIVATE PATIENT-DATA NETWORK (wahs-net)</text>
+                <rect x="296" y="378" width="182" height="48" rx="7" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.4" />
+                <text x="387" y="397" text-anchor="middle" fill="#24133f" font-size="10.6" font-weight="700">5 Modular Enrichers</text>
+                <text x="387" y="414" text-anchor="middle" fill="#475569" font-size="9.6">Temporal, Rx/ATC, Note-RAG, KB</text>
 
-                <!-- wahs-engine -->
-                <rect x="28" y="314" width="184" height="134" rx="9" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
-                <rect x="28" y="314" width="184" height="30" rx="9" fill="#4b2e83" />
-                <rect x="28" y="334" width="184" height="10" fill="#4b2e83" />
-                <text x="120" y="334" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700">wahs-engine (:8080)</text>
-                <text x="120" y="362" text-anchor="middle" fill="#24133f" font-size="10.8" font-weight="700">Stateless AI Middleware</text>
-                <text x="120" y="380" text-anchor="middle" fill="#475569" font-size="10.2">Forwards caller Bearer JWT</text>
-                <text x="120" y="396" text-anchor="middle" fill="#475569" font-size="10.2">wahs_core 3-tier condenser</text>
-                <text x="120" y="412" text-anchor="middle" fill="#475569" font-size="10.2">5 modular suffix enrichers</text>
-                <text x="120" y="428" text-anchor="middle" fill="#4b2e83" font-size="10" font-weight="700">Zero DB / HAPI admin creds</text>
+                <rect x="490" y="378" width="180" height="48" rx="7" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.4" />
+                <text x="580" y="397" text-anchor="middle" fill="#24133f" font-size="10.6" font-weight="700">Citation &amp; Provenance</text>
+                <text x="580" y="414" text-anchor="middle" fill="#475569" font-size="9.6">x_wahs.citation_map + HL7 AI</text>
 
-                <!-- Auth & Sharing middle column -->
-                <rect x="234" y="314" width="178" height="62" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" />
-                <text x="323" y="334" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">fhir-auth &amp; Keycloak</text>
-                <text x="323" y="350" text-anchor="middle" fill="#475569" font-size="10">OIDC JWT validation +</text>
-                <text x="323" y="364" text-anchor="middle" fill="#475569" font-size="10">per-user FHIR security policy</text>
+                <text x="388" y="444" text-anchor="middle" fill="#4b2e83" font-size="9.8" font-weight="700">Zero DB or HAPI admin keys: fetches patient records strictly through fhir-auth with caller JWT</text>
 
-                <rect x="234" y="386" width="178" height="62" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
-                <text x="323" y="406" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">wahs-shl-server</text>
-                <text x="323" y="422" text-anchor="middle" fill="#475569" font-size="10">Stores encrypted JWE blobs</text>
-                <text x="323" y="436" text-anchor="middle" fill="#64748b" font-size="10">Outside AI path (no keys)</text>
+                <!-- wahs-engine -> fhir-auth arrow -->
+                <line x1="317" y1="338" x2="317" y2="298" stroke="#0f766e" stroke-width="1.9" marker-end="url(#plat-t)" />
+                <rect x="328" y="308" width="160" height="18" rx="5" fill="#ecfdf5" stroke="#99f6e4" />
+                <text x="408" y="321" text-anchor="middle" fill="#065f46" font-size="9.6" font-weight="700">Caller JWT &rarr; fhir-auth</text>
 
-                <!-- Storage right column inside wahs-net -->
-                <rect x="432" y="314" width="174" height="62" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" />
-                <text x="519" y="334" text-anchor="middle" fill="#0f766e" font-size="11.5" font-weight="700">wahs-fhir (HAPI R4)</text>
-                <text x="519" y="350" text-anchor="middle" fill="#475569" font-size="10">MasterPatient + linked</text>
-                <text x="519" y="364" text-anchor="middle" fill="#475569" font-size="10">clinic &amp; patient-story datasets</text>
+                <!-- Outer AI Chat Rails (Web & Mobile -> wahs-engine) -->
+                <path d="M 92 80 L 44 80 L 44 402 L 90 402" fill="none" stroke="#4b2e83" stroke-width="1.9" marker-end="url(#plat-p)" />
+                <rect x="8" y="220" width="72" height="34" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
+                <text x="44" y="235" text-anchor="middle" fill="#4b2e83" font-size="9.3" font-weight="700">/api/chat &amp;</text>
+                <text x="44" y="248" text-anchor="middle" fill="#4b2e83" font-size="9.3" font-weight="700">health-chat</text>
 
-                <rect x="432" y="386" width="174" height="62" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
-                <text x="519" y="406" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">wahs-db (Postgres 14)</text>
-                <text x="519" y="422" text-anchor="middle" fill="#475569" font-size="10">Backing database for</text>
-                <text x="519" y="436" text-anchor="middle" fill="#475569" font-size="10">HAPI FHIR &amp; Keycloak</text>
+                <path d="M 684 80 L 718 80 L 718 386 L 686 386" fill="none" stroke="#4b2e83" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#plat-p)" />
+                <rect x="690" y="226" width="56" height="22" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
+                <text x="718" y="241" text-anchor="middle" fill="#4b2e83" font-size="9.3" font-weight="700">/api/chat</text>
 
-                <!-- Internal wahs-net arrows -->
-                <line x1="112" y1="252" x2="112" y2="312" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
-                <path d="M 410 252 L 410 272 L 152 272 L 152 312" fill="none" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
-                <path d="M 620 168 L 620 276 L 280 276 L 280 312" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-t)" />
-                <line x1="212" y1="345" x2="232" y2="345" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)" />
-                <line x1="412" y1="345" x2="430" y2="345" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)" />
-                <line x1="519" y1="376" x2="519" y2="384" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-s)" />
+                <!-- RIGHT COLUMN: ISOLATED SANDBOX + MODEL HOST -->
+                <rect x="752" y="16" width="194" height="280" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" />
+                <rect x="766" y="28" width="128" height="20" rx="10" fill="#fef3c7" />
+                <text x="830" y="42" text-anchor="middle" fill="#92400e" font-size="9.2" font-weight="700" letter-spacing="0.04em">PUBLIC SANDBOX</text>
 
-                <!-- ZONE 4: OUTBOUND GPU MODEL HOST -->
-                <rect x="644" y="284" width="302" height="178" rx="12" fill="#fcfaff" stroke="#7c3aed" stroke-width="1.8" />
-                <text x="658" y="302" fill="#4b2e83" font-size="10.5" font-weight="700" letter-spacing="0.05em">OUTBOUND MODEL HOST (HTTPS /v1)</text>
+                <rect x="764" y="58" width="170" height="84" rx="8" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" />
+                <text x="849" y="79" text-anchor="middle" fill="#78350f" font-size="10.8" font-weight="700">Research Sandbox UI</text>
+                <text x="849" y="96" text-anchor="middle" fill="#92400e" font-size="9.6">10 synthetic charts +</text>
+                <text x="849" y="111" text-anchor="middle" fill="#92400e" font-size="9.6">local JSON upload</text>
+                <text x="849" y="128" text-anchor="middle" fill="#a16207" font-size="9.1">wahs-demo.openclinai.org</text>
 
-                <rect x="660" y="314" width="270" height="134" rx="9" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.6" />
-                <text x="795" y="338" text-anchor="middle" fill="#24133f" font-size="12.5" font-weight="700">UW CIRG GPU Gateway</text>
-                <text x="795" y="356" text-anchor="middle" fill="#475569" font-size="10.5">LiteLLM &rarr; Ollama (OpenAI /v1)</text>
-                <rect x="676" y="368" width="238" height="32" rx="6" fill="#f5f3ff" stroke="#ddd6fe" />
-                <text x="795" y="388" text-anchor="middle" fill="#4b2e83" font-size="11" font-weight="700">wahs-26b &middot; wahs-12b &middot; wahs-e4b</text>
-                <text x="795" y="418" text-anchor="middle" fill="#475569" font-size="10.2">Warm num_ctx=65536 KV slot</text>
-                <text x="795" y="434" text-anchor="middle" fill="#64748b" font-size="10">Stateless (zero stored chat history)</text>
+                <line x1="849" y1="142" x2="849" y2="162" stroke="#b45309" stroke-width="1.6" marker-end="url(#plat-a)" />
 
-                <!-- Outbound arrows from both engines to GPU host -->
-                <line x1="788" y1="252" x2="788" y2="312" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
-                <path d="M 120 448 L 120 486 L 795 486 L 795 450" fill="none" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
-                <rect x="338" y="475" width="244" height="20" rx="5" fill="#ffffff" stroke="#ddd6fe" />
-                <text x="460" y="489" text-anchor="middle" fill="#4b2e83" font-size="10.2" font-weight="700">Outbound HTTPS POST /v1/chat/completions</text>
+                <rect x="764" y="164" width="170" height="118" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5" />
+                <text x="849" y="185" text-anchor="middle" fill="#78350f" font-size="10.5" font-weight="700">wahs-sandbox-engine</text>
+                <text x="849" y="203" text-anchor="middle" fill="#92400e" font-size="9.6">Same wahs-engine image</text>
+                <text x="849" y="218" text-anchor="middle" fill="#92400e" font-size="9.6">Read-only /bundles:ro</text>
+                <rect x="772" y="232" width="154" height="36" rx="6" fill="#fef2f2" stroke="#fecaca" />
+                <text x="849" y="247" text-anchor="middle" fill="#991b1b" font-size="9.2" font-weight="700">Zero connection to</text>
+                <text x="849" y="261" text-anchor="middle" fill="#991b1b" font-size="9.2" font-weight="700">WAHS backend</text>
+
+                <!-- Model Host -->
+                <rect x="752" y="338" width="194" height="118" rx="12" fill="#fcfaff" stroke="#7c3aed" stroke-width="1.8" />
+                <text x="849" y="357" text-anchor="middle" fill="#4b2e83" font-size="9.8" font-weight="700" letter-spacing="0.04em">MODEL HOST (OPENAI /v1)</text>
+                <rect x="764" y="366" width="170" height="78" rx="8" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.4" />
+                <text x="849" y="386" text-anchor="middle" fill="#24133f" font-size="10.6" font-weight="700">UW CIRG GPU Gateway</text>
+                <text x="849" y="403" text-anchor="middle" fill="#475569" font-size="9.6">LiteLLM &rarr; Ollama</text>
+                <text x="849" y="419" text-anchor="middle" fill="#4b2e83" font-size="9.5" font-weight="700">Gemma 4 (26B / 12B / E4B)</text>
+                <text x="849" y="434" text-anchor="middle" fill="#64748b" font-size="9.2">Warm 64k KV-cache slot</text>
+
+                <!-- Engine & Sandbox -> Model Host arrows -->
+                <line x1="684" y1="422" x2="750" y2="422" stroke="#4b2e83" stroke-width="2" marker-end="url(#plat-p)" />
+                <line x1="849" y1="296" x2="849" y2="336" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#plat-p)" />
               </svg>
             </div>
             <div class="audit-arch-legend" aria-hidden="true">
-              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#4b2e83;"></span>AI engine &amp; model calls</span>
-              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#0f766e;"></span>Authorized FHIR R4 data path (<code>wahs-net</code>)</span>
-              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#334155;"></span>Edge proxy &amp; allowlist gate (<code>openclinai-edge</code>)</span>
-              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#f59e0b;"></span>Isolated Research Sandbox path (no <code>wahs-net</code> route)</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#0f766e;"></span>Core UW CIRG WAHS web app &amp; shared FHIR/Auth/SHL backend</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#0284c7;"></span>Lightweight mobile UI prototype (summer design session)</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#4b2e83;"></span>Pluggable AI middleware (<code>wahs-engine</code>) &amp; model calls</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#f59e0b;"></span>Isolated public Research Sandbox</span>
             </div>
             <figcaption>
-              <strong>System topology:</strong> Patient-facing web and mobile apps access HAPI FHIR strictly through <code>fhir-auth</code> inside <code>wahs-net</code>, while <code>wahs-sandbox-engine</code> runs the same container image on <code>openclinai-edge</code> with zero connectivity to patient data stores.
+              <strong>Platform components and shared backend:</strong> The mobile UI prototype is a lightweight frontend built on top of the core WAHS backend to evaluate phone workflows from the summer design session, sharing identity, FHIR storage, SMART Health Links, and <code>wahs-engine</code> with <code>shl-ips</code>.
             </figcaption>
           </figure>
 
@@ -306,8 +312,8 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td><code>wahs-shl-ips</code></td><td>SvelteKit app (<code>shl-ips</code>)</td><td>WAHS web app and server routes for Ask WAHS (<code>/api/chat</code>) and health record chat (<code>/api/health-chat</code>).</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
-                <tr><td><code>wahs-mobile-frontend</code></td><td>React UI + Node BFF</td><td>Mobile companion; BFF proxies <code>/api/chat</code> and preview requests to <code>wahs-engine</code>.</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
+                <tr><td><code>wahs-shl-ips</code></td><td>SvelteKit app (<code>shl-ips</code>)</td><td>Primary WAHS web app and server routes for Ask WAHS (<code>/api/chat</code>) and health record chat (<code>/api/health-chat</code>).</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
+                <tr><td><code>wahs-mobile-frontend</code></td><td>React UI + Node BFF</td><td>Lightweight mobile UI prototype evaluating summer design session workflows on the shared WAHS backend; BFF proxies <code>/api/chat</code> and preview requests to <code>wahs-engine</code>.</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
                 <tr><td><code>wahs-engine</code></td><td>FastAPI (<code>wahs-engine</code>)</td><td>Record assembly, condensation, enrichment, prompt framing, model routing, and provenance.</td><td><code>wahs-net</code> only</td></tr>
                 <tr><td><code>wahs-sandbox-engine</code></td><td>Same image, sandbox env</td><td>Serves mounted example bundles and user uploads for the Research Sandbox.</td><td><code>edge</code> only</td></tr>
                 <tr><td><code>wahs-fhir-auth</code> / <code>wahs-fhir-auth-proxy</code></td><td>nginx + <code>uwcirg/jwt-proxy</code></td><td>Validates Keycloak bearer tokens, stamps security labels on writes, and enforces per-user read access.</td><td><code>wahs-net</code> (nginx also <code>edge</code>)</td></tr>
@@ -421,7 +427,7 @@
 
                 <rect x="12" y="282" width="936" height="58" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
                 <text x="480" y="306" text-anchor="middle" fill="#1e293b" font-size="12.5" font-weight="700">Client applications (UI and session state)</text>
-                <text x="480" y="326" text-anchor="middle" fill="#475569" font-size="11.5">WAHS web app (shl-ips) &middot; WAHS mobile companion &middot; Research Sandbox (wahs-demo.openclinai.org)</text>
+                <text x="480" y="326" text-anchor="middle" fill="#475569" font-size="11.5">WAHS web app (shl-ips) &middot; WAHS mobile prototype &middot; Research Sandbox (wahs-demo.openclinai.org)</text>
               </svg>
             </div>
             <figcaption>
@@ -456,7 +462,7 @@
           <p class="section-kicker">Request Trace</p>
           <h2 id="trace-heading">End-to-end request trace</h2>
           <p>
-            Trace for synthetic patient Margaret Chen (records from Pacific Northwest Geriatrics, Overlake Sleep &amp; Behavioral Clinic, Community Pharmacy, and the WA State immunization registry) asking in the mobile companion: <em>"What active medications am I taking, and are there any fall or sedation risks I should ask my doctor about?"</em>
+            Trace for synthetic patient Margaret Chen (records from Pacific Northwest Geriatrics, Overlake Sleep &amp; Behavioral Clinic, Community Pharmacy, and the WA State immunization registry) asking in the mobile prototype: <em>"What active medications am I taking, and are there any fall or sedation risks I should ask my doctor about?"</em>
           </p>
 
           <figure class="audit-arch-figure">
@@ -558,7 +564,7 @@
               <tbody>
                 <tr>
                   <td><strong>1. Client &amp; BFF</strong></td>
-                  <td>The mobile app posts to its BFF (<code>POST /api/chat</code>). The BFF strips any browser-supplied <code>fhir_bundle</code> and forwards <code>Authorization: Bearer &lt;keycloak_jwt&gt;</code>, <code>messages[]</code>, and <code>wahs</code> options to <code>POST /v1/chat/completions</code> on <code>wahs-engine</code>.</td>
+                  <td>The mobile prototype posts to its BFF (<code>POST /api/chat</code>). The BFF strips any browser-supplied <code>fhir_bundle</code> and forwards <code>Authorization: Bearer &lt;keycloak_jwt&gt;</code>, <code>messages[]</code>, and <code>wahs</code> options to <code>POST /v1/chat/completions</code> on <code>wahs-engine</code>.</td>
                   <td>OpenAI chat request with <code>wahs</code> options.</td>
                 </tr>
                 <tr>
@@ -620,9 +626,9 @@
                   <td>Upstream health-record chat tab routed to <code>wahs-engine</code> with the caller's bearer token and markdown answer rendering. The engine assembles the chart from FHIR directly, so browser-side per-resource toggles and tool definitions are ignored and <code>[N]</code> tags render as plain text.</td>
                 </tr>
                 <tr>
-                  <td><strong>Mobile companion</strong></td>
+                  <td><strong>Mobile prototype</strong></td>
                   <td>Node BFF <code>/api/chat</code> &rarr; <code>wahs-engine</code></td>
-                  <td>Full <code>x_wahs</code> provenance, non-blocking <code>?mode=preview</code> cache warm-up after sign-in, clinic source filtering, saved <code>patient-story</code> resources in <code>[1]..[N]</code>, and flagged discrepancies passed in <code>overlay_resources</code> (<code>[P1]..[PM]</code>).</td>
+                  <td>Lightweight frontend evaluating summer design session flows against the shared WAHS backend: full <code>x_wahs</code> provenance, non-blocking <code>?mode=preview</code> cache warm-up after sign-in, clinic source filtering, saved <code>patient-story</code> resources in <code>[1]..[N]</code>, and flagged discrepancies passed in <code>overlay_resources</code> (<code>[P1]..[PM]</code>).</td>
                 </tr>
                 <tr>
                   <td><strong>Research Sandbox</strong></td>
@@ -732,7 +738,7 @@
               </thead>
               <tbody>
                 <tr><td><code>provider-health-record</code></td><td>Imported clinic, hospital, pharmacy, and immunization registry bundles.</td><td>Web import flows (such as SMART on FHIR) and the synthetic persona seeder.</td></tr>
-                <tr><td><code>patient-story</code></td><td>Journal notes (<code>Observation</code>, LOINC <code>51855-5</code>), goals (<code>Goal</code>), care needs (<code>Condition</code>), and discrepancy flags (<code>Flag</code>) with ISO-8601 dates.</td><td>Web app and mobile companion; each save posts a replacement transaction bundle and updates <code>MasterPatient.link[]</code>.</td></tr>
+                <tr><td><code>patient-story</code></td><td>Journal notes (<code>Observation</code>, LOINC <code>51855-5</code>), goals (<code>Goal</code>), care needs (<code>Condition</code>), and discrepancy flags (<code>Flag</code>) with ISO-8601 dates.</td><td>Web app and mobile prototype; each save posts a replacement transaction bundle and updates <code>MasterPatient.link[]</code>.</td></tr>
                 <tr><td><code>about-me</code> / <code>patient-medical-history</code></td><td>Demographics, occupation (LOINC <code>11341-5</code>), self-reported conditions, medications, and advance directives.</td><td>Onboarding and Add Info forms in both apps.</td></tr>
               </tbody>
             </table>
@@ -1006,11 +1012,159 @@ data: {"id":"chatcmpl-wahs-...","error":{"message":"Southbound LLM stream return
 
         <!-- EDGE & ACCESS CONTROL -->
         <section class="strategy-section" id="edge-access" tabindex="-1" aria-labelledby="edge-heading">
-          <p class="section-kicker">Edge &amp; Access Control</p>
-          <h2 id="edge-heading">Hosted edge routing and access control</h2>
+          <p class="section-kicker">Edge &amp; Network Isolation</p>
+          <h2 id="edge-heading">Hosted edge routing, auth gate, and Docker networks</h2>
           <p>
-            On the hosted demonstration VM, Caddy enforces a project-level Google allowlist (<code>wahs-auth-gate</code>) in front of the app subdomains while keeping patient-level data isolation in Keycloak and <code>fhir-auth</code>.
+            On the hosted demonstration VM, Docker Compose isolates containers across two networks: <code>wahs-net</code> (carrying all patient FHIR and database traffic) and <code>openclinai-edge</code> (services reachable from Caddy). Caddy enforces a project-level Google allowlist (<code>wahs-auth-gate</code>) on the authenticated subdomains, while <code>wahs-sandbox-engine</code> attaches only to <code>openclinai-edge</code> with no route to HAPI FHIR, Keycloak, or PostgreSQL.
           </p>
+
+          <figure class="audit-arch-figure">
+            <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="WAHS Docker networks and edge isolation diagram">
+              <svg class="audit-arch-svg" viewBox="0 0 960 510" role="img" aria-labelledby="wahs-landscape-title wahs-landscape-desc" xmlns="http://www.w3.org/2000/svg">
+                <title id="wahs-landscape-title">WA Health Summary Edge Proxy and Docker Network Isolation</title>
+                <desc id="wahs-landscape-desc">Deployment topology across four zones: user browsers at the top (Web App, Mobile UI Prototype, and Public Research Sandbox), the openclinai-edge network containing Caddy, wahs-auth-gate, Web and Mobile Prototype BFFs, and the isolated wahs-sandbox-engine (with no route to wahs-net), the private wahs-net network containing wahs-engine, fhir-auth, Keycloak, shl-server, HAPI FHIR R4, and PostgreSQL, and the outbound OpenAI-compatible GPU model host on the right.</desc>
+                <defs>
+                  <marker id="arr-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
+                  </marker>
+                  <marker id="arr-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0f766e" />
+                  </marker>
+                  <marker id="arr-s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#475569" />
+                  </marker>
+                </defs>
+
+                <!-- ROW 1: BROWSERS / CLIENTS -->
+                <rect x="20" y="14" width="286" height="68" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+                <text x="163" y="37" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700">WAHS Web App Browser</text>
+                <text x="163" y="55" text-anchor="middle" fill="#475569" font-size="11">wahs-web.openclinai.org</text>
+                <text x="163" y="71" text-anchor="middle" fill="#64748b" font-size="10.2">OIDC PKCE &middot; WebCrypto A256GCM JWE</text>
+
+                <rect x="330" y="14" width="286" height="68" rx="9" fill="#f8fafc" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="5 3" />
+                <text x="473" y="37" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700">Mobile Prototype Browser</text>
+                <text x="473" y="55" text-anchor="middle" fill="#0369a1" font-size="11">wahs-mobile.openclinai.org</text>
+                <text x="473" y="71" text-anchor="middle" fill="#64748b" font-size="10.2">Summer design UI &middot; Same OIDC &amp; JWE</text>
+
+                <rect x="644" y="14" width="296" height="68" rx="9" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" />
+                <text x="792" y="37" text-anchor="middle" fill="#78350f" font-size="12.5" font-weight="700">Research Sandbox Browser</text>
+                <text x="792" y="55" text-anchor="middle" fill="#92400e" font-size="11">wahs-demo.openclinai.org</text>
+                <text x="792" y="71" text-anchor="middle" fill="#a16207" font-size="10.2">Public preview &middot; Optional Local BYO-Model</text>
+
+                <!-- ZONE 2: EDGE NETWORK (openclinai-edge) -->
+                <rect x="14" y="102" width="932" height="162" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4" />
+                <text x="180" y="118" fill="#334155" font-size="10.5" font-weight="700" letter-spacing="0.05em">EDGE NETWORK BOUNDARY (openclinai-edge)</text>
+
+                <!-- Caddy + Gate bar -->
+                <rect x="28" y="126" width="690" height="42" rx="8" fill="#334155" />
+                <text x="373" y="145" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">Caddy Edge Proxy (TLS, Host Routing, SSE flush_interval -1, 25 MB Sandbox Cap)</text>
+                <text x="373" y="160" text-anchor="middle" fill="#cbd5e1" font-size="10.3">Enforces forward_auth on app subdomains and /api/engine/v1/chat/completions; keeps /context/preview public</text>
+
+                <!-- Arrows Browsers -> Caddy / Gate -->
+                <line x1="163" y1="82" x2="163" y2="124" stroke="#475569" stroke-width="1.7" marker-end="url(#arr-s)" />
+                <line x1="473" y1="82" x2="473" y2="124" stroke="#475569" stroke-width="1.7" marker-end="url(#arr-s)" />
+                <line x1="690" y1="82" x2="690" y2="124" stroke="#475569" stroke-width="1.7" marker-end="url(#arr-s)" />
+
+                <rect x="734" y="126" width="198" height="42" rx="8" fill="#1e293b" />
+                <text x="833" y="145" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700">wahs-auth-gate (:8096)</text>
+                <text x="833" y="160" text-anchor="middle" fill="#cbd5e1" font-size="10">Google allowlist + HMAC cookie</text>
+                <line x1="718" y1="147" x2="732" y2="147" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
+
+                <!-- Edge services row -->
+                <rect x="28" y="186" width="276" height="66" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+                <text x="166" y="207" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">wahs-shl-ips (:4000)</text>
+                <text x="166" y="224" text-anchor="middle" fill="#475569" font-size="10.5">SvelteKit Web UI + /api/chat</text>
+                <text x="166" y="240" text-anchor="middle" fill="#64748b" font-size="10">&amp; /api/health-chat BFF routes</text>
+
+                <rect x="322" y="186" width="276" height="66" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="5 3" />
+                <text x="460" y="207" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">wahs-mobile-frontend (:4001)</text>
+                <text x="460" y="224" text-anchor="middle" fill="#0369a1" font-size="10.5">Mobile UI prototype + Node /api/chat BFF</text>
+                <text x="460" y="240" text-anchor="middle" fill="#64748b" font-size="10">Strips browser fhir_bundle; warms preview</text>
+
+                <rect x="644" y="186" width="288" height="66" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" />
+                <text x="788" y="207" text-anchor="middle" fill="#78350f" font-size="12" font-weight="700">wahs-sandbox-engine (:8080)</text>
+                <text x="788" y="224" text-anchor="middle" fill="#92400e" font-size="10.5">Read-only /bundles:ro + JSON uploads</text>
+                <text x="788" y="240" text-anchor="middle" fill="#991b1b" font-size="10" font-weight="700">Isolated: zero route to wahs-net</text>
+
+                <line x1="166" y1="168" x2="166" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
+                <line x1="460" y1="168" x2="460" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
+                <line x1="680" y1="168" x2="680" y2="184" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-s)" />
+
+                <!-- ZONE 3: PRIVATE PATIENT-DATA NETWORK (wahs-net) -->
+                <rect x="14" y="284" width="606" height="178" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+                <text x="296" y="302" fill="#115e59" font-size="10.5" font-weight="700" letter-spacing="0.05em">PRIVATE PATIENT-DATA NETWORK (wahs-net)</text>
+
+                <!-- wahs-engine -->
+                <rect x="28" y="314" width="184" height="134" rx="9" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
+                <rect x="28" y="314" width="184" height="30" rx="9" fill="#4b2e83" />
+                <rect x="28" y="334" width="184" height="10" fill="#4b2e83" />
+                <text x="120" y="334" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700">wahs-engine (:8080)</text>
+                <text x="120" y="362" text-anchor="middle" fill="#24133f" font-size="10.8" font-weight="700">Stateless AI Middleware</text>
+                <text x="120" y="380" text-anchor="middle" fill="#475569" font-size="10.2">Forwards caller Bearer JWT</text>
+                <text x="120" y="396" text-anchor="middle" fill="#475569" font-size="10.2">wahs_core 3-tier condenser</text>
+                <text x="120" y="412" text-anchor="middle" fill="#475569" font-size="10.2">5 modular suffix enrichers</text>
+                <text x="120" y="428" text-anchor="middle" fill="#4b2e83" font-size="10" font-weight="700">Zero DB / HAPI admin creds</text>
+
+                <!-- Auth & Sharing middle column -->
+                <rect x="234" y="314" width="178" height="62" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" />
+                <text x="323" y="334" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">fhir-auth &amp; Keycloak</text>
+                <text x="323" y="350" text-anchor="middle" fill="#475569" font-size="10">OIDC JWT validation +</text>
+                <text x="323" y="364" text-anchor="middle" fill="#475569" font-size="10">per-user FHIR security policy</text>
+
+                <rect x="234" y="386" width="178" height="62" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+                <text x="323" y="406" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">wahs-shl-server</text>
+                <text x="323" y="422" text-anchor="middle" fill="#475569" font-size="10">Stores encrypted JWE blobs</text>
+                <text x="323" y="436" text-anchor="middle" fill="#64748b" font-size="10">Outside AI path (no keys)</text>
+
+                <!-- Storage right column inside wahs-net -->
+                <rect x="432" y="314" width="174" height="62" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" />
+                <text x="519" y="334" text-anchor="middle" fill="#0f766e" font-size="11.5" font-weight="700">wahs-fhir (HAPI R4)</text>
+                <text x="519" y="350" text-anchor="middle" fill="#475569" font-size="10">MasterPatient + linked</text>
+                <text x="519" y="364" text-anchor="middle" fill="#475569" font-size="10">clinic &amp; patient-story datasets</text>
+
+                <rect x="432" y="386" width="174" height="62" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+                <text x="519" y="406" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">wahs-db (Postgres 14)</text>
+                <text x="519" y="422" text-anchor="middle" fill="#475569" font-size="10">Backing database for</text>
+                <text x="519" y="436" text-anchor="middle" fill="#475569" font-size="10">HAPI FHIR &amp; Keycloak</text>
+
+                <!-- Internal wahs-net arrows -->
+                <line x1="112" y1="252" x2="112" y2="312" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
+                <path d="M 410 252 L 410 272 L 152 272 L 152 312" fill="none" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
+                <path d="M 620 168 L 620 276 L 280 276 L 280 312" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-t)" />
+                <line x1="212" y1="345" x2="232" y2="345" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)" />
+                <line x1="412" y1="345" x2="430" y2="345" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)" />
+                <line x1="519" y1="376" x2="519" y2="384" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-s)" />
+
+                <!-- ZONE 4: OUTBOUND GPU MODEL HOST -->
+                <rect x="644" y="284" width="302" height="178" rx="12" fill="#fcfaff" stroke="#7c3aed" stroke-width="1.8" />
+                <text x="658" y="302" fill="#4b2e83" font-size="10.5" font-weight="700" letter-spacing="0.05em">OUTBOUND MODEL HOST (HTTPS /v1)</text>
+
+                <rect x="660" y="314" width="270" height="134" rx="9" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.6" />
+                <text x="795" y="338" text-anchor="middle" fill="#24133f" font-size="12.5" font-weight="700">UW CIRG GPU Gateway</text>
+                <text x="795" y="356" text-anchor="middle" fill="#475569" font-size="10.5">LiteLLM &rarr; Ollama (OpenAI /v1)</text>
+                <rect x="676" y="368" width="238" height="32" rx="6" fill="#f5f3ff" stroke="#ddd6fe" />
+                <text x="795" y="388" text-anchor="middle" fill="#4b2e83" font-size="11" font-weight="700">wahs-26b &middot; wahs-12b &middot; wahs-e4b</text>
+                <text x="795" y="418" text-anchor="middle" fill="#475569" font-size="10.2">Warm num_ctx=65536 KV slot</text>
+                <text x="795" y="434" text-anchor="middle" fill="#64748b" font-size="10">Stateless (zero stored chat history)</text>
+
+                <!-- Outbound arrows from both engines to GPU host -->
+                <line x1="788" y1="252" x2="788" y2="312" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
+                <path d="M 120 448 L 120 486 L 795 486 L 795 450" fill="none" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#arr-p)" />
+                <rect x="338" y="475" width="244" height="20" rx="5" fill="#ffffff" stroke="#ddd6fe" />
+                <text x="460" y="489" text-anchor="middle" fill="#4b2e83" font-size="10.2" font-weight="700">Outbound HTTPS POST /v1/chat/completions</text>
+              </svg>
+            </div>
+            <div class="audit-arch-legend" aria-hidden="true">
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#4b2e83;"></span>AI engine &amp; model calls</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#0f766e;"></span>Authorized FHIR R4 data path (<code>wahs-net</code>)</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#334155;"></span>Edge proxy &amp; allowlist gate (<code>openclinai-edge</code>)</span>
+              <span class="audit-legend-item"><span class="audit-legend-swatch" style="background:#f59e0b;"></span>Isolated Research Sandbox path (no <code>wahs-net</code> route)</span>
+            </div>
+            <figcaption>
+              <strong>Docker network isolation:</strong> Both authenticated frontends access HAPI FHIR strictly through <code>fhir-auth</code> inside <code>wahs-net</code>, while <code>wahs-sandbox-engine</code> runs the same container image on <code>openclinai-edge</code> with zero connectivity to patient data stores.
+            </figcaption>
+          </figure>
+
           <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Edge routing and access control">
             <table class="strategy-table">
               <thead>
@@ -1069,7 +1223,7 @@ data: {"id":"chatcmpl-wahs-...","error":{"message":"Southbound LLM stream return
             <ul>
               <li><strong>Engine:</strong> <a href="https://github.com/pmanko/wahs-engine"><code>pmanko/wahs-engine</code> ↗</a> (<code>uvicorn wahs_engine.app:app --port 8080</code>)</li>
               <li><strong>Web app:</strong> <a href="https://github.com/pmanko/shl-ips"><code>pmanko/shl-ips</code> ↗</a> (<code>http://localhost:4000</code>)</li>
-              <li><strong>Mobile companion:</strong> <a href="https://github.com/pmanko/wahs-mobile-frontend"><code>pmanko/wahs-mobile-frontend</code> ↗</a> (<code>http://localhost:4001</code>)</li>
+              <li><strong>Mobile UI prototype:</strong> <a href="https://github.com/pmanko/wahs-mobile-frontend"><code>pmanko/wahs-mobile-frontend</code> ↗</a> (<code>http://localhost:4001</code>)</li>
               <li><strong>Cloud compose, gate &amp; Research Sandbox:</strong> <a href="https://github.com/pmanko/openclinai.org"><code>pmanko/openclinai.org</code> ↗</a> (<code>compose/wahs-cloud/</code>, <code>wahs/cloud-gate/</code>, <code>wahs/demo/</code>)</li>
             </ul>
           </div>
