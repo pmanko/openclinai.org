@@ -168,7 +168,7 @@
             <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="Two-region prompt layout and multi-turn GPU KV-cache reuse diagram">
               <svg class="audit-arch-svg" viewBox="0 0 960 364" role="img" aria-labelledby="wahs-prompt-title wahs-prompt-desc" xmlns="http://www.w3.org/2000/svg">
                 <title id="wahs-prompt-title">Two-Region Prompt Layout and Multi-Turn KV-Cache Reuse</title>
-                <desc id="wahs-prompt-desc">Left: Assembled prompt divided into Region 1 (stable system prefix: wahs-default.txt rules, [1] Patient header, [2] Completeness Manifest, [3]..[N] Condensed chart, and [P1]..[PM] Unsaved draft notes) and Region 2 (turn suffix: prior conversation turns plus active user question and capped enricher blocks up to 2,048 tokens). Right: Turn 1 encodes both regions and caches Region 1 in GPU memory under X-WAHS-Prefix-Hash; Turn 2+ reuses the cached Region 1 KV state and encodes only Region 2.</desc>
+                <desc id="wahs-prompt-desc">Left: Assembled prompt divided into Region 1 (stable system prefix: wahs-default.txt rules, [1] Patient header, [2] Completeness Manifest, [3]..[N] Condensed chart, and [P1]..[PM] Unsaved draft notes) and Region 2 (turn suffix: prior conversation turns plus active user question and capped enricher blocks up to 2,048 tokens). Right: Turn 1 encodes both regions and the GPU host caches Region 1 token prefixes in its warm 64k slot (while wahs-engine exposes X-WAHS-Prefix-Hash for its own prefix cache); Turn 2+ reuses the resident Region 1 KV state when unchanged and encodes only Region 2.</desc>
                 <defs>
                   <marker id="pr-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                     <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
@@ -221,13 +221,13 @@
                 <text x="624" y="94" fill="#475569" font-size="10.8">2. Keeps Region 1 KV cache warm in the</text>
                 <text x="638" y="110" fill="#475569" font-size="10.8">64k GPU context slot</text>
                 <rect x="624" y="124" width="300" height="26" rx="5" fill="#ede9fe" />
-                <text x="774" y="141" text-anchor="middle" fill="#4b2e83" font-size="10.5" font-weight="700">Prefix keyed by X-WAHS-Prefix-Hash</text>
+                <text x="774" y="141" text-anchor="middle" fill="#4b2e83" font-size="10.3" font-weight="700">Engine prefix hash: X-WAHS-Prefix-Hash</text>
 
                 <rect x="608" y="192" width="332" height="150" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2" />
                 <text x="624" y="216" fill="#065f46" font-size="12" font-weight="700">Turn 2+: Follow-Up or Module Toggle</text>
                 <text x="624" y="238" fill="#1e293b" font-size="10.8">1. Region 1 bytes stay identical</text>
-                <text x="624" y="258" fill="#0f766e" font-size="10.8" font-weight="700">2. GPU KV Cache HIT on Region 1 (skips</text>
-                <text x="638" y="274" fill="#0f766e" font-size="10.8" font-weight="700">re-encoding chart even if modules change)</text>
+                <text x="624" y="258" fill="#0f766e" font-size="10.5" font-weight="700">2. GPU KV reuse on Region 1 (while resident</text>
+                <text x="638" y="274" fill="#0f766e" font-size="10.5" font-weight="700">in slot; skips chart re-encoding)</text>
                 <text x="624" y="294" fill="#1e293b" font-size="10.8">3. Encodes only the short Region 2 suffix</text>
                 <rect x="624" y="306" width="300" height="24" rx="5" fill="#ccfbf1" />
                 <text x="774" y="322" text-anchor="middle" fill="#115e59" font-size="10.5" font-weight="700">Fast follow-ups + clean side-by-side tests</text>
@@ -311,7 +311,7 @@
                 <rect x="18" y="124" width="176" height="30" rx="10" fill="#334155" />
                 <rect x="18" y="144" width="176" height="10" fill="#334155" />
                 <text x="106" y="144" text-anchor="middle" fill="#ffffff" font-size="11.2" font-weight="700">FHIR R4 Extraction</text>
-                <text x="106" y="172" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="600">wahs_core/extractors.py</text>
+                <text x="106" y="172" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="600">Typed FHIR parser</text>
                 <text x="106" y="192" text-anchor="middle" fill="#475569" font-size="10">Drops entered-in-error</text>
                 <text x="106" y="208" text-anchor="middle" fill="#475569" font-size="10">&amp; cancelled records</text>
                 <text x="106" y="226" text-anchor="middle" fill="#475569" font-size="10">Deduplicates identical notes</text>
@@ -356,7 +356,7 @@
                 <text x="811" y="116" text-anchor="middle" fill="#475569" font-size="10.3">[3]..[N] Condensed Chart</text>
                 <text x="811" y="136" text-anchor="middle" fill="#475569" font-size="10.3">Stable KV-cached prefix</text>
                 <rect x="698" y="152" width="226" height="28" rx="5" fill="#f5f3ff" />
-                <text x="811" y="170" text-anchor="middle" fill="#4b2e83" font-size="10" font-weight="700">Fits within active token budget</text>
+                <text x="811" y="170" text-anchor="middle" fill="#4b2e83" font-size="9.6" font-weight="700">Chart fits budget (rules framed separately)</text>
 
                 <!-- Right bottom: Tier-2 Recovery -> Region 2 -->
                 <rect x="680" y="232" width="262" height="142" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
