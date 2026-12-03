@@ -247,9 +247,8 @@
 
                 <!-- Outer AI Chat Rails (Web & Mobile -> wahs-engine) -->
                 <path d="M 92 80 L 44 80 L 44 402 L 90 402" fill="none" stroke="#4b2e83" stroke-width="1.9" marker-end="url(#plat-p)" />
-                <rect x="8" y="220" width="72" height="34" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
-                <text x="44" y="235" text-anchor="middle" fill="#4b2e83" font-size="9.3" font-weight="700">/api/chat &amp;</text>
-                <text x="44" y="248" text-anchor="middle" fill="#4b2e83" font-size="9.3" font-weight="700">health-chat</text>
+                <rect x="6" y="226" width="76" height="22" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
+                <text x="44" y="241" text-anchor="middle" fill="#4b2e83" font-size="9.1" font-weight="700">/api/health-chat</text>
 
                 <path d="M 684 80 L 718 80 L 718 386 L 686 386" fill="none" stroke="#4b2e83" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#plat-p)" />
                 <rect x="690" y="226" width="56" height="22" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
@@ -312,7 +311,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td><code>wahs-shl-ips</code></td><td>SvelteKit app (<code>shl-ips</code>)</td><td>Primary WAHS web app and server routes for Ask WAHS (<code>/api/chat</code>) and health record chat (<code>/api/health-chat</code>).</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
+                <tr><td><code>wahs-shl-ips</code></td><td>SvelteKit app (<code>shl-ips</code>)</td><td>Primary WAHS web app and unified health record chat route (<code>/api/health-chat</code>, toggling between <code>wahs-engine</code> and direct LLM gateway).</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
                 <tr><td><code>wahs-mobile-frontend</code></td><td>React UI + Node BFF</td><td>Lightweight mobile UI prototype evaluating summer design session workflows on the shared WAHS backend; BFF proxies <code>/api/chat</code> and preview requests to <code>wahs-engine</code>.</td><td><code>wahs-net</code>, <code>edge</code></td></tr>
                 <tr><td><code>wahs-engine</code></td><td>FastAPI (<code>wahs-engine</code>)</td><td>Record assembly, condensation, enrichment, prompt framing, model routing, and provenance.</td><td><code>wahs-net</code> only</td></tr>
                 <tr><td><code>wahs-sandbox-engine</code></td><td>Same image, sandbox env</td><td>Serves mounted example bundles and user uploads for the Research Sandbox.</td><td><code>edge</code> only</td></tr>
@@ -605,7 +604,7 @@
           <p class="section-kicker">Client Integrations</p>
           <h2 id="clients-heading">Client integration paths</h2>
           <p>
-            Four client paths call the engine over the same HTTP contract.
+            Three client paths call the engine over the same HTTP contract.
           </p>
 
           <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Client integrations with wahs-engine">
@@ -619,14 +618,9 @@
               </thead>
               <tbody>
                 <tr>
-                  <td><strong>Web app: Ask WAHS</strong></td>
-                  <td><code>shl-ips</code> <code>/api/chat</code> &rarr; <code>wahs-engine</code></td>
-                  <td>Full <code>wahs</code> option block (model, budget, enrichers, source/category scope, overlays), streamed <code>x_wahs</code> envelope, and interactive citation drawer.</td>
-                </tr>
-                <tr>
                   <td><strong>Web app: Ask About My Data</strong></td>
-                  <td><code>shl-ips</code> <code>/api/health-chat</code> (<code>HEALTH_CHAT_BACKEND=wahs-engine</code>)</td>
-                  <td>Upstream health-record chat tab routed to <code>wahs-engine</code> with the caller's bearer token and markdown answer rendering. The engine assembles the chart from FHIR directly, so browser-side per-resource toggles and tool definitions are ignored and <code>[N]</code> tags render as plain text.</td>
+                  <td><code>shl-ips</code> <code>/api/health-chat</code> &rarr; <code>wahs-engine</code> or LLM gateway</td>
+                  <td>Unified upstream health-record chat tab with a <strong>Use WAHS Engine</strong> switch. When enabled (default), forwards the caller's bearer token to <code>wahs-engine</code> for server-side FHIR assembly, condensation, and markdown rendering; when turned off, sends client record context or browser tool calls directly to the LLM gateway with upstream model selection.</td>
                 </tr>
                 <tr>
                   <td><strong>Mobile prototype</strong></td>
@@ -1060,8 +1054,8 @@ data: {"id":"chatcmpl-wahs-...","error":{"message":"Model host stream returned H
                 <!-- Edge services row -->
                 <rect x="28" y="186" width="276" height="66" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
                 <text x="166" y="207" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">wahs-shl-ips (:4000)</text>
-                <text x="166" y="224" text-anchor="middle" fill="#475569" font-size="10.5">SvelteKit Web UI + /api/chat</text>
-                <text x="166" y="240" text-anchor="middle" fill="#64748b" font-size="10">&amp; /api/health-chat BFF routes</text>
+                <text x="166" y="224" text-anchor="middle" fill="#475569" font-size="10.5">SvelteKit Web UI + /api/health-chat</text>
+                <text x="166" y="240" text-anchor="middle" fill="#64748b" font-size="10">WAHS Engine or direct LLM gateway</text>
 
                 <rect x="322" y="186" width="276" height="66" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="5 3" />
                 <text x="460" y="207" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">wahs-mobile-frontend (:4001)</text>
@@ -1162,7 +1156,7 @@ data: {"id":"chatcmpl-wahs-...","error":{"message":"Model host stream returned H
               </thead>
               <tbody>
                 <tr><td><code>wahealth.openclinai.org</code></td><td>Verifies Google sign-in against <code>WAHS_AUTH_WHITELIST_EMAILS</code> and issues an HMAC-SHA256 signed, <code>HttpOnly</code> cookie scoped to <code>.openclinai.org</code>.</td></tr>
-                <tr><td><code>wahs-web.openclinai.org</code></td><td><code>forward_auth</code> to <code>wahs-auth-gate</code>; routes <code>/realms/*</code> and <code>/resources/*</code> to Keycloak, <code>/fhir*</code> to <code>fhir-auth</code>, <code>/shl-server/*</code> to <code>wahs-shl-server</code>, and app/SSE routes (<code>flush_interval -1</code> on <code>/api/chat*</code>) to <code>wahs-shl-ips</code>.</td></tr>
+                <tr><td><code>wahs-web.openclinai.org</code></td><td><code>forward_auth</code> to <code>wahs-auth-gate</code>; routes <code>/realms/*</code> and <code>/resources/*</code> to Keycloak, <code>/fhir*</code> to <code>fhir-auth</code>, <code>/shl-server/*</code> to <code>wahs-shl-server</code>, and app/SSE routes (<code>flush_interval -1</code> on <code>/api/health-chat*</code>) to <code>wahs-shl-ips</code>.</td></tr>
                 <tr><td><code>wahs-mobile.openclinai.org</code></td><td><code>forward_auth</code> to <code>wahs-auth-gate</code>; routes <code>/fhir*</code> to <code>fhir-auth</code>, <code>/shl-server/*</code> to <code>wahs-shl-server</code>, and app/SSE routes to <code>wahs-mobile-frontend</code>.</td></tr>
                 <tr><td><code>wahs-demo.openclinai.org</code></td><td>Serves the static Research Sandbox UI and proxies <code>/api/engine/*</code> to <code>wahs-sandbox-engine</code>. Bundle and preview routes are open; <code>/api/engine/v1/chat/completions</code> requires <code>forward_auth</code>.</td></tr>
               </tbody>

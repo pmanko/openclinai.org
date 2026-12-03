@@ -330,8 +330,6 @@ services:
       ORIGIN: https://wahs-web.openclinai.org
       PROTOCOL_HEADER: x-forwarded-proto
       HOST_HEADER: x-forwarded-host
-      VITE_LOCAL_DEMO: "false"
-      SERVER_LOCAL_DEMO_MODE: "false"
       VITE_INSTANCE_ID: WAHealthSummary
       VITE_APP_VERSION_STRING: wahs-cloud
       VITE_API_BASE: https://wahs-web.openclinai.org/shl-server/api
@@ -347,14 +345,12 @@ services:
       VITE_SYSTEM_URL: https://wahs-web.openclinai.org
       WAHS_ENGINE_URL: http://wahs-engine:8080/v1
       WAHS_DEFAULT_MODEL: ${WAHS_DEFAULT_MODEL:-wahs-26b}
-      WAHS_DEFAULT_PROFILE: ${WAHS_DEFAULT_PROFILE:-core-enriched}
-      WAHS_DEFAULT_TARGET_BUDGET_TOKENS: ${WAHS_DEFAULT_TARGET_BUDGET_TOKENS:-16384}
-      # Upstream health record chat (Data > Manage > Ask About My Data): supports toggling
-      # between wahs-engine (default) and direct GPU gateway (LLM_API_BASE / LLM_API_KEY).
+      # Unified health record chat (My Health > Ask About My Data): toggles between wahs-engine
+      # (default) and direct LLM gateway; leaving LLM_MODEL empty enables the upstream model picker.
       HEALTH_CHAT_BACKEND: ${HEALTH_CHAT_BACKEND:-wahs-engine}
       LLM_API_BASE: ${LLM_BASE_URL:-https://llm.co.dev.cirg.uw.edu/v1}
       LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY is required}
-      LLM_MODEL: ${LLM_GATEWAY_MODEL:-ollama/gemma4:26b}
+      LLM_MODEL: ${LLM_GATEWAY_MODEL:-}
       SHC_PRIVATE_JWK: ""
       SHC_PUBLIC_JWK_STORE: '{"keys":[]}'
     networks:
