@@ -349,9 +349,12 @@ services:
       WAHS_DEFAULT_MODEL: ${WAHS_DEFAULT_MODEL:-wahs-26b}
       WAHS_DEFAULT_PROFILE: ${WAHS_DEFAULT_PROFILE:-core-enriched}
       WAHS_DEFAULT_TARGET_BUDGET_TOKENS: ${WAHS_DEFAULT_TARGET_BUDGET_TOKENS:-16384}
-      # Upstream health record chat (Data > Manage > Ask About My Data): answered by wahs-engine
-      # with the signed-in user's token rather than the legacy LLM gateway.
+      # Upstream health record chat (Data > Manage > Ask About My Data): supports toggling
+      # between wahs-engine (default) and direct GPU gateway (LLM_API_BASE / LLM_API_KEY).
       HEALTH_CHAT_BACKEND: ${HEALTH_CHAT_BACKEND:-wahs-engine}
+      LLM_API_BASE: ${LLM_BASE_URL:-https://llm.co.dev.cirg.uw.edu/v1}
+      LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY is required}
+      LLM_MODEL: ${LLM_GATEWAY_MODEL:-ollama/gemma4:26b}
       SHC_PRIVATE_JWK: ""
       SHC_PUBLIC_JWK_STORE: '{"keys":[]}'
     networks:
