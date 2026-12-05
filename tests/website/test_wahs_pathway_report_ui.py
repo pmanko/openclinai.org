@@ -509,7 +509,7 @@ def test_curated_archive_titles_and_takeaways_stay_skimmable() -> None:
     for entry in runs:
         slug = entry["slug"]
         title = str(entry.get("title") or "").strip()
-        words = title.split()
+        words = [w for w in title.split() if any(ch.isalnum() for ch in w)]
         assert 3 <= len(words) <= 10, f"{slug}: title should be 3-10 words for quick scanning, got {len(words)}: {title!r}"
         assert len(title) <= 65, f"{slug}: title exceeds 65 chars ({len(title)}): {title!r}"
         if entry.get("availability") == "unavailable":
