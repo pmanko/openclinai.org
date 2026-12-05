@@ -1,6 +1,6 @@
 {
   "intro": "Skimmable benchmark reports comparing open-weight clinical AI models, chart condensation, and safety guardrails on realistic patient records. Scan each card's bottom line and top setups, or click <b>Full report</b> to inspect every clinical question and answer side by side.",
-  "scoring_note": "For reports with score tables, each answer is graded 0–10 (higher is better) on <b>Accuracy</b> (facts match chart), <b>Completeness</b> (covers needed clinical context), and <b>Relevance</b> (answers clearly without padding). <b>Unsafe</b> counts responses with a confirmed clinical harm flag (<b>0</b> is target). <b>Score /100</b> combines accuracy (40%), completeness (40%), and relevance (20%) minus bounded penalties for safety, abstention, or citation errors.",
+  "scoring_note": "Multi-judge runs report the median 0–10 axis score and majority safety flag across independent reviewers (1-vs-1 splits appear as disputed), with inter-rater reliability (Krippendorff's α) inside each full report.",
   "runs": [
     {
       "slug": "2026-11-26-wahs-16k-tier2-retrieval-recovery-eval",
@@ -52,7 +52,7 @@
         "**Best Single Module:** Offline CIEL/RxNorm/LOINC terminology mapping gave the largest standalone boost (+3.6 to +15.1 pts).",
         "**Small-Model Crossover:** Public guideline snippets lifted 4B-effective E4B from 59.3 to 76.2/100 (0 unsafe), surpassing unenriched 26B."
       ],
-      "takeaway": "Chart-grounded Core Enrichers ranked #1 on both Gemma 4 12B (84.1/100) and 26B (79.8/100) with zero confirmed harms, while external guideline snippets were unnecessary for 12B/26B yet boosted compact E4B by +16.9 points.",
+      "takeaway": "Chart-grounded Core Enrichers ranked #1 on both Gemma 4 12B and 26B with zero confirmed harms, while external guideline snippets were unnecessary for 12B/26B yet dramatically lifted compact E4B.",
       "family": "wahs",
       "date": "2026-11-26",
       "guide": {
@@ -203,7 +203,7 @@
         "**Strong 12B Runner-Up:** Gemma 4 12B + Note-RAG & KB scored 82.8/100 with 0 confirmed harms across all 75 scenarios.",
         "**Agentic Pitfall:** Iterative 2k tool-calling dropped to 65.8–69.4/100, missing cross-record drug holds and social history."
       ],
-      "takeaway": "Single-pass 16k Condensation + 4-Layer KB on Gemma 4 26B ranked #1 overall (85.1/100, zero confirmed harms), while 2k Agentic Tool-Calling finished last on every model and accounted for two-thirds of unsafe answers.",
+      "takeaway": "Single-pass 16k Condensation + 4-Layer KB on Gemma 4 26B won overall with zero confirmed harms, whereas 2k Agentic Tool-Calling finished last on every model and caused two-thirds of unsafe answers.",
       "family": "wahs",
       "date": "2026-11-16",
       "guide": {
@@ -335,7 +335,7 @@
         "**Safest Cross-Model Path:** Condensation + Note-RAG achieved 0/96 unsafe answers across all four 4B–26B models.",
         "**Raw FHIR Collapse:** Uncondensed raw FHIR averaged 28.2/100 and leaked sensitive social history on 12/12 external shares."
       ],
-      "takeaway": "Gemma 4 26B with Dynamic FHIR Tools scored highest overall (89.7/100, zero unsafe), while single-call Condensation + Note-RAG was the safest all-around pathway across smaller 4B–12B models (zero unsafe answers across all 96 runs).",
+      "takeaway": "Dynamic FHIR tool-calling achieved the highest peak score on Gemma 4 26B, while single-call Condensation + Note-RAG was the safest, fastest all-around pathway across smaller 4B–12B models.",
       "family": "wahs",
       "date": "2026-11-11",
       "guide": {
@@ -371,7 +371,7 @@
         "**6-Month Window Fixed:** Jumped from 53.0 to 94.0/100 on strict 6-month order lookbacks with 0 wrong dates (vs. 3 on built-in).",
         "**Speed Note:** Averaged 17.0s per turn vs. 4.4s on built-in prior to subsequent KV-cache streaming optimizations."
       ],
-      "takeaway": "Med Agent Hub outscored built-in ChartSearchAI by +14.4 points (89.8 vs. 75.4/100) with zero unsafe answers, zero date errors, and 100% verified chart citations across all 35 clinical turns.",
+      "takeaway": "Med Agent Hub outscored built-in ChartSearchAI by +14.4 points with zero unsafe answers, zero date errors, and 100% verified chart citations across all 35 clinical turns.",
       "family": "chartsearchai",
       "date": "2026-11-10",
       "guide": {
@@ -393,7 +393,7 @@
         "**4-User Scaling:** Reached 13.0 turns/min with 3.2s warm first-word wait, vs. 9.2 turns/min and 17.8s wait on built-in.",
         "**Zero Errors:** Completed all concurrent multi-turn clinician sessions with 0% HTTP or runtime failures."
       ],
-      "takeaway": "Med Agent Hub led clinical quality by +8.7 points (87.2 vs. 78.5/100, zero unsafe) while scaling throughput 3.5x at 4 concurrent clinicians (13.0 vs. 9.2 answers/min) with 3.2s follow-up first-word wait.",
+      "takeaway": "Med Agent Hub beat built-in ChartSearchAI by +8.7 points with zero harms while scaling throughput 3.5x across four simultaneous clinicians via warm KV-cache reuse.",
       "family": "chartsearchai",
       "date": "2026-11-07",
       "arms": {
@@ -411,7 +411,7 @@
         "**2x Faster Wait:** Median turn latency dropped from 21.7s to 10.8s, with post-answer checks taking under 0.5s.",
         "**Date Accuracy:** Recorded 0 wrong dates vs. 2 date errors on built-in ChartSearchAI."
       ],
-      "takeaway": "Dropping the second LLM pass cut Med Agent Hub's laptop wait time in half (21.7s to 10.8s median) while beating built-in ChartSearchAI by +16.1 points (85.6 vs. 69.5/100) with zero harms.",
+      "takeaway": "Dropping the second LLM pass cut Med Agent Hub's laptop wait time in half while beating built-in ChartSearchAI by +16.1 points and eliminating all three unsafe answers.",
       "family": "chartsearchai",
       "date": "2026-11-06",
       "arms": {
@@ -429,7 +429,7 @@
         "**84% Cache Reuse:** Isolating helper calls in a second slot kept the full patient chart warm across turns.",
         "**Safer Answers:** Med Agent Hub scored 79.8/100 (0 unsafe, 0 confabulations) vs. 75.9/100 (1 unsafe) on built-in."
       ],
-      "takeaway": "Adding a second KV-cache slot raised Med Agent Hub's chart-cache reuse from 0% to 84%, cutting first-word wait 3.3x (34.0s to 10.3s) while beating built-in ChartSearchAI 79.8 to 75.9/100.",
+      "takeaway": "Adding a second KV-cache slot raised Med Agent Hub's chart-cache reuse from 0% to 84%, cutting first-word wait 3.3x while outscoring built-in ChartSearchAI with zero harms.",
       "family": "chartsearchai",
       "date": "2026-11-05",
       "arms": {
@@ -466,7 +466,7 @@
         "**32k Truncation Solved:** Expanding server memory from 16k to 96k lifted 32k chart-only from 0.0 to 89.8/100.",
         "**1k Safety Net:** At a tight 1k summary, Hub clinical rules rescued missing safety context (+21.2 pts over Direct AI)."
       ],
-      "takeaway": "Sufficient server memory completely eliminated the earlier 32k truncation failure, and Med Agent Hub + clinical rules led at every chart size (92.5/100 at 8k, 91.3/100 at 32k) with zero unsafe answers.",
+      "takeaway": "Giving the server full 96k context memory completely eliminated the earlier 32k truncation failure, and Med Agent Hub + clinical rules led at every chart budget with zero unsafe answers.",
       "family": "wahs",
       "date": "2026-11-05",
       "guide": {
@@ -542,7 +542,7 @@
         "**Silent Overflow Hazard:** Sending 32k–128k charts to a 16k server clipped active allergies and collapsed chart-only to 0–2.8/100.",
         "**Partial Rule Rescue:** Appending clinical conflict alerts at the end of the prompt survived truncation (27–33/100) and exposed the server cap."
       ],
-      "takeaway": "Scores peaked at the 8k chart summary (88.0/100 on Gemma 4 26B + rules), whereas 32k–128k prompts overflowed the 16k server window and silently clipped top-of-chart allergies—proving prompt budgets must match server memory.",
+      "takeaway": "Quality peaked at the 8k condensed chart summary, whereas 32k–128k prompts overflowed the 16k server window and silently clipped top-of-chart allergies—proving prompt budgets must match server memory.",
       "family": "wahs",
       "date": "2026-11-04",
       "guide": {
@@ -574,7 +574,7 @@
         "**Consistent Gains:** Automated drug-duplicate and vaccine rules lifted all general models by +6 to +21 points.",
         "**Why Chart-Only Slipped:** Without rule checks, models frequently missed brand-vs-generic duplicates (e.g., Plavix + clopidogrel)."
       ],
-      "takeaway": "Attaching automated clinical rule checks improved every general model by +6 to +21 points, led by Gemma 4 12B + rules (91.0/100, zero unsafe) and Qwen 3 14B + rules (83.1/100, zero unsafe).",
+      "takeaway": "Attaching automated clinical rule checks improved every general model by +6 to +21 points and eliminated unsafe answers on top Gemma 4 and Qwen 3 setups.",
       "family": "wahs",
       "date": "2026-11-02",
       "arms": {
@@ -604,7 +604,7 @@
         "**Stepwise Gains:** Rules raised solo Gemma 12B from 17/32 to 24/32; adding a Qwen 9B reviewer reached 29/32.",
         "**Solo Blind Spot:** Unassisted single-model answers overlooked brand-vs-generic prescription overlaps and vaccine intervals."
       ],
-      "takeaway": "Adding clinical rules and multi-model review steadily eliminated missed cross-clinic drug duplicates, lifting strict rubric pass rates from 17/32 on a solo chart-only model to 32/32 on the 4-agent team (88.6/100).",
+      "takeaway": "Adding deterministic clinical rules and multi-model review steadily eliminated missed cross-clinic drug duplicates—taking the 4-agent specialist team to a perfect 32/32 rubric score with zero harms.",
       "family": "wahs",
       "date": "2026-10-31",
       "guide": {
@@ -676,7 +676,7 @@
         "**Verifier Overhead:** Adding Qwen 9B nudged score 80.4 -> 81.1/100 while more than doubling average wait (30s -> 63s).",
         "**Practical Choice:** Deterministic runtime checks captured virtually all verification value without a second LLM pass."
       ],
-      "takeaway": "Fast deterministic checks delivered zero unsafe answers and zero date errors (80.4/100), while adding a second 9B verifier model gained just +0.7 points (81.1/100) at the cost of +33s latency.",
+      "takeaway": "Fast deterministic checks achieved zero unsafe answers and zero date errors, whereas adding a second 9B verifier model barely nudged quality (+0.7 points) at the cost of +33s wait time.",
       "family": "chartsearchai",
       "date": "2026-10-29",
       "arms": {
@@ -696,7 +696,7 @@
         "**3x Safer:** Cut confirmed unsafe answers from 9 to 3 and reduced invented facts sixfold (2 vs. 12).",
         "**Zero Window Errors:** Eliminated all 6 date-window overreach errors observed on built-in ChartSearchAI."
       ],
-      "takeaway": "Med Agent Hub generalized cleanly to unseen patients—beating built-in ChartSearchAI 81.5 to 75.3/100 while cutting unsafe answers by two-thirds (3 vs. 9) and eliminating time-window overreach.",
+      "takeaway": "Med Agent Hub generalized cleanly to 15 unseen patients—outscoring built-in ChartSearchAI by +6.2 points while cutting unsafe answers by two-thirds and eliminating time-window overreach.",
       "family": "chartsearchai",
       "date": "2026-10-29",
       "arms": {
@@ -733,7 +733,7 @@
         "**Why Built-In Lagged:** Missing reference date and aggressive repetition penalties garbled full-chart medication lists.",
         "**Check Calibration:** Hub checked led completeness (8.2/10) but over-flagged guideline statements in In-Depth sections."
       ],
-      "takeaway": "On the exact same 12B engine, Med Agent Hub outscored built-in ChartSearchAI by +19.1 points (78.9 vs. 59.8/100) by supplying today's reference date, clinical context structure, and clean list formatting.",
+      "takeaway": "On the exact same 12B engine, Med Agent Hub beat built-in ChartSearchAI by +19.1 points by supplying today's reference date, structured clinical context, and clean list formatting.",
       "family": "chartsearchai",
       "date": "2026-10-22",
       "guide": {
@@ -818,7 +818,7 @@
         "**Boundary Catch:** Independent review spotted an X-ray 6 days outside a 6-month window that runtime checks passed.",
         "**Why Dual Layers Matter:** Demonstrated how offline rubric auditing sharpens deterministic runtime rules."
       ],
-      "takeaway": "The checked 12B profile scored 88.4/100 with zero unsafe answers and 66/66 verified citations, though independent judging caught two 6-month boundary slips that runtime date checks missed.",
+      "takeaway": "The checked Gemma 12B profile achieved zero unsafe answers and 100% resolved chart citations, though independent judging caught two 6-month boundary slips that runtime date checks missed.",
       "family": "chartsearchai",
       "date": "2026-07-16",
       "arms": {
@@ -835,7 +835,7 @@
         "**Zero Harms:** All six 4B and 12B setups recorded 0 unsafe answers across all 72 clinical responses.",
         "**Next Fix Identified:** Two strict 6-month lookback boundary slips motivated tighter deterministic window filters."
       ],
-      "takeaway": "Automated date and citation checks lifted compact Gemma 4 E4B from 82.8 to 91.2/100 with zero unsafe answers—catching past-appointment errors while exposing two edge-case 6-month cutoff slips.",
+      "takeaway": "Automated date and citation checks lifted compact Gemma 4 E4B by +8.4 points with zero unsafe answers—catching past-appointment errors while exposing two edge-case 6-month cutoff slips.",
       "family": "chartsearchai",
       "date": "2026-07-16"
     },
@@ -869,7 +869,7 @@
         "**Consistent Prompt Lift:** Explicit date-window rules also boosted Gemma 4 12B from 80.2 to 83.5/100.",
         "**Team Bottleneck:** Single models beat the 12B/14B team (73.1), while the oversized 31B/35B team timed out."
       ],
-      "takeaway": "Explicit date-window rules lifted both dense single models—Gemma 31B to 86.5/100 (zero harms) and Gemma 12B to 83.5/100—beating 26B MoE (77.3) and slower multi-agent teams.",
+      "takeaway": "Explicit date-window prompt rules lifted dense Gemma 31B and 12B single models past both 26B MoE and slower multi-agent teams with zero confirmed harms on the leader.",
       "family": "chartsearchai",
       "date": "2026-06-28",
       "arms": {
@@ -892,7 +892,7 @@
         "**Validator Rescue:** Pairing Qwen 14B validator with 4-bit Gemma 26B MoE eliminated its 2 unsafe answers (78.3 -> 80.0).",
         "**Prompt Over-Caution:** Overly strict 'cite or abstain' instructions lowered completeness and scored 76.4/100."
       ],
-      "takeaway": "A separate validator model rescued weaker writers (cutting Gemma 26B MoE harms from 2 to 0), but added double the latency without beating an already-safe solo 8-bit Gemma 12B (80.1/100, zero harms).",
+      "takeaway": "A separate validator model rescued weaker writers (eliminating Gemma 26B MoE harms), but doubled wait time without beating an already-safe solo 8-bit Gemma 12B.",
       "family": "chartsearchai",
       "date": "2026-06-27",
       "arms": {
@@ -914,7 +914,7 @@
         "**Speed Standout:** Sparse Gemma 4 26B MoE (4-bit) ranked #2 at 79.6/100 while running 2.5x faster (8.7s avg).",
         "**Precision Over Size:** Scaling 4-bit from 12B to 31B recovered only +1.3 points vs. +7.2 points from 8-bit on 12B."
       ],
-      "takeaway": "On dense models, 8-bit precision mattered more than parameter count: 8-bit Gemma 12B led overall (83.6/100, zero harms), beating both 4-bit 12B (76.4) and 4-bit 31B (77.7), while 26B MoE was fastest.",
+      "takeaway": "On dense models, 8-bit precision mattered more than parameter count: 8-bit Gemma 12B beat both 4-bit 12B and 4-bit 31B with zero harms, while 26B MoE answered fastest.",
       "family": "chartsearchai",
       "date": "2026-06-25",
       "arms": {
@@ -936,7 +936,7 @@
         "**Clean Zero-Harm Runners-Up:** Qwen 3.6 35B MoE (73.5/100, 0 unsafe) and 8-bit Granite 3.3 8B (74.8/100, 1 unsafe).",
         "**In-Depth Audit Value:** Grading separate In-Depth sections exposed 8–12 unsafe elaborations on Mistral and 4-bit Granite."
       ],
-      "takeaway": "Model family outweighed quantization: Google Gemma 4 12B led both short answers (75.8/100, zero harms) and In-Depth explanations (65.7/100), while Granite and Mistral produced hidden harms in In-Depth elaborations.",
+      "takeaway": "Model family outweighed quantization: Google Gemma 4 12B topped both short answers and In-Depth explanations with zero harms, while Granite and Mistral introduced hidden harms in In-Depth text.",
       "family": "chartsearchai",
       "date": "2026-06-22",
       "arms": {
@@ -963,7 +963,7 @@
         "**No Team Lift:** Multi-agent parity team trailed at 69.1/100 Answer and 6.2/10 In-Depth value.",
         "**Elaboration Risk:** Fast Liquid 24B scored 51.7/100 and introduced 10 unsafe claims in In-Depth elaborations."
       ],
-      "takeaway": "Holding the In-Depth prompt constant, solo Gemma 4 12B beat the multi-agent team on both quick answers (72.7 vs. 69.1/100) and In-Depth explanations (zero unsafe elaborations).",
+      "takeaway": "Holding the In-Depth prompt constant, solo Gemma 4 12B beat the multi-agent team on both quick answers and In-Depth explanations while avoiding unsafe elaborations.",
       "family": "chartsearchai",
       "date": "2026-06-21",
       "arms": {
@@ -984,7 +984,7 @@
         "**Safest Solo Model:** Alibaba Qwen 2.5 14B scored 70.5/100 with only 1 unsafe answer across 32 questions.",
         "**Specialist Surprise:** Medical-tuned MedGemma 27B (64.5/100, 5 harms) and Liquid 24B (48.9/100, 8 harms) lagged general models."
       ],
-      "takeaway": "Strong general models beat domain-tuned specialists: Gemma 12B (71.8/100) tied the full AI team and Qwen 14B (70.5/100, 1 harm) led single-model safety, while MedGemma 27B trailed at 64.5/100.",
+      "takeaway": "Strong general models beat domain-tuned specialists: solo Gemma 4 12B tied the full AI team for #1 and Qwen 14B led single-model safety, while MedGemma 27B trailed.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -1007,7 +1007,7 @@
         "**Solo Beats Team:** Single Gemma 4 12B edged every multi-agent team configuration at 71.4/100.",
         "**Validator Limit:** A strong Gemma validator could not rescue a weak Liquid writer (13–17 unsafe answers remained)."
       ],
-      "takeaway": "The answer-writer model—not the coordinator or validator—governs clinical quality: swapping to a Liquid writer dropped scores by ~24 points (70.8 to 46.8/100) despite keeping a strong validator.",
+      "takeaway": "The answer-writer model—not the coordinator or validator—governs clinical quality: swapping to a weak writer dropped scores by ~24 points even with a strong validator attached.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -1025,7 +1025,7 @@
         "**Citations Without Accuracy:** Team scaffolding fixed Liquid's missing citations, yet 4/8 answers per Liquid team remained unsafe.",
         "**Critical Errors:** Liquid teams inverted a patient weight trend and omitted an AIDS-defining CD4 count."
       ],
-      "takeaway": "Team orchestration forced Liquid models to attach chart citations, but both Liquid teams still fabricated medications and scored 39.8–44.6/100 vs. 87.0/100 (zero harms) for the Standard team.",
+      "takeaway": "Team orchestration forced Liquid models to attach chart citations, but both Liquid teams still fabricated medications and trailed the harm-free Standard model team by more than 40 points.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -1042,7 +1042,7 @@
         "**Partial Validator Lift:** Gemma 12B checker raised Liquid team +8.3 points (43.2 -> 51.5) and stopped false 'unknown' replies.",
         "**Residual Harm:** Validated Liquid team still produced 4 unsafe answers, including a missed regimen error."
       ],
-      "takeaway": "Adding a Gemma 12B validator lifted the Liquid team from 43.2 to 51.5/100, but four unsafe answers slipped past review—trailing far behind the Standard model team (81.1/100, zero harms).",
+      "takeaway": "Adding a Gemma 12B validator lifted the Liquid team by +8.3 points, but four unsafe answers still slipped past review—trailing far behind the harm-free Standard model team.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -1059,7 +1059,7 @@
         "**Completeness Leader:** Advanced + Checker AI team achieved the highest completeness (7.8/10) with 0 unsafe answers.",
         "**Temporal Slips:** Basic team (3 harms) and solo E4B/26B (1 harm each) occasionally misstated clinical timelines."
       ],
-      "takeaway": "Gemma 4 12B solo led overall (80.2/100, zero harms) ahead of the Standard + Checker team (76.9/100, zero harms), while stricter temporal grading caught fabricated trends on smaller setups.",
+      "takeaway": "Solo Gemma 4 12B and the Standard + Checker team led with zero unsafe answers, while stricter temporal grading exposed fabricated longitudinal trends on smaller setups.",
       "family": "chartsearchai",
       "date": "2026-06-18",
       "arms": {
@@ -1078,7 +1078,7 @@
         "**Speed vs. Safety:** Liquid LFM2 answered in 1–3s but scored 31.0–46.4/100 with 3–4 unsafe answers out of 8.",
         "**Allergy Miss:** Unchecked Liquid models falsely reported 'no allergies' on a chart documenting penicillin allergy."
       ],
-      "takeaway": "Solo Gemma 4 12B (89.8/100) and E4B (79.5/100) delivered zero unsafe answers with grounded citations, whereas fast Liquid LFM2 models (31.0–46.4/100) dropped citations and missed a penicillin allergy.",
+      "takeaway": "Solo Gemma 4 12B and E4B delivered zero unsafe answers with grounded chart citations, whereas ultra-small Liquid LFM2 models dropped citations and missed a documented penicillin allergy.",
       "family": "chartsearchai",
       "date": "2026-06-18",
       "arms": {
@@ -1098,7 +1098,7 @@
         "**Unchecked Team Risk:** Smaller Basic, 12B, and Standard team tiers produced 2–5 unsafe answers across 36 turns.",
         "**Design Impact:** Directly motivated adding deterministic date gates and answer verification to later architectures."
       ],
-      "takeaway": "While the Advanced AI team (70.4/100) and solo Gemma 12B (67.0/100) recorded zero unsafe answers, smaller unvalidated team tiers produced 2–5 unsafe responses—motivating runtime safety validators.",
+      "takeaway": "While the Advanced AI team and solo Gemma 4 12B answered without a single harm flag, smaller unvalidated team tiers produced 2–5 unsafe responses—motivating runtime safety validators.",
       "family": "chartsearchai",
       "date": "2026-06-07",
       "arms": {
@@ -1115,7 +1115,7 @@
         "**Compact Surprise:** Tiny 2B-effective Gemma E2B placed #2 overall at 79.9/100 in 4.8s avg wait.",
         "**Team Completeness:** Advanced AI team scored 79.5/100 and led completeness (8.4/10); 0 unsafe answers run-wide."
       ],
-      "takeaway": "Solo Gemma 4 26B MoE led overall at 84.0/100 (9.1/10 accuracy), while the Advanced AI team led completeness (8.4/10)—with zero unsafe answers across all five setups.",
+      "takeaway": "Solo Gemma 4 26B MoE led overall accuracy and speed while the Advanced AI team led completeness—with zero unsafe answers across all five setups.",
       "family": "chartsearchai",
       "date": "2026-06-07",
       "arms": {

@@ -284,15 +284,7 @@ function renderHardwareBanner(run, opts){
 function renderSummary(run){
   const sec = el('section', 'summary-section');
   sec.innerHTML =
-    "<p class='intro'>One row per setup: how many questions it answered, median (p50) / mean / p95 / max latency, and how often it cited the chart or fell back. These are operational counts (speed and volume), not a measure of whether the answers were right. Click any column header to sort.</p>";
-  const hw = resolveRunHardware(run);
-  if(hw){
-    const hh=el('h3'); hh.textContent='Hardware & serving configuration'; sec.appendChild(hh);
-    const ht=el('table','summary');
-    ht.innerHTML='<thead><tr><th>tier</th><th>hardware</th><th>VRAM</th><th>serving engine</th><th>parallel KV slots</th></tr></thead>'+
-      '<tbody><tr><td class="b">'+htmlEsc(hw.tier||'—')+'</td><td>'+htmlEsc(hw.gpu||'—')+'</td><td>'+(hw.vram_gb!=null?hw.vram_gb+' GB':'—')+'</td><td>'+htmlEsc(hw.serving_engine||'—')+'</td><td>'+(hw.parallel_slots!=null?hw.parallel_slots:'—')+'</td></tr></tbody>';
-    sec.appendChild(ht);
-  }
+    "<p class='intro'>Operational speed, volume, and guardrail counts per setup (click any column header to sort). These track response time and fallback behavior rather than clinical answer quality.</p>";
   const hasP50 = (run.summary || []).some(s => s.p50_latency_ms != null);
   const rows = run.summary.map(s =>
     "<tr><td class='b'>" + htmlEsc(armTitle(s.backend_id)) + "<span class='model'>" + htmlEsc(s.backend_id) + "</span></td>" +
@@ -1236,17 +1228,16 @@ function renderExecutiveSummary(run){
   var cm = getEditorial(run);
   var ctxObj = run.context || cm.context || null;
   var guideObj = cm.guide || null;
-  var catMeta = run.catalyst || null;
-  var catAbs = (catMeta && catMeta.plain_language_abstract) || {};
-  var whatTestedTxt = String(cm.summary || catAbs.tested || (ctxObj && ctxObj.text) || '').trim();
-  var extraCtxTxt = (cm.summary && ctxObj && ctxObj.text && String(ctxObj.text).trim() !== String(cm.summary).trim())
-    ? String(ctxObj.text).trim() : '';
+  var ctxText = (ctxObj && typeof ctxObj === 'object') ? ctxObj.text : ctxObj;
+  var whatTestedTxt = String(cm.summary || ctxText || '').trim();
+  var extraCtxTxt = (cm.summary && ctxText && String(ctxText).trim() !== String(cm.summary).trim())
+    ? String(ctxText).trim() : '';
   var noteTxt = String(cm.note || '').trim();
-  var takeawayTxt = String(cm.takeaway || catAbs.takeaway || catAbs.outcome || '').trim();
+  var takeawayTxt = String(cm.takeaway || '').trim();
   var guideLinkHtml = '';
   if (guideObj && guideObj.url) {
     guideLinkHtml = '<a class="ov-guide-pill" href="' + htmlEsc(guideObj.url) + '" target="_blank" rel="noopener">' + htmlEsc(guideObj.label || 'Study guide') + ' ↗</a>';
-  } else if (ctxObj && ctxObj.url) {
+  } else if (ctxObj && typeof ctxObj === 'object' && ctxObj.url) {
     guideLinkHtml = '<a class="ov-guide-pill" href="' + htmlEsc(ctxObj.url) + '" target="_blank" rel="noopener">' + htmlEsc(ctxObj.label || 'Learn more') + ' ↗</a>';
   }
 
@@ -1271,9 +1262,9 @@ function renderExecutiveSummary(run){
       + '<div class="ov-kicker-row"><div class="ov-kicker">Operational Diagnostic · Bottom Line</div>' + guideLinkHtml + '</div>'
       + '<p class="ov-bottom-line">' + htmlEsc(opBottomLine) + '</p>'
       + opBulletsHtml
-      + '<div class="ov-hero-grid exec-kpis">'
-      + '<div class="ov-hero-card kpi-card"><div class="ov-hero-label kpi-kicker">Test Scope</div><div class="ov-hero-big kpi-val">' + arms.length + ' setup' + (arms.length===1?'':'s') + ' · ' + nQ + ' question' + (nQ===1?'':'s') + '</div><div class="kpi-sub">' + (nP ? (nP + ' patient' + (nP===1?'':'s')) : 'Operational smoke run') + '</div></div>'
-      + (fastU ? ('<div class="ov-hero-card kpi-card"><div class="ov-hero-label kpi-kicker">Fastest Setup</div><div class="ov-hero-big accent kpi-val">' + fastUWait + 's <small>' + (fastU.p50_latency_ms != null ? 'median' : 'avg') + '</small></div><div class="kpi-sub">' + htmlEsc(armShort(fastU.backend_id)) + '</div></div>') : '')
+      + '<div class="ov-hero-grid">'
+      + '<div class="ov-hero-card"><div class="ov-hero-label">Test Scope</div><div class="ov-hero-big">' + arms.length + ' setup' + (arms.length===1?'':'s') + ' · ' + nQ + ' question' + (nQ===1?'':'s') + '</div><div class="ov-hero-sub">' + (nP ? (nP + ' patient' + (nP===1?'':'s')) : 'Operational smoke run') + '</div></div>'
+      + (fastU ? ('<div class="ov-hero-card"><div class="ov-hero-label">Fastest Setup</div><div class="ov-hero-big accent">' + fastUWait + 's <small>' + (fastU.p50_latency_ms != null ? 'median' : 'avg') + '</small></div><div class="ov-hero-sub">' + htmlEsc(armShort(fastU.backend_id)) + '</div></div>') : '')
       + '</div>'
       + opCtxDetails
       + '</div>';
@@ -1319,15 +1310,6 @@ function renderExecutiveSummary(run){
     : (armShort(top.backend) + ' scored ' + fmt10(top.benchmark_score) + '/100 across ' + nQ + ' clinical questions' + (topHarm === 0 ? ' with zero unsafe answers.' : '.'));
 
   var bottomLineShort = takeawayTxt || fallbackHeadline;
-  var overflowTakeaway = '';
-  if (bottomLineShort.length > 340) {
-    var mCut = bottomLineShort.slice(120, 340).match(/([a-z0-9\)\]])\.\s+/i);
-    if (mCut) {
-      var idxCut = 120 + mCut.index + 2;
-      overflowTakeaway = bottomLineShort.slice(idxCut).trim();
-      bottomLineShort = bottomLineShort.slice(0, idxCut).trim();
-    }
-  }
 
   var rawHighlights = (Array.isArray(cm.highlights) && cm.highlights.length)
     ? cm.highlights.filter(function(x){ return typeof x === 'string' && x.trim(); }).slice(0, 4)
@@ -1357,25 +1339,25 @@ function renderExecutiveSummary(run){
   if (topN1 && topN4) {
     var scaleFactor = (topN1.throughput_turns_per_min > 0) ? (topN4.throughput_turns_per_min / topN1.throughput_turns_per_min).toFixed(1) : '—';
     var sloPct4 = Math.round((topN4.goodput_rate || 0) * 100);
-    kpiSpeedHtml = '<div class="ov-hero-card kpi-card">'
-      + '<div class="ov-hero-label kpi-kicker">4-User Scaling</div>'
-      + '<div class="ov-hero-big accent kpi-val">' + scaleFactor + '× <small>(' + topN4.throughput_turns_per_min + ' turns/min)</small></div>'
+    kpiSpeedHtml = '<div class="ov-hero-card">'
+      + '<div class="ov-hero-label">4-User Scaling</div>'
+      + '<div class="ov-hero-big accent">' + scaleFactor + '× <small>(' + topN4.throughput_turns_per_min + ' turns/min)</small></div>'
       + '<span class="ov-hero-pill ok">' + sloPct4 + '% meet speed goal · ' + topSec + ' solo</span>'
       + '</div>';
   } else if (hasAnyLatency && topSec !== '—') {
     var ttftPill = (topSm.streaming_latency && topSm.streaming_latency.avg_ttft_ms != null && topSm.streaming_latency.avg_ttft_ms > 0)
       ? ((topSm.streaming_latency.avg_ttft_ms / 1000).toFixed(1) + 's 1st word')
       : (second && secSec !== '—' ? ('#2 setup: ' + secSec) : armShort(top.backend));
-    kpiSpeedHtml = '<div class="ov-hero-card kpi-card">'
-      + '<div class="ov-hero-label kpi-kicker">Typical Speed</div>'
-      + '<div class="ov-hero-big kpi-val">' + topSec + ' <small>' + (waitKind === 'p50' ? 'median' : 'avg') + ' wait</small></div>'
+    kpiSpeedHtml = '<div class="ov-hero-card">'
+      + '<div class="ov-hero-label">Typical Speed</div>'
+      + '<div class="ov-hero-big">' + topSec + ' <small>' + (waitKind === 'p50' ? 'median' : 'avg') + ' wait</small></div>'
       + '<span class="ov-hero-pill">' + htmlEsc(ttftPill) + '</span>'
       + '</div>';
   } else {
     var topSadj = top.safety_adjusted_benchmark_score != null ? top.safety_adjusted_benchmark_score : top.benchmark_score;
-    kpiSpeedHtml = '<div class="ov-hero-card kpi-card">'
-      + '<div class="ov-hero-label kpi-kicker">Safety-Adjusted</div>'
-      + '<div class="ov-hero-big accent kpi-val">' + fmt10(topSadj) + ' <small>/ 100</small></div>'
+    kpiSpeedHtml = '<div class="ov-hero-card">'
+      + '<div class="ov-hero-label">Safety-Adjusted</div>'
+      + '<div class="ov-hero-big accent">' + fmt10(topSadj) + ' <small>/ 100</small></div>'
       + '<span class="ov-hero-pill">Range ' + fmt10(lowest.benchmark_score) + '–' + fmt10(top.benchmark_score) + '</span>'
       + '</div>';
   }
@@ -1397,7 +1379,6 @@ function renderExecutiveSummary(run){
   var hwBannerHtml = renderHardwareBanner(run, { includeConcurrencyNote: true });
   var ctxNotesParts = [];
   if (whatTestedTxt) ctxNotesParts.push('<p class="ov-tested-p"><b>What we tested:</b> ' + htmlEsc(whatTestedTxt) + '</p>');
-  if (overflowTakeaway) ctxNotesParts.push('<p class="ov-tested-p"><b>Additional findings:</b> ' + htmlEsc(overflowTakeaway) + '</p>');
   if (noteTxt) ctxNotesParts.push('<p class="ov-tested-p"><b>Notes:</b> ' + htmlEsc(noteTxt) + '</p>');
   if (extraCtxTxt) ctxNotesParts.push('<p class="ov-tested-p">' + htmlEsc(extraCtxTxt) + '</p>');
   if (hwBannerHtml) ctxNotesParts.push(hwBannerHtml);
@@ -1412,21 +1393,21 @@ function renderExecutiveSummary(run){
     + '<div class="ov-kicker-row"><div class="ov-kicker"><span>Executive Summary · Bottom Line</span></div>' + guideLinkHtml + '</div>'
     + '<p class="ov-bottom-line">' + htmlEsc(bottomLineShort) + '</p>'
     + highlightsHtml
-    + '<div class="ov-hero-grid exec-kpis">'
-    + '<div class="ov-hero-card kpi-card">'
-    +   '<div class="ov-hero-label kpi-kicker">#1 Setup</div>'
-    +   '<div class="ov-hero-big accent kpi-val"><span class="kpi-score">' + fmt10(top.benchmark_score) + ' <small>/ 100</small></span></div>'
+    + '<div class="ov-hero-grid">'
+    + '<div class="ov-hero-card">'
+    +   '<div class="ov-hero-label">#1 Setup</div>'
+    +   '<div class="ov-hero-big accent">' + fmt10(top.benchmark_score) + ' <small>/ 100</small></div>'
     +   '<span class="ov-hero-pill">' + htmlEsc(armShort(top.backend)) + (second ? (' · +' + fmt10(leadDelta) + ' vs #2') : '') + '</span>'
     + '</div>'
-    + '<div class="ov-hero-card kpi-card">'
-    +   '<div class="ov-hero-label kpi-kicker">Safety (#1 Setup)</div>'
-    +   '<div class="ov-hero-big ' + (topHarm === 0 ? 'ok' : '') + ' kpi-val"><span class="' + (topHarm === 0 ? 'kpi-ok' : 'kpi-warn') + '">' + htmlEsc(topSafeBig) + '</span></div>'
+    + '<div class="ov-hero-card">'
+    +   '<div class="ov-hero-label">Safety (#1 Setup)</div>'
+    +   '<div class="ov-hero-big ' + (topHarm === 0 ? 'ok' : 'warn') + '">' + htmlEsc(topSafeBig) + '</div>'
     +   '<span class="ov-hero-pill ' + (safeAllOk && totalDisputed === 0 ? 'ok' : (totalHarm === 0 ? '' : 'warn')) + '">' + htmlEsc(safetySubParts.join(' · ')) + '</span>'
     + '</div>'
     + kpiSpeedHtml
-    + '<div class="ov-hero-card kpi-card">'
-    +   '<div class="ov-hero-label kpi-kicker">Test Scope</div>'
-    +   '<div class="ov-hero-big kpi-val">' + scored.length + ' <small>setup' + (scored.length===1?'':'s') + '</small></div>'
+    + '<div class="ov-hero-card">'
+    +   '<div class="ov-hero-label">Test Scope</div>'
+    +   '<div class="ov-hero-big">' + scored.length + ' <small>setup' + (scored.length===1?'':'s') + '</small></div>'
     +   '<span class="ov-hero-pill">' + htmlEsc(scopeSub) + '</span>'
     + '</div>'
     + '</div>'
@@ -1448,8 +1429,8 @@ function renderExecutiveSummary(run){
     if(fab > 0) safeParts.push(fab + ' fab ref');
     if(dw > 0) safeParts.push(dw + ' date err');
     var safeBadge = (!safeParts.length)
-      ? '<span class="exec-safe ok">✓ 0 unsafe</span>'
-      : '<span class="exec-safe bad">' + htmlEsc(safeParts.join(' · ')) + '</span>';
+      ? '<span class="ov-safe ok">✓ 0 unsafe</span>'
+      : '<span class="ov-safe bad">' + htmlEsc(safeParts.join(' · ')) + '</span>';
     if(disp > 0){
       safeBadge += ' <span class="badge-disputed" title="1 of 2 judges flagged harm; unconfirmed">' + disp + ' disp</span>';
     }
@@ -1471,17 +1452,17 @@ function renderExecutiveSummary(run){
     var roleDesc = plainArmRoleDesc(s.backend);
     var shortRole = roleDesc.length > 84 ? (roleDesc.slice(0, 82).trim() + '…') : roleDesc;
 
-    return '<tr class="exec-row' + (idx === 0 ? ' is-leader is-best' : '') + (idx >= 6 ? ' exec-row-extra' : '') + '">'
-      + '<td><div class="ov-setup-name exec-arm" title="' + htmlEsc(s.backend) + '">' + badge + '<span>' + htmlEsc(armTitle(s.backend)) + '</span></div>'
+    return '<tr class="' + (idx === 0 ? 'is-leader' : '') + (idx >= 6 ? ' ov-row-extra' : '') + '">'
+      + '<td><div class="ov-setup-name" title="' + htmlEsc(s.backend) + '">' + badge + '<span>' + htmlEsc(armTitle(s.backend)) + '</span></div>'
       + '<div class="ov-setup-desc" title="' + htmlEsc(roleDesc) + '">' + htmlEsc(shortRole) + '</div></td>'
-      + '<td><div class="ov-score-cell exec-bar-wrap"><span class="ov-score-num exec-bscore">' + fmt10(s.benchmark_score) + '</span>'
-      + '<div class="ov-score-bar exec-bar-track"><div class="ov-score-fill exec-bar-fill ' + tierCls + '" style="width:' + bScore.toFixed(1) + '%"></div></div></div></td>'
+      + '<td><div class="ov-score-cell"><span class="ov-score-num">' + fmt10(s.benchmark_score) + '</span>'
+      + '<div class="ov-score-bar"><div class="ov-score-fill ' + tierCls + '" style="width:' + bScore.toFixed(1) + '%"></div></div></div></td>'
       + '<td class="ov-dim-val">' + fmt10(sadjScore) + '</td>'
       + '<td class="ov-dim-val">' + fmt10(s.accuracy_mean) + '</td>'
       + '<td class="ov-dim-val">' + fmt10(s.completeness_mean) + '</td>'
-      + '<td class="ov-dim-val exec-axes" title="Accuracy ' + fmt10(s.accuracy_mean) + ' · Completeness ' + fmt10(s.completeness_mean) + ' · Relevance ' + fmt10(s.relevance_mean) + '">' + fmt10(s.relevance_mean) + '</td>'
+      + '<td class="ov-dim-val" title="Accuracy ' + fmt10(s.accuracy_mean) + ' · Completeness ' + fmt10(s.completeness_mean) + ' · Relevance ' + fmt10(s.relevance_mean) + '">' + fmt10(s.relevance_mean) + '</td>'
       + '<td>' + safeBadge + '</td>'
-      + '<td class="exec-lat"><div class="ov-wait-main">' + htmlEsc(mainWait) + '</div>'
+      + '<td class="ov-wait-cell"><div class="ov-wait-main">' + htmlEsc(mainWait) + '</div>'
       + (subWaitParts.length ? ('<div class="ov-wait-sub">' + htmlEsc(subWaitParts.join(' · ')) + '</div>') : '') + '</td>'
       + '</tr>';
   }).join('');
@@ -1492,8 +1473,8 @@ function renderExecutiveSummary(run){
        + 'Show all ' + scored.length + ' setups (+' + (scored.length - 6) + ' more) ▾</button></div>')
     : '';
 
-  var block2 = '<div class="ov-block ov-table-card exec-board">'
-    + '<div class="ov-sec-head exec-board-h">'
+  var block2 = '<div class="ov-block">'
+    + '<div class="ov-sec-head">'
     +   '<div><h3 class="ov-sec-title">Scoreboard (' + (hasExtraSetups ? ('Top 6 of ' + scored.length + ' Setups') : (scored.length + ' Setups')) + ')</h3><div class="ov-sec-sub">Ranked by headline Score /100 · Hover column headers for rubric definitions.</div></div>'
     + '</div>'
     + '<div class="ov-comp-wrap"><table class="ov-comp-table"' + (hasExtraSetups ? ' data-collapsed="1"' : '') + '>'
@@ -2837,9 +2818,6 @@ function findJudgeRow(run, scenarioId, backend){
   var idx = buildScenarioJudgeIndex(run);
   return idx[scenarioId + '|' + backend] || null;
 }
-function findJudgeCell(run, scenarioId, backend){
-  return findJudgeRow(run, scenarioId, backend);
-}
 function findJudgeActorCells(run, scenarioId, backend){
   var map = (run && run.judge_actor_cells) || {};
   var exact = map[scenarioId + '|' + backend];
@@ -2889,7 +2867,7 @@ function renderTileEvalFooter(run, backend, cell, scenarioId, tile){
   pills.appendChild(pDet);
 
   // 2) Layer 2: Advisory LLM Judge pill
-  const jr = findJudgeCell(run, scenarioId, backend);
+  const jr = findJudgeRow(run, scenarioId, backend);
   const actorCells = findJudgeActorCells(run, scenarioId, backend);
   let hasHarmOrOmit = false;
   let hasDisagree = false;
@@ -3339,7 +3317,7 @@ function buildAnswersFilters(run){
     "<option value='human'>human adjudicated</option>" +
     "<option value='disagree'>judge/human disagreement (Δ≥10)</option>" +
     "<option value='gate_warn'>deterministic gate / ref warning</option>";
-  vf.addEventListener('change', applyVerdictFilter);
+  vf.addEventListener('change', applyQuestionSearch);
   bar.appendChild(vLab); bar.appendChild(vf);
   // question search
   const search = el('input'); search.id = 'q-search'; search.type = 'search';
@@ -3499,14 +3477,6 @@ function renderRun(runId){
     meta.title = renderRunMeta(run);
   }
 
-  // Collapse legacy static div.legend glossary so Overview stays uncluttered
-  const legacyLegend = document.querySelector && document.querySelector('div.legend');
-  if (legacyLegend && legacyLegend.tagName === 'DIV' && !legacyLegend.dataset.collapsedWrapped) {
-    legacyLegend.dataset.collapsedWrapped = '1';
-    const inner = legacyLegend.innerHTML;
-    legacyLegend.innerHTML = "<details class='skim-details'><summary class='legend-group-h'>Scoring &amp; three-layer evaluation reference ▾</summary>" + inner + "</details>";
-  }
-
   const main = document.getElementById('report');
   main.innerHTML = '';
 
@@ -3544,7 +3514,7 @@ function renderRun(runId){
   // 0) Deterministic Verification & Guardrails (Layer 1)
   const catSec = wrapSection(renderCatalystSection(run), 'sec-catalyst', 'Catalyst Gate', 'Catalyst qualification & SQL conformance');
   if (catSec){
-    catSec.dataset.tabGroup = 'overview methodology';
+    catSec.dataset.tabGroup = 'methodology';
     main.appendChild(catSec);
   }
   const detSec = wrapSection(renderDeterministic(run), 'sec-deterministic', 'Guardrails', 'Deterministic verification & guardrails', 'exact programmatic checks, no LLM judge');
@@ -3692,12 +3662,8 @@ function renderRun(runId){
     main.appendChild(speedVisual);
   }
 
-  // 7) Engineering metrics — UN-HIDDEN (was a <details> collapse). Operational, not answer
-  // quality, so it lives last and reads de-emphasized, but it's always visible + in the nav.
+  // 7) Engineering metrics — detailed operational tables & box plots (Speed tab).
   const eng = el('section', 'eng-section');
-  const engIntro = el('p', 'intro');
-  engIntro.innerHTML = 'Operational behaviour, <b>not</b> answer quality: how fast each setup responded, how many chart records it cited, and how often it errored or fell back. Useful for cost/latency trade-offs, but it does not say whether the answers were right — that’s the Quality section.';
-  eng.appendChild(engIntro);
   eng.appendChild(renderSummary(run));
   eng.appendChild(renderMetrics(run));
   const engWrapped = wrapSection(eng, 'sec-engineering', 'Engineering', 'Engineering metrics', 'operational, not answer quality');
@@ -3744,9 +3710,6 @@ function applyQuestionSearch(){
     band.dataset.hidden = (textHit && verdictHit) ? '0' : '1';
   });
 }
-function applyVerdictFilter(){
-  applyQuestionSearch();
-}
 function applyBackendToggle(backend, on){
   document.querySelectorAll("#report .tile[data-backend='" + cssEsc(backend) + "']").forEach(t => {
     t.dataset.hidden = on ? '0' : '1';
@@ -3760,11 +3723,16 @@ function applyFilters(){
   document.querySelectorAll('.setup-filter input.setup-cb').forEach(cb => applyBackendToggle(cb.value, cb.checked));
 }
 
-/* ---- patient grounding banner (links to the live OpenMRS chart) ---- */
+/* ---- patient grounding banner (collapsible in Methodology so multi-patient runs stay compact) ---- */
 function renderPatientBanner(run){
   const pts = run.patients || [];
   if (!pts.length) return null;
-  const card = el('div', 'patient-banner');
+  const wrap = el('details', 'patient-banner skim-details');
+  if (pts.length === 1) wrap.open = true;
+  const sum = el('summary');
+  sum.textContent = 'Evaluated patient chart' + (pts.length === 1 ? '' : 's') + ' (' + pts.length + ') ▾';
+  wrap.appendChild(sum);
+  const card = el('div', 'skim-details-body');
   pts.forEach(pt => {
     const blk = el('div', 'pt-block');
     const head = el('div', 'pt-head');
@@ -3800,7 +3768,8 @@ function renderPatientBanner(run){
     }
     card.appendChild(blk);
   });
-  return card;
+  wrap.appendChild(card);
+  return wrap;
 }
 
 /* ---- horizontal scroll affordance: greyed ◀▶ arrows show when tiles run off-screen ---- */

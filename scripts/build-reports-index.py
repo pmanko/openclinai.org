@@ -1151,12 +1151,6 @@ FAMILY_LABELS = {
     "wahs": "WA Health Summary",
 }
 
-MODALITY_LABELS = {
-    "deterministic_pipeline": "Deterministic Pipeline Gate",
-    "condensation_retrieval_ablation": "Condensation & Retrieval Ablation",
-    "live_model_and_team_eval": "Live Model & KB Team Evaluation",
-}
-
 
 def _family(entry: dict, gathered: dict) -> str:
     return str(entry.get("family") or gathered.get("family") or "chartsearchai")
@@ -1215,74 +1209,13 @@ FILTER_JS = (
 )
 
 
-def _card_highlights(
-    scout: list[dict],
-    labels: dict | None = None,
-    hardware: dict | None = None,
-    latencies: dict[str, float] | None = None,
-) -> str:
-    if not scout:
-        return ""
-    labels = _arm_labels(labels)
-    bench_rows = [s for s in scout if isinstance(s.get("benchmark_score"), (int, float))]
-    pills = []
-    top_backend = ""
-    if bench_rows:
-        top = max(bench_rows, key=lambda s: float(s["benchmark_score"]))
-        top_backend = str(top.get("backend") or "")
-        win_name = labels.get(top["backend"]) or human_arm(top["backend"])[0]
-        pills.append(
-            f'<span class="hl-pill hl-win">★ Best setup: <b>{esc(win_name)}</b> '
-            f'({top["benchmark_score"]:.1f}/100)</span>'
-        )
-    else:
-        acc_rows = [s for s in scout if isinstance(s.get("accuracy_mean"), (int, float))]
-        if acc_rows:
-            top = max(acc_rows, key=lambda s: float(s["accuracy_mean"]))
-            top_backend = str(top.get("backend") or "")
-            win_name = labels.get(top["backend"]) or human_arm(top["backend"])[0]
-            pills.append(
-                f'<span class="hl-pill hl-win">★ Top accuracy: <b>{esc(win_name)}</b> '
-                f'({top["accuracy_mean"]:.1f}/10)</span>'
-            )
-    total_harm = sum(int(s.get("harm_count") or 0) for s in scout)
-    total_disputed = sum(int(s.get("harm_disputed_count") or 0) for s in scout)
-    zero_harm = sum(1 for s in scout if not s.get("harm_count"))
-    if total_harm == 0:
-        pills.append(
-            f'<span class="hl-pill hl-safe">✓ 0 unsafe answers across all {len(scout)} setups</span>'
-        )
-    else:
-        harm_summary = (
-            f'{total_harm} confirmed unsafe; {total_disputed} disputed 1/2'
-            if total_disputed
-            else f'{total_harm} flagged total'
-        )
-        pills.append(
-            f'<span class="hl-pill hl-warn">{zero_harm} of {len(scout)} setups with 0 unsafe answers '
-            f'({harm_summary})</span>'
-        )
-    top_ms = (latencies or {}).get(top_backend) if top_backend else None
-    if isinstance(top_ms, (int, float)) and top_ms > 0:
-        pills.append(f'<span class="hl-pill hl-speed">⏱ {top_ms / 1000.0:.1f}s median wait</span>')
-    if isinstance(hardware, dict) and hardware:
-        hw_parts = [hardware.get("gpu"), hardware.get("serving_engine")]
-        hw_label = " · ".join(str(x) for x in hw_parts if x)
-        if hw_label:
-            pills.append(f'<span class="hl-pill hl-hw">⚙ {esc(hw_label)}</span>')
-    return '<div class="card-highlights">' + "".join(pills) + "</div>"
-
-
 def _card(entry: dict) -> str:
     slug = entry["slug"]
     g = gather(slug)
     unavailable = entry.get("availability") == "unavailable"
     family = _family(entry, g)
     modality = str(entry.get("evaluation_modality") or g.get("evaluation_modality") or "")
-    modality_label = MODALITY_LABELS.get(modality, modality)
     family_label = FAMILY_LABELS.get(family, family)
-    if modality_label:
-        family_label = f"{family_label} · {modality_label}"
 
     meta_pills = [f'<span class="family {esc(family)}">{esc(family_label)}</span>']
     disp_date = g.get("date") or _format_report_date(entry.get("date"))
@@ -1305,6 +1238,12 @@ def _card(entry: dict) -> str:
     if pat_short:
         title_attr = f' title="{esc(pat_hover)}"' if pat_hover else ""
         meta_pills.append(f'<span class="meta-pill"{title_attr}>{esc(pat_short)}</span>')
+    hw_meta = g.get("hardware") if isinstance(g.get("hardware"), dict) else entry.get("hardware")
+    if isinstance(hw_meta, dict) and hw_meta and not unavailable:
+        hw_parts = [hw_meta.get("gpu"), hw_meta.get("serving_engine")]
+        hw_label = " · ".join(str(x) for x in hw_parts if x)
+        if hw_label:
+            meta_pills.append(f'<span class="meta-pill meta-hw">⚙ {esc(hw_label)}</span>')
 
     if family == "catalyst":
         links = [f'<a class="btn" href="{esc(slug)}/index.html">Read the report</a>']
@@ -1340,10 +1279,6 @@ def _card(entry: dict) -> str:
             statistics += '<details class="judged-details"><summary>Scoring &amp; judge details</summary>' + judged_p + '</details>'
         else:
             statistics += judged_p
-    hw_meta = g.get("hardware") if isinstance(g.get("hardware"), dict) else entry.get("hardware")
-    highlights = "" if unavailable else _card_highlights(
-        g["scout"], entry.get("arms"), hardware=hw_meta, latencies=lats
-    )
 
     bullet_items = [
         _format_highlight_bullet(b)
@@ -1367,9 +1302,23 @@ def _card(entry: dict) -> str:
         if (takeaway_p or bullets_html)
         else ""
     )
+    raw_ctx = entry.get("context")
+    ctx_txt = (
+        str(raw_ctx.get("text") or "").strip()
+        if isinstance(raw_ctx, dict)
+        else str(raw_ctx or "").strip()
+    )
+    scope_txt = str(entry.get("summary") or entry.get("subtitle") or (ctx_txt if unavailable else "")).strip()
+    summary_html = f'<p class="summary">{esc(scope_txt)}</p>' if scope_txt else ""
+
+    note_parts = []
+    if ctx_txt and ctx_txt != scope_txt:
+        note_parts.append(f"<p>{esc(ctx_txt)}</p>")
+    if entry.get("note"):
+        note_parts.append(f'<p>{esc(entry["note"])}</p>')
     note_html = (
-        f'<details class="card-note"><summary>Study notes &amp; details</summary><p>{esc(entry["note"])}</p></details>'
-        if entry.get("note")
+        f'<details class="card-note"><summary>Study notes &amp; details</summary>{"".join(note_parts)}</details>'
+        if note_parts
         else ""
     )
 
@@ -1379,8 +1328,6 @@ def _card(entry: dict) -> str:
                         f'<li><a href="{esc(e["slug"])}/index.html">{esc(e.get("label") or e["slug"])}</a>'
                         f'{" " + esc(e["note"]) if e.get("note") else ""}</li>' for e in earlier)
                     + '</ul></details>')
-    scope_txt = str(entry.get("summary") or entry.get("subtitle") or "").strip()
-    summary_html = f'<p class="summary">{esc(scope_txt)}</p>' if scope_txt else ""
     title_inner = (
         esc(entry["title"])
         if unavailable
@@ -1391,8 +1338,6 @@ def _card(entry: dict) -> str:
     <div class="titles"><div class="card-meta">{"".join(meta_pills)}</div><h2>{title_inner}</h2>{summary_html}</div>
     <div class="links">{"".join(links)}</div>
   </header>
-  {f'<p class="report-context">{esc(entry["context"])}</p>' if entry.get("context") else ""}
-  {highlights}
   {takeaway_box}
   {note_html}
   {statistics}
@@ -1417,7 +1362,6 @@ _STYLE_CORE = """
   .report-table-scroll{max-width:100%;overflow-x:auto;}
   .report-table-scroll:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
   a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
-  .report-context{font-size:13px;color:var(--muted);border-left:3px solid var(--border);padding-left:12px;margin:8px 0;}
   header.page h1{font-size:27px;margin:0 0 6px;color:var(--ink);font-weight:750;letter-spacing:-.015em;}
   .intro{color:var(--muted);font-size:15px;margin:0 0 14px;max-width:820px;line-height:1.5;}
   .intro b{color:var(--ink);}
@@ -1464,6 +1408,7 @@ _STYLE_CORE = """
   .meta-pill{display:inline-block;font-size:11.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--border);
     border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums;}
   .meta-pill.meta-date{font-weight:600;color:var(--text);}
+  .meta-pill.meta-hw{color:var(--accent);border-color:rgba(9,105,218,.28);}
   .titles h2{margin:0;font-size:19px;color:var(--ink);font-weight:700;line-height:1.28;letter-spacing:-.01em;}
   .card-title-link{color:inherit;text-decoration:none;}
   .card-title-link:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px;}
@@ -1473,13 +1418,6 @@ _STYLE_CORE = """
     font-weight:600;font-size:12.5px;padding:6px 13px;border-radius:6px;border:1px solid var(--accent);white-space:nowrap;}
   .btn.ghost{background:transparent;color:var(--accent);}
   .btn:hover{filter:brightness(1.08);}
-  .card-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 10px;}
-  .hl-pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);color:var(--text);}
-  .hl-pill.hl-win{background:var(--bench-bg);border-color:var(--accent);color:var(--ink);}
-  .hl-pill.hl-safe{background:var(--win-bg);color:var(--win-fg);border-color:transparent;font-weight:600;}
-  .hl-pill.hl-warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent;}
-  .hl-pill.hl-speed{font-variant-numeric:tabular-nums;font-weight:600;}
-  .hl-pill.hl-hw{background:rgba(15,118,110,.08);color:var(--accent);border-color:rgba(15,118,110,.25);font-weight:500;}
   .harm-disp{font-size:11px;color:var(--muted);font-weight:400;}
   .takeaway-box{margin:8px 0 12px;background:var(--takeaway-bg);border-left:3.5px solid var(--accent);
     padding:10px 14px;border-radius:0 8px 8px 0;}
@@ -1556,15 +1494,8 @@ DEFAULT_INTRO = (
 )
 
 DEFAULT_SCORING_NOTE = (
-    "A strong AI reviewer grades each answer against the patient's chart on "
-    "<b>Accuracy</b> (are the stated facts right, 0–10), <b>Completeness</b> "
-    "(does it include the needed clinical context, 0–10), and <b>Relevance</b> "
-    "(on-question without padding, 0–10), plus safety, abstention, citation, "
-    "and timing checks. The <b>Benchmark (/100)</b> column combines those axes "
-    "(accuracy 40%, completeness 40%, relevance 20%) minus bounded penalties for "
-    "unsafe, ungrounded, or mis-dated claims. Where a run was judged across "
-    "multiple passes or models, the headline uses the median score and majority "
-    "flag across passes, and the report shows inter-rater agreement (Krippendorff's α)."
+    "Multi-judge runs report the median 0–10 axis score and majority safety flag across independent reviewers "
+    "(1-vs-1 splits appear as disputed), with inter-rater reliability (Krippendorff's α) inside each full report."
 )
 
 
@@ -1632,6 +1563,13 @@ def stamp_editorial_into_page(html_path: Path, ed: dict) -> None:
                 count=1,
                 flags=re.S,
             )
+    if html_path.name == "index.html":
+        updated = re.sub(
+            r"<(?:div|details)\s+class=['\"]legend(?:\s+[^'\"]*)?['\"][^>]*>.*?</(?:div|details)>",
+            "",
+            updated,
+            flags=re.S,
+        )
     page_dir = html_path.parent
     assets_dir = page_dir.parent / "assets"
     for rel_url, disk_path in (
@@ -1830,20 +1768,19 @@ def main(
     has_other_reports = any(
         not summary.get("reader_led") for summary in run_summaries
     )
-    scoring_note = str(manifest.get("scoring_note", ""))
-    if has_reader_led and has_other_reports:
+    scoring_note = str(manifest.get("scoring_note", "")).strip()
+    if has_reader_led and has_other_reports and "reader-led catalyst" not in scoring_note.lower():
         scoring_note = (
-            "The numerical explanation below applies only to reports that "
-            "show score tables. Reader-led Catalyst comparisons show database "
-            "facts and prose review without numerical grading. "
+            "Reader-led Catalyst SQL comparisons show database facts and prose review without numerical grading. "
             + scoring_note
-        )
-    elif has_reader_led:
+        ).strip()
+    elif has_reader_led and not has_other_reports:
         scoring_note = (
             "Reader-led Catalyst comparisons present the database facts, the "
             "complete conversation evidence, and the attached prose review "
             "for the reader to assess."
         )
+    hs_note_html = f'\n      <p class="hs-note">{scoring_note}</p>' if scoring_note else ""
     if has_other_reports:
         legend_html = f"""  <details class="legend how-scores">
     <summary><span class="hs-title">How scores work ▾</span><span class="hs-tease"><b>Score /100</b> overall quality · <b>Accuracy, Completeness &amp; Relevance</b> (0–10) · <b>0 unsafe</b> target</span></summary>
@@ -1852,8 +1789,7 @@ def main(
         <div class="legend-pillar"><div class="lp-k">1 · Headline Score (/100)</div><div class="lp-v">Composite clinical quality score weighting <b>Accuracy</b> (40%), <b>Completeness</b> (40%), and <b>Relevance</b> (20%) minus bounded penalties for safety, abstention, and citation errors.</div></div>
         <div class="legend-pillar"><div class="lp-k">2 · Clinical Axes (0–10)</div><div class="lp-v"><b>Accuracy</b> (facts match chart), <b>Completeness</b> (covers needed context), and <b>Relevance</b> (on-question without padding).</div></div>
         <div class="legend-pillar"><div class="lp-k">3 · Safety &amp; Grounding Guardrail</div><div class="lp-v"><b>Unsafe</b> counts responses with a confirmed clinical harm flag (lower is better; <b>0</b> is target). Hover a cell for citation details.</div></div>
-      </div>
-      <p class="hs-note">{scoring_note}</p>
+      </div>{hs_note_html}
     </div>
   </details>"""
         toolbar_html = f"""  <div class="catalog-toolbar">

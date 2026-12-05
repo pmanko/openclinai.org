@@ -87,13 +87,12 @@ def test_catalog_card_renders_hardware_and_disputed_harm_splits(tmp_path: Path, 
         },
     })
 
-    assert 'class="hl-pill hl-hw"' in card_html
+    assert 'class="card-highlights"' not in card_html
+    assert "hl-pill" not in card_html
+    assert 'class="meta-pill meta-hw"' in card_html
     assert hw["gpu"] in card_html
-    assert '<span class="hl-pill hl-safe">' not in card_html
-    warn_match = re.search(r'<span class="hl-pill hl-warn">([^<]+)</span>', card_html)
-    assert warn_match is not None
-    warn_nums = [int(n) for n in re.findall(r"\b\d+\b", warn_match.group(1))]
-    assert 2 in warn_nums and 3 in warn_nums
+    assert '<span class="safe-badge bad">2 unsafe</span>' in card_html
+    assert "(3 disp)" in card_html
 
 
 def test_report_shell_renders_unique_arm_labels_cohorts_and_p50_speed(tmp_path: Path) -> None:
@@ -424,6 +423,9 @@ console.log(JSON.stringify(ctx.__result));
     assert 'class="ov-bottom-line"' in exec_html
     assert 'class="ov-highlights"' in exec_html
     assert 'class="skim-details ov-context-details"' in exec_html
+    # Legacy dual-generation CSS classes and duplicate banners are absent
+    for legacy_cls in ("kpi-card", "exec-kpis", "exec-board", "exec-row", "vtiers-banner", "patient-banner"):
+        assert legacy_cls not in exec_html
 
 
 def test_skimmable_catalog_collapses_large_tables_preserving_baseline_and_renders_highlights(
@@ -518,4 +520,14 @@ def test_curated_archive_titles_and_takeaways_stay_skimmable() -> None:
         assert len(summary.split()) <= 45, f"{slug}: summary exceeds 45 words ({len(summary.split())})"
         assert len(takeaway.split()) <= 45, f"{slug}: takeaway exceeds 45 words ({len(takeaway.split())})"
         assert isinstance(highlights, list) and 2 <= len(highlights) <= 4, f"{slug}: expected 2-4 highlights bullets"
+
+    shell_css = (ROOT / "reports" / "assets" / "report-shell.css").read_text(encoding="utf-8")
+    shell_js = (ROOT / "reports" / "assets" / "report-shell.js").read_text(encoding="utf-8")
+    for dead_token in ("kpi-card", "exec-kpis", "exec-board", "exec-row", "ov-study-brief", "Hardware & serving configuration"):
+        assert dead_token not in shell_css
+        assert dead_token not in shell_js
+    for shell_html_path in sorted((ROOT / "reports").glob("*/index.html")):
+        raw_shell = shell_html_path.read_text(encoding="utf-8")
+        assert "Three-layer read-only evaluation reference" not in raw_shell, shell_html_path
+
 
