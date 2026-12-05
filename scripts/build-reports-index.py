@@ -1834,9 +1834,9 @@ def main(
 </html>
 """
     sitemap = Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
-    urls = ['https://reports.openclinai.org/'] + [
+    urls = list(dict.fromkeys(['https://reports.openclinai.org/'] + [
         f"https://reports.openclinai.org/{r['slug']}/index.html" for r in runs + earlier
-        if r.get('availability') != 'unavailable']
+        if r.get('availability') != 'unavailable']))
     for url in urls:
         SubElement(SubElement(sitemap, 'url'), 'loc').text = url
     (REPORTS / 'sitemap.xml').write_bytes(tostring(sitemap, encoding='utf-8', xml_declaration=True))
