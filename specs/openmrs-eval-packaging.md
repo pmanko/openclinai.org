@@ -60,7 +60,7 @@ modules when constructing its `argparse` parser or dispatching `validate` comman
 ## 3. `openmrs-chartsearchai-evals` Repository Architecture
 
 `openmrs-chartsearchai-evals` is a pure declarative configuration and synthetic-fixture
-pack consumed by `harness-cli validate --data-root datasets/chartsearchai`:
+pack consumed directly via `harness-cli validate --data-root .`:
 
 ```text
 openmrs-chartsearchai-evals/
@@ -69,22 +69,21 @@ openmrs-chartsearchai-evals/
   ARCHITECTURE.md                    # Data-root contract, metrics & provenance design
   MIGRATION_CHECKLIST.md             # Phase 2 fixture & scenario sync steps
   .gitignore
-  .github/workflows/ci.yml           # JSON schema, hygiene scan & `harness-cli validate check`
+  .github/workflows/ci.yml           # Pack verifier, hygiene scan & pytest gate
+  backends.json                      # Bundled & OpenMRS AI Engine arm definitions
+  model_registry.json                # Open-weight model family & parameter metadata
+  comparison_sets/
+    smoke-6.json                     # 6-scenario pre-flight check (1 HIV + 5 PR #631 patients)
+    three-tier-closeout-200.json     # 34 scenarios × 6 hardware/model arms = 204 cells
+  scenarios/                         # Single-turn & multi-turn clinical scenarios (JSON)
+  charts/                            # Exported synthetic QueryStore chart snapshots (JSON)
   datasets/
-    chartsearchai/
-      backends.json                  # Bundled & OpenMRS AI Engine arm definitions
-      model_registry.json            # Open-weight model family & parameter metadata
-      demo_631_slice.json.gz         # Synthetic PR #631 5-patient + 1-infant MariaDB slice
-      charts/                        # Exported synthetic QueryStore chart snapshots (JSON)
-      scenarios/                     # Single-turn & multi-turn clinical scenarios (JSON)
-      comparison_sets/
-        smoke-6.json                 # 6-scenario pre-flight check (1 HIV + 5 PR #631 patients)
-        three-tier-closeout-200.json # 34 scenarios × 6 hardware/model arms = 204 cells
+    synthetic_cohort_manifest.json   # Provenance & SHA-256 manifest for synthetic demo slices
   arm_metadata/
     three-tier-closeout-200.json     # Hardware tier, quantization, context budget & engine cards
   scripts/
-    seed_demo_slice.py               # Loads synthetic slice into OpenMRS MariaDB & reindexes QueryStore
-    run_evaluation.sh                # Reproducible check -> run -> expect -> judge -> report pipeline
+    verify_pack.py                   # Offline referential integrity & repository hygiene check
+    run_evaluation.sh                # Reproducible check -> run evaluation pipeline
 ```
 
 ### Comparison Set Matrix
@@ -151,14 +150,14 @@ with Healthcare Disclaimer** (Apache-2.0 compatible).
 pip install clinical-ai-validation-harness
 
 # 2. Validate comparison set transport & backend arm contracts offline
-harness-cli validate check smoke-6 --data-root datasets/chartsearchai
+harness-cli validate check smoke-6 --data-root .
 
-# 3. Seed synthetic PR #631 slice into local OpenMRS stack & reindex QueryStore
-python3 scripts/seed_demo_slice.py --apply
+# 3. Verify synthetic cohort manifest & repository hygiene
+python3 scripts/verify_pack.py
 
 # 4. Run evaluation at fixed reference date
 harness-cli validate run smoke-6 \
-  --data-root datasets/chartsearchai \
+  --data-root . \
   --arm-metadata arm_metadata/three-tier-closeout-200.json \
   --reference-date 2026-11-26 \
   --output-dir artifacts/validate
@@ -170,7 +169,7 @@ harness-cli validate report <run_id> --output-dir artifacts/validate
 
 # 6. Multi-user SSE concurrency & TTFT/TPOT goodput benchmark
 harness-cli validate concurrency smoke-6 \
-  --data-root datasets/chartsearchai \
+  --data-root . \
   --backend-id mac-engine-gemma4-12b \
   --users 4 --turns-per-user 2 \
   --output-dir artifacts/concurrency
