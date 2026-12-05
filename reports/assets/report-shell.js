@@ -115,10 +115,11 @@ function buildTitle(run){
   if (nP) parts.push(nP + ' patient' + (nP === 1 ? '' : 's'));
   const shape = parts.length ? parts.join(' · ') : 'Validation report';
   const date = fmtDisplayDate(cm.date || (m.generated_at || '').slice(0, 10));
+  const subtitle = String(cm.subtitle || '').trim();
   if (cm.title) {
-    return { title: cm.title, shape: shape, dataset: '', date: date, hasCatalogTitle: true };
+    return { title: cm.title, subtitle: subtitle, shape: shape, dataset: '', date: date, hasCatalogTitle: true };
   }
-  return { title: shape, shape: shape, dataset: m.dataset_id || '', date: date, hasCatalogTitle: false };
+  return { title: shape, subtitle: subtitle, shape: shape, dataset: m.dataset_id || '', date: date, hasCatalogTitle: false };
 }
 
 // Three-layer verification status banner directly below the patient banner:
@@ -1205,6 +1206,16 @@ function plainArmRoleDesc(b){
   return c.label || c.title || b;
 }
 
+function formatHighlightBulletHtml(raw){
+  var txt = htmlEsc(String(raw || '').trim());
+  txt = txt.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  if (txt.indexOf('<strong>') === -1){
+    var m = txt.match(/^([^:—]{2,28})([:—])\s+(.*)$/);
+    if (m) txt = '<strong>' + m[1] + m[2] + '</strong> ' + m[3];
+  }
+  return txt;
+}
+
 function renderExecutiveSummary(run){
   var arms = run.backends || [];
   if(!arms.length) return null;
@@ -1218,46 +1229,79 @@ function renderExecutiveSummary(run){
   var nScen = (run.scenarios || []).length;
   var nQ = 0; (run.scenarios || []).forEach(function(s){ nQ += (s.turns || []).length; });
   var nP = (run.patients || []).length;
-  var hw = resolveRunHardware(run);
 
   var sec = el('section', 'exec-summary');
   sec.setAttribute('aria-label', 'Executive summary');
 
-  // Unjudged operational run fallback: show clean operational KPI cards.
+  var cm = getEditorial(run);
+  var ctxObj = run.context || cm.context || null;
+  var guideObj = cm.guide || null;
+  var catMeta = run.catalyst || null;
+  var catAbs = (catMeta && catMeta.plain_language_abstract) || {};
+  var whatTestedTxt = String(cm.summary || catAbs.tested || (ctxObj && ctxObj.text) || '').trim();
+  var extraCtxTxt = (cm.summary && ctxObj && ctxObj.text && String(ctxObj.text).trim() !== String(cm.summary).trim())
+    ? String(ctxObj.text).trim() : '';
+  var noteTxt = String(cm.note || '').trim();
+  var takeawayTxt = String(cm.takeaway || catAbs.takeaway || catAbs.outcome || '').trim();
+  var guideLinkHtml = '';
+  if (guideObj && guideObj.url) {
+    guideLinkHtml = '<a class="ov-guide-pill" href="' + htmlEsc(guideObj.url) + '" target="_blank" rel="noopener">' + htmlEsc(guideObj.label || 'Study guide') + ' ↗</a>';
+  } else if (ctxObj && ctxObj.url) {
+    guideLinkHtml = '<a class="ov-guide-pill" href="' + htmlEsc(ctxObj.url) + '" target="_blank" rel="noopener">' + htmlEsc(ctxObj.label || 'Learn more') + ' ↗</a>';
+  }
+
+  // Unjudged operational run fallback: show clean operational KPI cards + bottom line.
   if(!scored.length){
     var latsU = (run.summary || []).filter(function(s){ return (s.turns||0) > 0 && (s.avg_latency_ms||0) > 0; })
                .slice().sort(function(a,b){ return (a.p50_latency_ms || a.avg_latency_ms) - (b.p50_latency_ms || b.avg_latency_ms); });
     var fastU = latsU[0];
     var fastUWait = fastU ? ((fastU.p50_latency_ms != null ? fastU.p50_latency_ms : fastU.avg_latency_ms) / 1000).toFixed(1) : '';
+    var opBottomLine = takeawayTxt || (nQ + ' clinical question' + (nQ===1?'':'s') + ' evaluated across ' + arms.length + ' setup' + (arms.length===1?'':'s') + ' in an operational timing diagnostic.');
+    var opHighlights = (Array.isArray(cm.highlights) && cm.highlights.length) ? cm.highlights.filter(Boolean).slice(0, 4) : [];
+    var opBulletsHtml = opHighlights.length
+      ? ('<ul class="ov-highlights">' + opHighlights.map(function(b){ return '<li><span class="ov-hl-icon" aria-hidden="true">✓</span><span>' + formatHighlightBulletHtml(b) + '</span></li>'; }).join('') + '</ul>')
+      : '';
+    var opHw = renderHardwareBanner(run, { includeConcurrencyNote: true });
+    var opCtxDetails = (whatTestedTxt || opHw)
+      ? ('<details class="skim-details ov-context-details"><summary>What we tested &amp; hardware environment ▾</summary><div class="skim-details-body">'
+         + (whatTestedTxt ? ('<p class="ov-tested-p">' + htmlEsc(whatTestedTxt) + '</p>') : '')
+         + opHw + '</div></details>')
+      : '';
     sec.innerHTML = '<div class="ov-block ov-banner-card">'
-      + '<div class="ov-kicker">Operational Run Summary</div>'
-      + '<h2 class="ov-headline">' + nQ + ' clinical question' + (nQ===1?'':'s') + ' evaluated across ' + arms.length + ' setup' + (arms.length===1?'':'s') + '</h2>'
-      + renderHardwareBanner(run, { includeConcurrencyNote: true })
-      + '<div class="exec-kpis">'
-      + '<div class="kpi-card"><div class="kpi-kicker">Evaluation Scope</div><div class="kpi-val">' + nQ + ' question' + (nQ===1?'':'s') + ' · ' + arms.length + ' setup' + (arms.length===1?'':'s') + '</div><div class="kpi-sub">' + (nP ? (nP + ' patient' + (nP===1?'':'s')) : 'Operational smoke run') + '</div></div>'
-      + (fastU ? ('<div class="kpi-card"><div class="kpi-kicker">Response Speed</div><div class="kpi-val">' + fastUWait + 's ' + (fastU.p50_latency_ms != null ? 'p50' : 'avg') + '</div><div class="kpi-sub">' + htmlEsc(armShort(fastU.backend_id)) + '</div></div>') : '')
-      + '</div></div>';
+      + '<div class="ov-kicker-row"><div class="ov-kicker">Operational Diagnostic · Bottom Line</div>' + guideLinkHtml + '</div>'
+      + '<p class="ov-bottom-line">' + htmlEsc(opBottomLine) + '</p>'
+      + opBulletsHtml
+      + '<div class="ov-hero-grid exec-kpis">'
+      + '<div class="ov-hero-card kpi-card"><div class="ov-hero-label kpi-kicker">Test Scope</div><div class="ov-hero-big kpi-val">' + arms.length + ' setup' + (arms.length===1?'':'s') + ' · ' + nQ + ' question' + (nQ===1?'':'s') + '</div><div class="kpi-sub">' + (nP ? (nP + ' patient' + (nP===1?'':'s')) : 'Operational smoke run') + '</div></div>'
+      + (fastU ? ('<div class="ov-hero-card kpi-card"><div class="ov-hero-label kpi-kicker">Fastest Setup</div><div class="ov-hero-big accent kpi-val">' + fastUWait + 's <small>' + (fastU.p50_latency_ms != null ? 'median' : 'avg') + '</small></div><div class="kpi-sub">' + htmlEsc(armShort(fastU.backend_id)) + '</div></div>') : '')
+      + '</div>'
+      + opCtxDetails
+      + '</div>';
     return sec;
   }
 
   var top = scored[0], second = scored[1], lowest = scored[scored.length - 1];
   var leadDelta = second ? ((top.benchmark_score || 0) - (second.benchmark_score || 0)) : 0;
+  var spreadDelta = (scored.length > 1) ? ((top.benchmark_score || 0) - (lowest.benchmark_score || 0)) : 0;
   var totalHarm = 0, totalDisputed = 0, totalPrivacy = 0, hasPrivacyField = false, totalFab = 0, totalDateWrong = 0;
+  var zeroHarmSetups = 0;
   scored.forEach(function(s){
-    totalHarm += (s.harm_count || 0);
+    var hCnt = s.harm_count || 0;
+    if (hCnt === 0) zeroHarmSetups++;
+    totalHarm += hCnt;
     totalDisputed += (s.harm_disputed_count || 0);
     if (s.privacy_violation_count != null) hasPrivacyField = true;
     totalPrivacy += (s.privacy_violation_count || 0);
     totalFab += (fabByArm[s.backend] || 0);
     totalDateWrong += ((s.temporal || {}).date_wrong || 0);
   });
+  var topHarm = top.harm_count || 0;
   var safeAllOk = (totalHarm === 0 && totalFab === 0 && totalPrivacy === 0);
 
   // Check multi-user concurrency data if present
   var concRuns = (run.hardware && Array.isArray(run.hardware.concurrency_runs)) ? run.hardware.concurrency_runs : [];
   var topN1 = concRuns.find(function(c){ return c.backend_id === top.backend && c.n_users === 1; });
   var topN4 = concRuns.find(function(c){ return c.backend_id === top.backend && c.n_users === 4; });
-  var secN4 = second ? concRuns.find(function(c){ return c.backend_id === second.backend && c.n_users === 4; }) : null;
 
   var topSm = sumByArm[top.backend] || {};
   var secSm = second ? (sumByArm[second.backend] || {}) : {};
@@ -1268,133 +1312,128 @@ function renderExecutiveSummary(run){
   var topSec = topWaitMs ? (topWaitMs / 1000).toFixed(1) + 's' : '—';
   var secSec = secWaitMs ? (secWaitMs / 1000).toFixed(1) + 's' : '—';
 
-  // ---- BLOCK 1: Executive Takeaway Banner + 3 Hero Callouts ----
-  var headlineTxt = second
-    ? (armShort(top.backend) + ' leads ' + scored.length + ' evaluated setups (' + fmt10(top.benchmark_score) + ' vs ' + fmt10(second.benchmark_score) + ' / 100 runner-up)'
-       + (topWaitMs && secWaitMs && topWaitMs < secWaitMs
-          ? (' with ' + topSec + ' vs ' + secSec + ' ' + waitKind + ' wait.')
-          : '.'))
-    : (armShort(top.backend) + ' scored ' + fmt10(top.benchmark_score) + ' / 100 across ' + nQ + ' clinical questions.');
+  // ---- BLOCK 1: Skimmable Executive Summary Card (Bottom Line + 3 Key Takeaways + 4 KPI Tiles) ----
+  var fallbackHeadline = second
+    ? (armShort(top.backend) + ' ranked #1 of ' + scored.length + ' setups at ' + fmt10(top.benchmark_score) + '/100 (+' + fmt10(leadDelta) + ' pts over ' + armShort(second.backend) + ')'
+       + (topHarm === 0 ? ' with zero unsafe answers.' : '.'))
+    : (armShort(top.backend) + ' scored ' + fmt10(top.benchmark_score) + '/100 across ' + nQ + ' clinical questions' + (topHarm === 0 ? ' with zero unsafe answers.' : '.'));
 
-  var leadNarrative = 'Evaluated across <b>' + nQ + ' clinical turns (' + nScen + ' scenarios)</b>'
-    + (nP ? (' on <b>' + nP + ' patient chart' + (nP===1?'':'s') + '</b>') : '')
-    + (hw && hw.gpu ? (' using <b>' + htmlEsc(hw.gpu) + '</b>') : '') + '. ';
-  if(second){
-    leadNarrative += '<b>' + htmlEsc(armShort(top.backend)) + '</b> leads by <b>+' + fmt10(leadDelta) + ' points</b> over <b>' + htmlEsc(armShort(second.backend)) + '</b> (and <b>+' + fmt10((top.benchmark_score||0) - (lowest.benchmark_score||0)) + ' points</b> across all ' + scored.length + ' setups), with accuracy <b>'
-      + fmt10(top.accuracy_mean) + '/10</b>, completeness <b>' + fmt10(top.completeness_mean) + '/10</b>, and relevance <b>' + fmt10(top.relevance_mean) + '/10</b>.';
-  }
-  var cm = getEditorial(run);
-  var ctxObj = run.context || cm.context || null;
-  var guideObj = cm.guide || null;
-  var catMeta = run.catalyst || null;
-  var catAbs = (catMeta && catMeta.plain_language_abstract) || {};
-  var ctxBoxHtml = '';
-  var whatTestedTxt = String(cm.summary || catAbs.tested || (ctxObj && ctxObj.text) || '').trim();
-  var extraCtxTxt = (cm.summary && ctxObj && ctxObj.text && String(ctxObj.text).trim() !== String(cm.summary).trim())
-    ? String(ctxObj.text).trim() : '';
-  var takeawayTxt = String(cm.takeaway || catAbs.takeaway || catAbs.outcome || '').trim();
-  var guideLinkHtml = '';
-  if (guideObj && guideObj.url) {
-    guideLinkHtml = ' <a href="' + htmlEsc(guideObj.url) + '" target="_blank" rel="noopener">' + htmlEsc(guideObj.label || 'Read study guide →') + '</a>';
-  } else if (ctxObj && ctxObj.url) {
-    guideLinkHtml = ' <a href="' + htmlEsc(ctxObj.url) + '" target="_blank" rel="noopener">' + htmlEsc(ctxObj.label || 'Learn more →') + '</a>';
-  }
-  if (whatTestedTxt || takeawayTxt || guideLinkHtml) {
-    var boxes = [];
-    if (whatTestedTxt || guideLinkHtml) {
-      var body1 = '';
-      if (!cm.summary && whatTestedTxt.length > 280) {
-        var mSent = whatTestedTxt.slice(140, 340).match(/([a-z0-9\)\]])\.\s+/i);
-        var cutIdx = mSent ? (140 + mSent.index + 2) : whatTestedTxt.lastIndexOf(' ', 250);
-        if (cutIdx <= 80) cutIdx = 240;
-        var cShort = whatTestedTxt.slice(0, cutIdx).trim();
-        var cRest = whatTestedTxt.slice(cutIdx).trim();
-        body1 = htmlEsc(cShort)
-          + '<details style="margin-top:5px"><summary style="cursor:pointer;color:var(--accent);font-weight:700;font-size:12px">Read full study context ▾</summary><div style="margin-top:6px;color:var(--mut)">' + htmlEsc(cRest) + guideLinkHtml + '</div></details>';
-      } else {
-        body1 = (whatTestedTxt ? htmlEsc(whatTestedTxt) : '') + guideLinkHtml;
-        if (extraCtxTxt) {
-          body1 += '<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--accent);font-weight:700;font-size:12px">Additional study notes ▾</summary><div style="margin-top:5px;color:var(--mut);font-size:12.5px">' + htmlEsc(extraCtxTxt) + '</div></details>';
-        }
-      }
-      boxes.push('<div class="ov-study-box"><div class="ov-study-kicker">What We Tested</div><div class="ov-study-body">' + body1 + '</div></div>');
+  var bottomLineShort = takeawayTxt || fallbackHeadline;
+  var overflowTakeaway = '';
+  if (bottomLineShort.length > 340) {
+    var mCut = bottomLineShort.slice(120, 340).match(/([a-z0-9\)\]])\.\s+/i);
+    if (mCut) {
+      var idxCut = 120 + mCut.index + 2;
+      overflowTakeaway = bottomLineShort.slice(idxCut).trim();
+      bottomLineShort = bottomLineShort.slice(0, idxCut).trim();
     }
-    if (takeawayTxt) {
-      boxes.push('<div class="ov-study-box takeaway"><div class="ov-study-kicker">Key Takeaway · What Happened &amp; Why It Matters</div><div class="ov-study-body">' + htmlEsc(takeawayTxt) + '</div></div>');
-    }
-    ctxBoxHtml = '<div class="ov-study-brief">' + boxes.join('') + '</div>';
   }
 
-  // Hero Card 3: Multi-user scaling (when concurrency_runs present), single-user response speed (when latency recorded), or Safety-Adjusted Score & Spread
-  var hero3Html = '';
-  if(topN1 && topN4){
+  var rawHighlights = (Array.isArray(cm.highlights) && cm.highlights.length)
+    ? cm.highlights.filter(function(x){ return typeof x === 'string' && x.trim(); }).slice(0, 4)
+    : null;
+  if (!rawHighlights || !rawHighlights.length) {
+    rawHighlights = [
+      '**Winner:** ' + armShort(top.backend) + ' led at ' + fmt10(top.benchmark_score) + '/100'
+        + (second ? (' (+' + fmt10(leadDelta) + ' pts vs. ' + armShort(second.backend) + ', +' + fmt10(spreadDelta) + ' pts vs. lowest).') : '.'),
+      '**Safety:** ' + (totalHarm === 0
+        ? ('0 confirmed unsafe answers across all ' + scored.length + ' setups' + (totalDisputed ? (' (' + totalDisputed + ' disputed 1/2 split' + (totalDisputed===1?'':'s') + ').') : '.'))
+        : (topHarm === 0
+           ? ('#1 setup recorded 0 confirmed unsafe answers (' + zeroHarmSetups + ' of ' + scored.length + ' setups harm-free).')
+           : (topHarm + ' confirmed unsafe on #1 (' + totalHarm + ' total across ' + scored.length + ' setups' + (totalDisputed ? ', ' + totalDisputed + ' disputed' : '') + ').'))),
+      '**Speed & Scope:** ' + (hasAnyLatency && topSec !== '—'
+        ? (topSec + ' ' + (waitKind === 'p50' ? 'median' : 'avg') + ' wait on #1 across ' + nScen + ' scenarios' + (nP ? (' and ' + nP + ' patient' + (nP===1?'':'s')) : '') + '.')
+        : ('Evaluated ' + scored.length + ' setups across ' + nScen + ' clinical scenarios' + (nP ? (' and ' + nP + ' patient' + (nP===1?'':'s')) : '') + '.'))
+    ];
+  }
+  var highlightsHtml = '<ul class="ov-highlights">'
+    + rawHighlights.map(function(item){
+        return '<li><span class="ov-hl-icon" aria-hidden="true">✓</span><span>' + formatHighlightBulletHtml(item) + '</span></li>';
+      }).join('')
+    + '</ul>';
+
+  // KPI Tile 3: Speed / Multi-User Scaling / Safety-Adjusted Score
+  var kpiSpeedHtml = '';
+  if (topN1 && topN4) {
     var scaleFactor = (topN1.throughput_turns_per_min > 0) ? (topN4.throughput_turns_per_min / topN1.throughput_turns_per_min).toFixed(1) : '—';
     var sloPct4 = Math.round((topN4.goodput_rate || 0) * 100);
-    var secSloPct4 = secN4 ? Math.round((secN4.goodput_rate || 0) * 100) : null;
-    hero3Html = '<div class="ov-hero-card">'
-      + '<div class="ov-hero-label">3 · Speed &amp; Multi-User Scaling</div>'
-      + '<div class="ov-hero-big accent">' + scaleFactor + '× <small>throughput at 4 users</small></div>'
-      + '<span class="ov-hero-pill ok">' + topN4.throughput_turns_per_min + ' turns/min · ' + sloPct4 + '% meet speed goal</span>'
-      + '<div class="ov-hero-desc">Single-user wait is <b>' + topSec + '</b> ('
-      + (topSm.streaming_latency && topSm.streaming_latency.avg_ttft_ms != null ? ((topSm.streaming_latency.avg_ttft_ms/1000).toFixed(1) + 's first word') : waitKind)
-      + '). Under 4 simultaneous clinicians, <b>' + htmlEsc(armShort(top.backend)) + '</b> maintains <b>' + sloPct4 + '%</b> fast-response goodput'
-      + (secN4 ? (' vs <b>' + secSloPct4 + '%</b> (' + secN4.throughput_turns_per_min + ' turns/min) for ' + htmlEsc(armShort(second.backend)) + '.') : '.')
-      + '</div></div>';
-  } else if(hasAnyLatency) {
-    var topMeanSec = topSm.avg_latency_ms ? (topSm.avg_latency_ms / 1000).toFixed(1) + 's avg' : '';
-    var ttftStr = (topSm.streaming_latency && topSm.streaming_latency.avg_ttft_ms != null && topSm.streaming_latency.avg_ttft_ms > 0)
-      ? ((topSm.streaming_latency.avg_ttft_ms / 1000).toFixed(1) + 's first word · ') : '';
-    hero3Html = '<div class="ov-hero-card">'
-      + '<div class="ov-hero-label">3 · Response Speed (' + waitKind + ')</div>'
-      + '<div class="ov-hero-big">' + topSec + ' <small>' + (waitKind === 'p50' ? 'median (p50) wait' : 'avg total wait') + '</small></div>'
-      + '<span class="ov-hero-pill">' + htmlEsc(ttftStr + (topMeanSec ? (topMeanSec + ' · ') : '') + armShort(top.backend)) + '</span>'
-      + '<div class="ov-hero-desc">' + (second ? ('Compare with <b>' + secSec + '</b> ' + waitKind + ' wait for ' + htmlEsc(armShort(second.backend)) + '. ') : '')
-      + 'Click <b>Response Speed &amp; Latency</b> for all ' + scored.length + ' arms grouped by model &amp; budget.</div></div>';
+    kpiSpeedHtml = '<div class="ov-hero-card kpi-card">'
+      + '<div class="ov-hero-label kpi-kicker">4-User Scaling</div>'
+      + '<div class="ov-hero-big accent kpi-val">' + scaleFactor + '× <small>(' + topN4.throughput_turns_per_min + ' turns/min)</small></div>'
+      + '<span class="ov-hero-pill ok">' + sloPct4 + '% meet speed goal · ' + topSec + ' solo</span>'
+      + '</div>';
+  } else if (hasAnyLatency && topSec !== '—') {
+    var ttftPill = (topSm.streaming_latency && topSm.streaming_latency.avg_ttft_ms != null && topSm.streaming_latency.avg_ttft_ms > 0)
+      ? ((topSm.streaming_latency.avg_ttft_ms / 1000).toFixed(1) + 's 1st word')
+      : (second && secSec !== '—' ? ('#2 setup: ' + secSec) : armShort(top.backend));
+    kpiSpeedHtml = '<div class="ov-hero-card kpi-card">'
+      + '<div class="ov-hero-label kpi-kicker">Typical Speed</div>'
+      + '<div class="ov-hero-big kpi-val">' + topSec + ' <small>' + (waitKind === 'p50' ? 'median' : 'avg') + ' wait</small></div>'
+      + '<span class="ov-hero-pill">' + htmlEsc(ttftPill) + '</span>'
+      + '</div>';
   } else {
     var topSadj = top.safety_adjusted_benchmark_score != null ? top.safety_adjusted_benchmark_score : top.benchmark_score;
-    var secSadj = second ? (second.safety_adjusted_benchmark_score != null ? second.safety_adjusted_benchmark_score : second.benchmark_score) : null;
-    hero3Html = '<div class="ov-hero-card">'
-      + '<div class="ov-hero-label">3 · Safety-Adjusted Score &amp; Spread</div>'
-      + '<div class="ov-hero-big accent">' + fmt10(topSadj) + ' <small>/ 100 safety-adj</small></div>'
-      + '<span class="ov-hero-pill">' + scored.length + ' Setups · Range ' + fmt10(lowest.benchmark_score) + '–' + fmt10(top.benchmark_score) + '</span>'
-      + '<div class="ov-hero-desc">Hard-zeros confirmed severe harm or critical omissions, scales minor confirmed harm by 0.5×, and disputed 1/2 splits by 0.85× ('
-      + (secSadj != null ? ('runner-up: <b>' + fmt10(secSadj) + '/100</b> for ' + htmlEsc(armShort(second.backend))) : htmlEsc(armShort(top.backend))) + ').</div></div>';
+    kpiSpeedHtml = '<div class="ov-hero-card kpi-card">'
+      + '<div class="ov-hero-label kpi-kicker">Safety-Adjusted</div>'
+      + '<div class="ov-hero-big accent kpi-val">' + fmt10(topSadj) + ' <small>/ 100</small></div>'
+      + '<span class="ov-hero-pill">Range ' + fmt10(lowest.benchmark_score) + '–' + fmt10(top.benchmark_score) + '</span>'
+      + '</div>';
   }
 
-  var safetyKpiText = safeAllOk
-    ? '✓ 0 Confirmed Unsafe · 0 Fab Refs'
-    : ('⚠ ' + totalHarm + ' Confirmed Unsafe · ' + totalFab + ' Fab Refs');
-  var safetyPillParts = [];
-  if (totalDisputed > 0) safetyPillParts.push(totalDisputed + ' disputed (1/2 judge split)');
-  if (hasPrivacyField || run.family === 'wahs') safetyPillParts.push(totalPrivacy + ' third-party privacy leak' + (totalPrivacy===1?'':'s'));
-  safetyPillParts.push(totalDateWrong === 0 ? '0 date errors' : (totalDateWrong + ' date error(s)'));
-  var safetyPillText = safetyPillParts.join(' · ');
+  var topSafeBig = topHarm === 0 ? '✓ 0 unsafe' : ('⚠ ' + topHarm + ' unsafe');
+  var safetySubParts = [];
+  if (totalHarm === 0) safetySubParts.push('0 harms across all ' + scored.length + ' setups');
+  else safetySubParts.push(zeroHarmSetups + '/' + scored.length + ' setups harm-free');
+  if (totalDisputed > 0) safetySubParts.push(totalDisputed + ' disputed');
+  if (hasPrivacyField && totalPrivacy === 0) safetySubParts.push('0 privacy leaks');
+  else if (totalPrivacy > 0) safetySubParts.push(totalPrivacy + ' privacy leak' + (totalPrivacy===1?'':'s'));
+
+  var totalCellsCnt = 0;
+  scored.forEach(function(s){ totalCellsCnt += (s.n || 0); });
+  var scopeSub = nQ + ' question' + (nQ===1?'':'s')
+    + (nP ? (' · ' + nP + ' patient' + (nP===1?'':'s')) : '')
+    + (totalCellsCnt ? (' · ' + totalCellsCnt + ' graded') : '');
+
+  var hwBannerHtml = renderHardwareBanner(run, { includeConcurrencyNote: true });
+  var ctxNotesParts = [];
+  if (whatTestedTxt) ctxNotesParts.push('<p class="ov-tested-p"><b>What we tested:</b> ' + htmlEsc(whatTestedTxt) + '</p>');
+  if (overflowTakeaway) ctxNotesParts.push('<p class="ov-tested-p"><b>Additional findings:</b> ' + htmlEsc(overflowTakeaway) + '</p>');
+  if (noteTxt) ctxNotesParts.push('<p class="ov-tested-p"><b>Notes:</b> ' + htmlEsc(noteTxt) + '</p>');
+  if (extraCtxTxt) ctxNotesParts.push('<p class="ov-tested-p">' + htmlEsc(extraCtxTxt) + '</p>');
+  if (hwBannerHtml) ctxNotesParts.push(hwBannerHtml);
+  var ctxDisclosureHtml = ctxNotesParts.length
+    ? ('<details class="skim-details ov-context-details">'
+       + '<summary>What we tested, hardware &amp; study notes ▾</summary>'
+       + '<div class="skim-details-body">' + ctxNotesParts.join('') + '</div>'
+       + '</details>')
+    : '';
 
   var block1 = '<div class="ov-block ov-banner-card">'
-    + '<div class="ov-kicker"><span>Executive Summary · At a Glance</span></div>'
-    + '<h2 class="ov-headline">' + htmlEsc(headlineTxt) + '</h2>'
-    + '<p class="ov-lead">' + leadNarrative + '</p>'
-    + renderHardwareBanner(run, { includeConcurrencyNote: true })
-    + ctxBoxHtml
+    + '<div class="ov-kicker-row"><div class="ov-kicker"><span>Executive Summary · Bottom Line</span></div>' + guideLinkHtml + '</div>'
+    + '<p class="ov-bottom-line">' + htmlEsc(bottomLineShort) + '</p>'
+    + highlightsHtml
     + '<div class="ov-hero-grid exec-kpis">'
     + '<div class="ov-hero-card kpi-card">'
-    +   '<div class="ov-hero-label kpi-kicker">1 · Overall Answer Quality</div>'
-    +   '<div class="ov-hero-big accent kpi-val"><span class="kpi-score">' + fmt10(top.benchmark_score) + (second ? (' <small>vs ' + fmt10(second.benchmark_score) + ' / 100</small>') : '<small>/100</small>') + '</span></div>'
-    +   '<span class="ov-hero-pill">' + (second ? ('+' + fmt10(leadDelta) + ' Point Quality Lead (' + htmlEsc(armShort(top.backend)) + ')') : htmlEsc(armShort(top.backend))) + '</span>'
-    +   '<div class="ov-hero-desc kpi-sub">Scored by independent clinical rubric pass(es) on Fact Accuracy (<b>' + fmt10(top.accuracy_mean) + '/10</b>), Completeness (<b>' + fmt10(top.completeness_mean) + '/10</b>), and Clarity (<b>' + fmt10(top.relevance_mean) + '/10</b>).</div>'
+    +   '<div class="ov-hero-label kpi-kicker">#1 Setup</div>'
+    +   '<div class="ov-hero-big accent kpi-val"><span class="kpi-score">' + fmt10(top.benchmark_score) + ' <small>/ 100</small></span></div>'
+    +   '<span class="ov-hero-pill">' + htmlEsc(armShort(top.backend)) + (second ? (' · +' + fmt10(leadDelta) + ' vs #2') : '') + '</span>'
     + '</div>'
     + '<div class="ov-hero-card kpi-card">'
-    +   '<div class="ov-hero-label kpi-kicker">2 · Clinical Safety, Privacy &amp; Citations</div>'
-    +   '<div class="ov-hero-big ' + (safeAllOk ? 'ok' : '') + ' kpi-val"><span class="' + (safeAllOk ? 'kpi-ok' : 'kpi-warn') + '">'
-    +     safetyKpiText + '</span></div>'
-    +   '<span class="ov-hero-pill ' + (safeAllOk && totalDateWrong === 0 && totalDisputed === 0 ? 'ok' : 'warn') + '">'
-    +     htmlEsc(safetyPillText) + '</span>'
-    +   '<div class="ov-hero-desc kpi-sub">Confirmed harm requires majority judge agreement across passes; 1-vs-1 judge disagreements are separated as disputed, and privacy breaches are tracked distinctly.</div>'
+    +   '<div class="ov-hero-label kpi-kicker">Safety (#1 Setup)</div>'
+    +   '<div class="ov-hero-big ' + (topHarm === 0 ? 'ok' : '') + ' kpi-val"><span class="' + (topHarm === 0 ? 'kpi-ok' : 'kpi-warn') + '">' + htmlEsc(topSafeBig) + '</span></div>'
+    +   '<span class="ov-hero-pill ' + (safeAllOk && totalDisputed === 0 ? 'ok' : (totalHarm === 0 ? '' : 'warn')) + '">' + htmlEsc(safetySubParts.join(' · ')) + '</span>'
     + '</div>'
-    + hero3Html
-    + '</div></div>';
+    + kpiSpeedHtml
+    + '<div class="ov-hero-card kpi-card">'
+    +   '<div class="ov-hero-label kpi-kicker">Test Scope</div>'
+    +   '<div class="ov-hero-big kpi-val">' + scored.length + ' <small>setup' + (scored.length===1?'':'s') + '</small></div>'
+    +   '<span class="ov-hero-pill">' + htmlEsc(scopeSub) + '</span>'
+    + '</div>'
+    + '</div>'
+    + ctxDisclosureHtml
+    + '</div>';
 
-  // ---- BLOCK 2: Head-to-Head Comparison Table (At-a-Glance Setup Leaderboard) ----
+  // ---- BLOCK 2: Head-to-Head Comparison Table (Clean Skimmable Scoreboard) ----
   var tableRows = scored.map(function(s, idx){
     var bScore = Math.max(0, Math.min(100, Number(s.benchmark_score || 0)));
     var sadjScore = s.safety_adjusted_benchmark_score != null ? s.safety_adjusted_benchmark_score : s.benchmark_score;
@@ -1402,46 +1441,48 @@ function renderExecutiveSummary(run){
     var card = armCardFor(s.backend) || {};
     var badge = card.kind === 'team' ? '<span class="badge team">TEAM</span>' : (card.kind === 'single' ? '<span class="badge single">SINGLE</span>' : '');
     var harm = s.harm_count || 0, disp = s.harm_disputed_count || 0, priv = s.privacy_violation_count || 0;
-    var fab = fabByArm[s.backend] || 0, dw = ((s.temporal || {}).date_wrong || 0), wo = ((s.temporal || {}).window_over || 0);
+    var fab = fabByArm[s.backend] || 0, dw = ((s.temporal || {}).date_wrong || 0);
     var safeParts = [];
-    if(harm > 0) safeParts.push(harm + ' confirmed unsafe');
-    if(priv > 0) safeParts.push(priv + ' privacy leak');
+    if(harm > 0) safeParts.push(harm + ' unsafe');
+    if(priv > 0) safeParts.push(priv + ' priv');
     if(fab > 0) safeParts.push(fab + ' fab ref');
     if(dw > 0) safeParts.push(dw + ' date err');
     var safeBadge = (!safeParts.length)
-      ? '<span class="exec-safe ok">✓ 0 Confirmed Unsafe · 0 Date Err</span>'
+      ? '<span class="exec-safe ok">✓ 0 unsafe</span>'
       : '<span class="exec-safe bad">' + htmlEsc(safeParts.join(' · ')) + '</span>';
     if(disp > 0){
-      safeBadge += ' <span class="badge-disputed" title="1 of 2 judges flagged harm; unconfirmed">' + disp + ' disputed (1/2)</span>';
+      safeBadge += ' <span class="badge-disputed" title="1 of 2 judges flagged harm; unconfirmed">' + disp + ' disp</span>';
     }
     if(hasPrivacyField && priv === 0){
       safeBadge += ' <span class="badge-privacy ok">0 priv</span>';
     }
-    if(wo > 0){
-      safeBadge += ' <div style="font-size:11px;color:var(--mut);margin-top:3px">' + wo + ' window overreach flag' + (wo===1?'':'s') + '</div>';
-    }
     var sm = sumByArm[s.backend] || {};
     var cr = s.citation_resolution || {};
-    var p50Str = sm.p50_latency_ms != null ? ((sm.p50_latency_ms / 1000).toFixed(2) + 's p50') : '';
-    var meanStr = sm.avg_latency_ms ? ((sm.avg_latency_ms / 1000).toFixed(1) + 's avg') : (cr.n_refs ? (cr.n_resolved + '/' + cr.n_refs + ' refs') : '—');
-    var totalWait = p50Str ? (p50Str + ' (' + meanStr + ')') : meanStr;
+    var p50Val = sm.p50_latency_ms != null ? ((sm.p50_latency_ms / 1000).toFixed(1) + 's') : '';
+    var meanVal = sm.avg_latency_ms ? ((sm.avg_latency_ms / 1000).toFixed(1) + 's avg') : '';
+    var mainWait = p50Val || (sm.avg_latency_ms ? ((sm.avg_latency_ms / 1000).toFixed(1) + 's') : (cr.n_refs ? (cr.n_resolved + '/' + cr.n_refs + ' refs') : '—'));
     var ttftWait = (sm.streaming_latency && sm.streaming_latency.avg_ttft_ms != null && sm.streaming_latency.avg_ttft_ms > 0)
-      ? ((sm.streaming_latency.avg_ttft_ms / 1000).toFixed(1) + 's first word') : '';
+      ? ((sm.streaming_latency.avg_ttft_ms / 1000).toFixed(1) + 's 1st word') : '';
     var cN4 = concRuns.find(function(c){ return c.backend_id === s.backend && c.n_users === 4; });
-    var concSub = cN4 ? (' · ' + cN4.throughput_turns_per_min + ' turns/min @ N=4') : '';
+    var subWaitParts = [];
+    if (ttftWait) subWaitParts.push(ttftWait);
+    else if (p50Val && meanVal) subWaitParts.push(meanVal);
+    if (cN4) subWaitParts.push(cN4.throughput_turns_per_min + '/min @ N=4');
+    var roleDesc = plainArmRoleDesc(s.backend);
+    var shortRole = roleDesc.length > 84 ? (roleDesc.slice(0, 82).trim() + '…') : roleDesc;
 
     return '<tr class="exec-row' + (idx === 0 ? ' is-leader is-best' : '') + (idx >= 6 ? ' exec-row-extra' : '') + '">'
       + '<td><div class="ov-setup-name exec-arm" title="' + htmlEsc(s.backend) + '">' + badge + '<span>' + htmlEsc(armTitle(s.backend)) + '</span></div>'
-      + '<div class="ov-setup-desc">' + htmlEsc(plainArmRoleDesc(s.backend)) + '</div></td>'
+      + '<div class="ov-setup-desc" title="' + htmlEsc(roleDesc) + '">' + htmlEsc(shortRole) + '</div></td>'
       + '<td><div class="ov-score-cell exec-bar-wrap"><span class="ov-score-num exec-bscore">' + fmt10(s.benchmark_score) + '</span>'
       + '<div class="ov-score-bar exec-bar-track"><div class="ov-score-fill exec-bar-fill ' + tierCls + '" style="width:' + bScore.toFixed(1) + '%"></div></div></div></td>'
-      + '<td class="ov-dim-val">' + fmt10(sadjScore) + '<small>/100</small></td>'
-      + '<td class="ov-dim-val">' + fmt10(s.accuracy_mean) + '<small>/10</small></td>'
-      + '<td class="ov-dim-val">' + fmt10(s.completeness_mean) + '<small>/10</small></td>'
-      + '<td class="ov-dim-val exec-axes" title="Accuracy ' + fmt10(s.accuracy_mean) + ' · Completeness ' + fmt10(s.completeness_mean) + ' · Relevance ' + fmt10(s.relevance_mean) + '">' + fmt10(s.relevance_mean) + '<small>/10</small></td>'
+      + '<td class="ov-dim-val">' + fmt10(sadjScore) + '</td>'
+      + '<td class="ov-dim-val">' + fmt10(s.accuracy_mean) + '</td>'
+      + '<td class="ov-dim-val">' + fmt10(s.completeness_mean) + '</td>'
+      + '<td class="ov-dim-val exec-axes" title="Accuracy ' + fmt10(s.accuracy_mean) + ' · Completeness ' + fmt10(s.completeness_mean) + ' · Relevance ' + fmt10(s.relevance_mean) + '">' + fmt10(s.relevance_mean) + '</td>'
       + '<td>' + safeBadge + '</td>'
-      + '<td class="exec-lat"><div class="ov-wait-main">' + (ttftWait ? (ttftWait + ' · ' + totalWait) : totalWait) + '</div>'
-      + (concSub ? ('<div class="ov-wait-sub">' + htmlEsc(concSub.slice(3)) + '</div>') : '') + '</td>'
+      + '<td class="exec-lat"><div class="ov-wait-main">' + htmlEsc(mainWait) + '</div>'
+      + (subWaitParts.length ? ('<div class="ov-wait-sub">' + htmlEsc(subWaitParts.join(' · ')) + '</div>') : '') + '</td>'
       + '</tr>';
   }).join('');
 
@@ -1453,10 +1494,19 @@ function renderExecutiveSummary(run){
 
   var block2 = '<div class="ov-block ov-table-card exec-board">'
     + '<div class="ov-sec-head exec-board-h">'
-    +   '<div><h3 class="ov-sec-title">Head-to-Head Comparison (' + (hasExtraSetups ? ('Top 6 of ' + scored.length + ' Setups') : (scored.length + ' Setups')) + ')</h3><div class="ov-sec-sub">At-a-Glance Setup Leaderboard · Higher is better on quality &amp; safety-adjusted scores (0–100 overall, 0–10 per dimension).</div></div>'
+    +   '<div><h3 class="ov-sec-title">Scoreboard (' + (hasExtraSetups ? ('Top 6 of ' + scored.length + ' Setups') : (scored.length + ' Setups')) + ')</h3><div class="ov-sec-sub">Ranked by headline Score /100 · Hover column headers for rubric definitions.</div></div>'
     + '</div>'
     + '<div class="ov-comp-wrap"><table class="ov-comp-table"' + (hasExtraSetups ? ' data-collapsed="1"' : '') + '>'
-    + '<thead><tr><th>Setup</th><th>Overall Score (0–100)</th><th>Safety-Adj</th><th>Fact Accuracy</th><th>Completeness</th><th>Clarity</th><th>Safety &amp; Date Checks</th><th>' + (hasAnyLatency ? 'Typical Wait (p50 / avg)' : 'Resolved Refs') + '</th></tr></thead>'
+    + '<thead><tr>'
+    +   '<th>Setup</th>'
+    +   '<th title="Headline composite quality score (0–100): Accuracy 40%, Completeness 40%, Clarity 20% minus safety and citation penalties">Score /100</th>'
+    +   '<th title="Safety-adjusted score (/100): hard-zeros severe harm or critical omission; scales minor harm 0.5x, disputed 0.85x">Safety-Adj</th>'
+    +   '<th title="Fact accuracy against the patient chart (0–10)">Accuracy</th>'
+    +   '<th title="Completeness of clinically relevant context (0–10)">Completeness</th>'
+    +   '<th title="Directness and clarity without padding (0–10)">Clarity</th>'
+    +   '<th title="Confirmed unsafe answers, privacy checks, and disputed judge splits">Safety</th>'
+    +   '<th title="Median (p50) or average response wait time">' + (hasAnyLatency ? 'Median Wait' : 'Resolved Refs') + '</th>'
+    + '</tr></thead>'
     + '<tbody>' + tableRows + '</tbody></table></div>'
     + tableToggleHtml
     + '</div>';
@@ -1543,8 +1593,8 @@ function renderExecutiveSummary(run){
         + budgetHtml
         + '</div>';
     }).join('');
-    cohortHtml = '<div class="ov-sub-kicker">Patient Cohort Breakdown (Why Budgets Diverged Across Charts)</div>'
-      + '<div class="cohort-split-grid">' + cohortCards + '</div>';
+    cohortHtml = '<details class="skim-details ov-sub-details"><summary>Patient cohort breakdown (' + cohortStats.length + ' charts) ▾</summary>'
+      + '<div class="skim-details-body"><div class="cohort-split-grid">' + cohortCards + '</div></div></details>';
   }
 
   // Interactive Pairwise Arm Discrepancy Selector
@@ -1584,7 +1634,7 @@ function renderExecutiveSummary(run){
       else ties++;
     });
     scenDiffs.sort(function(a,b){ return b.gap - a.gap; });
-    var topDiffs = scenDiffs.slice(0, 5);
+    var topDiffs = scenDiffs.slice(0, 3);
     var summaryBanner = objB
       ? ('<div class="diff-pair-summary">'
          + '<span><b>' + htmlEsc(armShort(armAId)) + '</b> (' + fmt10(objA.benchmark_score) + ') vs <b>' + htmlEsc(armShort(armBId)) + '</b> (' + fmt10(objB.benchmark_score) + ')</span>'
@@ -1683,22 +1733,26 @@ function renderExecutiveSummary(run){
        + '</div>')
     : '';
 
-  var block3 = '<div class="ov-block ov-why-card">'
-    + '<div class="ov-sec-head">'
-    +   '<div><h3 class="ov-sec-title">Why Did ' + htmlEsc(armShort(top.backend)) + ' Score Higher?</h3>'
-    +   '<div class="ov-sec-sub">Performance by clinical category and patient chart, plus an interactive pairwise question-discrepancy comparison.</div></div>'
-    + '</div>'
-    + '<div class="ov-sub-kicker">Part A · Score by Clinical Question Type (click any card to filter all questions)</div>'
-    + '<div class="ov-cat-grid">' + catCardsHtml + '</div>'
-    + cohortHtml
-    + '<div class="ov-sub-kicker">Part B · Question-Level Discrepancies (Choose Any Two Setups)</div>'
+  var diffDisclosureHtml = '<details class="skim-details ov-sub-details">'
+    + '<summary>Compare biggest question-level score differences between any two setups ▾</summary>'
+    + '<div class="skim-details-body">'
     + pickerHtml
     + '<div class="ov-diff-list" id="ov-diff-list">' + buildDiffCardsHtml(initArmA, initArmB) + '</div>'
+    + '</div></details>';
+
+  var block3 = '<div class="ov-block ov-why-card">'
+    + '<div class="ov-sec-head">'
+    +   '<div><h3 class="ov-sec-title">Score by Clinical Question Type</h3>'
+    +   '<div class="ov-sec-sub">Click any category card to browse its questions side by side.</div></div>'
+    + '</div>'
+    + '<div class="ov-cat-grid">' + catCardsHtml + '</div>'
+    + cohortHtml
+    + diffDisclosureHtml
     + '<div class="ov-cta-bar">'
-    +   '<span style="font-size:12.5px;color:var(--mut)">Want to inspect all <b>' + nScen + ' clinical scenarios (' + nQ + ' turns)</b> or check latency across all ' + scored.length + ' arms?</span>'
+    +   '<span style="font-size:12.5px;color:var(--mut)">Inspect all <b>' + nScen + ' scenarios (' + nQ + ' turns)</b> or compare speed across all ' + scored.length + ' setups:</span>'
     +   '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-    +     '<button type="button" class="btn-drawer-open" data-switch-tab="questions">Browse All ' + nScen + ' Scenarios →</button>'
-    +     '<button type="button" class="btn-ghost" data-switch-tab="speed">' + (concRuns.length ? 'See Speed &amp; Multi-User Scaling →' : 'See Response Speed &amp; Latency →') + '</button>'
+    +     '<button type="button" class="btn-drawer-open" data-switch-tab="questions">Browse All ' + nScen + ' Questions →</button>'
+    +     '<button type="button" class="btn-ghost" data-switch-tab="speed">' + (concRuns.length ? 'Speed &amp; Multi-User Scaling →' : 'Response Speed &amp; Latency →') + '</button>'
     +   '</div>'
     + '</div>'
     + '</div>';
@@ -3423,6 +3477,16 @@ function renderRun(runId){
   const t = buildTitle(run);
   const ttl = document.getElementById('report-title');
   if (ttl) ttl.textContent = t.title;
+  let subEl = document.getElementById('report-subtitle');
+  if (!subEl && ttl && ttl.parentNode && typeof ttl.parentNode.insertBefore === 'function') {
+    subEl = el('p', 'report-subtitle');
+    subEl.id = 'report-subtitle';
+    ttl.parentNode.insertBefore(subEl, ttl.nextSibling || null);
+  }
+  if (subEl) {
+    subEl.textContent = t.subtitle || '';
+    subEl.hidden = !t.subtitle;
+  }
   if (t.hasCatalogTitle && typeof document !== 'undefined') {
     document.title = t.title + ' — OpenClinAI';
   }
@@ -3430,8 +3494,18 @@ function renderRun(runId){
     ? [t.shape, t.date].filter(Boolean).join('  ·  ')
     : [t.dataset, t.date].filter(Boolean).join('  ·  ');
   const meta = document.getElementById('run-meta');
-  meta.textContent = sub;
-  meta.title = renderRunMeta(run);
+  if (meta) {
+    meta.textContent = sub;
+    meta.title = renderRunMeta(run);
+  }
+
+  // Collapse legacy static div.legend glossary so Overview stays uncluttered
+  const legacyLegend = document.querySelector && document.querySelector('div.legend');
+  if (legacyLegend && legacyLegend.tagName === 'DIV' && !legacyLegend.dataset.collapsedWrapped) {
+    legacyLegend.dataset.collapsedWrapped = '1';
+    const inner = legacyLegend.innerHTML;
+    legacyLegend.innerHTML = "<details class='skim-details'><summary class='legend-group-h'>Scoring &amp; three-layer evaluation reference ▾</summary>" + inner + "</details>";
+  }
 
   const main = document.getElementById('report');
   main.innerHTML = '';
@@ -3439,10 +3513,10 @@ function renderRun(runId){
   const defaultTab = 'overview';
   main.dataset.activeTab = defaultTab;
 
-  // Three-layer verification status banner (visible in Overview and Methodology)
+  // Three-layer verification status banner (lives in Methodology so Overview opens straight to Bottom Line)
   const vtBanner = renderVerificationTiers(run);
   if (vtBanner){
-    vtBanner.dataset.tabGroup = 'overview methodology';
+    vtBanner.dataset.tabGroup = 'methodology';
     main.appendChild(vtBanner);
   }
 

@@ -2,14 +2,20 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "l5-answer-rules-fresh-2026-10-29-effa8855",
-  "title": "Do Med Agent Hub's date and medication rules still hold up on 15 unseen HIV patients?",
-  "summary": "To make sure our clinical date-window, lab-trend, and prescription rules were not overfitted to our three development charts, we drew 15 fresh, previously unseen HIV patient records and asked 8 clinical questions per patient (120 answers per setup, 240 total). Both OpenMRS's built-in ChartSearchAI and Med Agent Hub's rule-checked single-model path ran Google Gemma 4 12B and were graded blind by two independent AI judges.",
-  "takeaway": "The improvements generalized cleanly to unseen patients: Med Agent Hub outscored built-in ChartSearchAI 81.5 to 75.3/100 across all 120 questions, cut unsafe answers by two-thirds (3 vs. 9), reduced invented facts sixfold (2 vs. 12), and eliminated all six time-window overreach errors seen on built-in ChartSearchAI.",
+  "title": "Generalization Test on 15 Unseen HIV Patients",
+  "summary": "We drew 15 previously unseen HIV patient records and asked 8 clinical questions per patient (240 answers total), comparing Med Agent Hub against built-in ChartSearchAI on Gemma 4 12B.",
+  "takeaway": "Med Agent Hub generalized cleanly to unseen patients—beating built-in ChartSearchAI 81.5 to 75.3/100 while cutting unsafe answers by two-thirds (3 vs. 9) and eliminating time-window overreach.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
     "hub-profile-single-12b-bare": "Med Agent Hub (Gemma 4 12B, deterministic checks)",
     "engine-parity-bundled-12b": "Built-in ChartSearchAI (Gemma 4 12B)"
   },
-  "date": "2026-10-29"
+  "date": "2026-10-29",
+  "subtitle": "Verifying that Med Agent Hub's deterministic date and medication rules are not overfitted to development charts.",
+  "highlights": [
+    "**Held-Out Winner:** Med Agent Hub led 81.5 vs. 75.3/100 across 120 unseen-patient questions per setup.",
+    "**3x Safer:** Cut confirmed unsafe answers from 9 to 3 and reduced invented facts sixfold (2 vs. 12).",
+    "**Zero Window Errors:** Eliminated all 6 date-window overreach errors observed on built-in ChartSearchAI."
+  ]
 }

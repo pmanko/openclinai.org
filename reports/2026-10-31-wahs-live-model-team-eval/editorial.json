@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "2026-10-31-wahs-live-model-team-eval",
-  "title": "Can a single AI model catch cross-clinic medication conflicts on its own, or does it need clinical rules and a specialist team?",
-  "summary": "When a patient sees doctors at several different clinics, their combined record often contains duplicate prescriptions under different brand names, conflicting kidney-disease stages, or outdated medications. We tested four AI setups on 32 clinical questions: a single model reading the condensed chart alone, a single model with automated clinical rules attached, a two-model writer-and-reviewer pair, and a four-agent specialist team.",
-  "takeaway": "A single AI model reading the chart on its own passed only 17 of 32 questions (80.0/100) because it overlooked brand-vs-generic drug duplicates and age-specific vaccine rules. Attaching automated clinical rule alerts raised the pass rate to 24/32 (80.7/100), adding a second reviewer model reached 29/32 (83.1/100), and the four-agent specialist team passed all 32 questions (88.6/100) while writing in clearer, more patient-friendly language.",
+  "title": "Single Model vs. Specialist Team on Drug Conflicts",
+  "summary": "Across 32 clinical questions on multi-clinic records (128 answers), we compared a single Gemma 4 12B model alone, with clinical rules, with a Qwen 9B reviewer, and inside a 4-agent team.",
+  "takeaway": "Adding clinical rules and multi-model review steadily eliminated missed cross-clinic drug duplicates, lifting strict rubric pass rates from 17/32 on a solo chart-only model to 32/32 on the 4-agent team (88.6/100).",
   "family": "wahs",
   "featured": true,
   "arms": {
@@ -17,5 +17,11 @@
     "label": "Interactive Per-Question Dashboard",
     "url": "https://reports.openclinai.org/2026-10-31-wahs-live-model-team-eval/dashboard.html"
   },
-  "date": "2026-10-31"
+  "date": "2026-10-31",
+  "subtitle": "Comparing chart-only, clinical-rule-augmented, two-model cross-check, and 4-agent team setups on cross-clinic records.",
+  "highlights": [
+    "**Winner:** 4-agent specialist team + clinical rules passed 32/32 rubric cases (88.6/100, 0 unsafe answers).",
+    "**Stepwise Gains:** Rules raised solo Gemma 12B from 17/32 to 24/32; adding a Qwen 9B reviewer reached 29/32.",
+    "**Solo Blind Spot:** Unassisted single-model answers overlooked brand-vs-generic prescription overlaps and vaccine intervals."
+  ]
 }

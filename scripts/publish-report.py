@@ -45,7 +45,9 @@ ALLOWED_EDITORIAL_KEYS: frozenset[str] = frozenset({
     "schema_version",
     "slug",
     "title",
+    "subtitle",
     "summary",
+    "highlights",
     "takeaway",
     "family",
     "featured",
@@ -351,6 +353,21 @@ def validate_editorial_payload(ed: dict[str, Any], *, slug: str) -> None:
         for desc, pat in FORBIDDEN_PROSE_PATTERNS:
             if pat.search(txt):
                 raise ValueError(f"{slug}: report {field} rejected ({desc})")
+    subtitle = ed.get("subtitle")
+    if subtitle is not None:
+        if not isinstance(subtitle, str):
+            raise ValueError(f"{slug}: editorial.json.subtitle must be a string when present")
+        for desc, pat in FORBIDDEN_PROSE_PATTERNS:
+            if pat.search(subtitle):
+                raise ValueError(f"{slug}: report subtitle rejected ({desc})")
+    highlights = ed.get("highlights")
+    if highlights is not None:
+        if not isinstance(highlights, list) or not all(isinstance(h, str) and h.strip() for h in highlights):
+            raise ValueError(f"{slug}: editorial.json.highlights must be a list of non-empty strings when present")
+        for h_idx, h_txt in enumerate(highlights):
+            for desc, pat in FORBIDDEN_PROSE_PATTERNS:
+                if pat.search(h_txt):
+                    raise ValueError(f"{slug}: report highlights[{h_idx}] rejected ({desc})")
 
 
 def validate_v2_report_packet(
@@ -510,6 +527,12 @@ def render_report_shell_html(
     asset_prefix: str = "../assets",
 ) -> str:
     safe_title = esc(title or "OpenClinAI Evaluation Report")
+    subtitle_txt = str(editorial.get("subtitle") or "").strip()
+    subtitle_html = (
+        f"<p id='report-subtitle' class='report-subtitle'>{esc(subtitle_txt)}</p>"
+        if subtitle_txt
+        else "<p id='report-subtitle' class='report-subtitle' hidden></p>"
+    )
     ed_json = json.dumps(editorial, ensure_ascii=False).replace("</", "<\\/")
     return (
         "<!doctype html>"
@@ -528,6 +551,7 @@ def render_report_shell_html(
         "<span class='bc-sep'>·</span>"
         "<a href='https://openclinai.org/validation-harness/' target='_blank' rel='noopener'>Validation Harness</a></div>"
         f"<h1 id='report-title'>{safe_title}</h1>"
+        f"{subtitle_html}"
         "<div id='run-meta' class='meta'></div></div>"
         "<div class='id-actions'><span id='run-switcher' class='run-switcher'>"
         "<label for='run-switcher-sel'>view run</label>"
@@ -540,7 +564,7 @@ def render_report_shell_html(
         "<a class='skip-link' href='#report'>Skip to report</a>"
         "<main id='report'></main>"
         "<div id='sort-live' class='sr-only' aria-live='polite'></div>"
-        "<div class='legend'><p class='legend-group-h'>Three-layer read-only evaluation reference</p>"
+        "<details class='legend skim-details'><summary class='legend-group-h'>Scoring &amp; three-layer evaluation reference ▾</summary>"
         "<dl class='legend-key'>"
         "<dt>Layer 1 · Deterministic</dt><dd>HTTP/schema validity, exact chart-reference UUID resolution, and temporal guardrail gate status — computed without an LLM judge.</dd>"
         "<dt>Layer 2 · LLM Judge</dt><dd>advisory Scout autorater composite (0–100), Safety-Adjusted Benchmark (hard-gated on severe harm / critical omission), and per-axis scores.</dd>"
@@ -548,7 +572,7 @@ def render_report_shell_html(
         "<dt>⏱ latency</dt><dd>end-to-end response time; <b>orange</b> = first turn per backend (carries model warmup).</dd>"
         "<dt>chart refs</dt><dd>count of chart records cited — a COUNT, not a grounding/quality signal.</dd>"
         "<dt>not surfaced</dt><dd>tokens / finish_reasons / response model — not returned by <code>/chat</code> (OTel-deferred).</dd>"
-        "</dl></div>"
+        "</dl></details>"
         f"<script type='application/json' id='report-editorial'>{ed_json}</script>"
         f"<script type='application/json' id='report-data' data-src='./report-data.json?v={data_ver}'></script>"
         f"<script src='{asset_prefix}/report-shell.js?v={js_ver}'></script>"
@@ -688,7 +712,7 @@ def stage_report(
 
     # Inject catalog_meta into report_data.runs[0] so viewer shell has immediate access
     r0 = (report_data.get("runs") or [{}])[0]
-    catalog_meta = {
+    catalog_meta: dict[str, Any] = {
         "slug": slug,
         "title": editorial.get("title") or editorial.get("label") or slug,
         "summary": editorial.get("summary") or editorial.get("note") or "",
@@ -696,6 +720,10 @@ def stage_report(
         "family": editorial.get("family") or "chartsearchai",
         "date": editorial.get("date") or run_summary.get("date") or "",
     }
+    if editorial.get("subtitle"):
+        catalog_meta["subtitle"] = str(editorial["subtitle"]).strip()
+    if isinstance(editorial.get("highlights"), list) and editorial["highlights"]:
+        catalog_meta["highlights"] = [str(x).strip() for x in editorial["highlights"] if str(x).strip()]
     hardware_meta = editorial.get("hardware") or run_summary.get("hardware") or r0.get("hardware")
     if isinstance(hardware_meta, dict) and hardware_meta:
         catalog_meta["hardware"] = hardware_meta

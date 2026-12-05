@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "answer-indepth-parity-2026-06-21",
-  "title": "Does an AI team's deeper explanation beat a single model's?",
-  "summary": "The new two-call architecture: every setup returns a fast Answer and a separate, slower In-Depth, each independently timed and graded — for single models AND the multi-agent team, on equal footing, via the same shared in-depth prompt. Three patients, 32 clinical questions, five setups (Google Gemma 12B, Alibaba Qwen 14B, Google MedGemma 27B, Liquid LFM2 24B singles, plus a parity AI team).",
-  "takeaway": "Holding the in-depth prompt fixed, the team's elaboration does NOT beat a single model's. The single Gemma 12B topped BOTH axes — best Answer (73) AND best In-Depth (added-value 6.9, zero unsafe elaborations) — while the parity team's in-depth was no better (6.2), and the fast on-device Liquid 24B's in-depth was actively dangerous (10 unsafe elaborations). Separate latencies confirm the design: a quick answer (Gemma ~20s, Liquid ~2s) followed by a slower in-depth (~12-24s). One strong general model gives the best answer AND the best background; the team scaffolding adds neither. Directional results from a single automated judge on a small sample, not a formal benchmark.",
+  "title": "Two-Call Answer & In-Depth: Solo vs. Team",
+  "summary": "Across three patients and 32 clinical questions, we compared two-call Answer + In-Depth setups across Gemma 12B, Qwen 14B, MedGemma 27B, Liquid 24B, and a multi-agent team.",
+  "takeaway": "Holding the In-Depth prompt constant, solo Gemma 4 12B beat the multi-agent team on both quick answers (72.7 vs. 69.1/100) and In-Depth explanations (zero unsafe elaborations).",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
@@ -14,5 +14,11 @@
     "medgemma-27b-2call": "Google MedGemma 27B (single model)",
     "lfm2-24b-2call": "Liquid LFM2 24B (on-device single model)"
   },
-  "date": "2026-06-21"
+  "date": "2026-06-21",
+  "subtitle": "When single models and a multi-agent team share the exact same In-Depth prompt, does team scaffolding add value?",
+  "highlights": [
+    "**Dual Winner:** Solo Gemma 4 12B led both Answer (72.7/100) and In-Depth added value (6.9/10, 0 unsafe elaborations).",
+    "**No Team Lift:** Multi-agent parity team trailed at 69.1/100 Answer and 6.2/10 In-Depth value.",
+    "**Elaboration Risk:** Fast Liquid 24B scored 51.7/100 and introduced 10 unsafe claims in In-Depth elaborations."
+  ]
 }

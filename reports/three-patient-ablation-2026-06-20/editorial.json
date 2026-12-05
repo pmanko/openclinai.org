@@ -2,14 +2,20 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "three-patient-ablation-2026-06-20",
-  "title": "Inside an AI team, which model decides if the answer is safe?",
-  "summary": "Three patients — two adults with HIV/TB and a pediatric perinatal-HIV infant — 62 clinical questions, six AI setups. A 2×2 ablation swaps the AI team's coordinator and answer-writer between a Google (Gemma) and a fast on-device (Liquid LFM2) model — every team cross-checked by a strong non-Liquid validator — alongside two single-model anchors (Gemma 12B and Liquid 24B). Every answer was graded against the full patient chart by an automated clinical rubric.",
-  "takeaway": "The model that WRITES the answer decides clinical quality. Setups with a Qwen writer scored ~70; those with a Liquid writer ~43–51 — a ~25-point gap that tracks the writer alone, whichever model coordinates. A single strong general model (Gemma 12B, 71.4) matched or beat the full multi-agent team, and a strong non-Liquid validator did not rescue a Liquid writer (13–17 unsafe answers with it switched on). Pick a strong writer model before adding team scaffolding. Directional results from a single automated judge, not a formal benchmark.",
+  "title": "AI Team Coordinator vs. Writer Ablation",
+  "summary": "Across three patients and 62 clinical questions (6 setups), we swapped the multi-agent team's coordinator and answer-writer between strong general models and fast Liquid LFM2 models.",
+  "takeaway": "The answer-writer model—not the coordinator or validator—governs clinical quality: swapping to a Liquid writer dropped scores by ~24 points (70.8 to 46.8/100) despite keeping a strong validator.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
     "12b-baseline": "Google Gemma 4 12B (single model)",
     "lfm2-24b-baseline": "Liquid LFM2 24B (on-device single model)"
   },
-  "date": "2026-06-20"
+  "date": "2026-06-20",
+  "subtitle": "A 2×2 team ablation swapping strong vs. weak coordinator and writer models across 62 clinical questions.",
+  "highlights": [
+    "**Writer Dominates:** Teams with a strong writer scored 70.4–70.8/100; teams with a Liquid writer collapsed to 43.3–46.8/100.",
+    "**Solo Beats Team:** Single Gemma 4 12B edged every multi-agent team configuration at 71.4/100.",
+    "**Validator Limit:** A strong Gemma validator could not rescue a weak Liquid writer (13–17 unsafe answers remained)."
+  ]
 }
