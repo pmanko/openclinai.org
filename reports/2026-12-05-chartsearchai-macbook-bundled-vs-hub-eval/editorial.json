@@ -1,0 +1,43 @@
+{
+  "schema": "openclinai.editorial.v2",
+  "schema_version": 2,
+  "slug": "2026-12-05-chartsearchai-macbook-bundled-vs-hub-eval",
+  "title": "Clinic MacBook: Bundled vs. Hub (Qwen4, Gemma 4 & MedGemma 2)",
+  "subtitle": "How do Qwen4 35B, Gemma 4 (26B, 12B, E4B), and MedGemma 2 (26B, E4B) compare in Built-in Bundled vs. Med Agent Hub mode on an offline 64 GB MacBook?",
+  "summary": "On a self-contained 64 GB Apple Silicon MacBook, we compared Built-in ChartSearchAI (Bundled) head-to-head against Med Agent Hub across six open-weight models (12 setups) over 8 OpenMRS patients and 34 scenarios (780 turns).",
+  "takeaway": "Offline 4-bit Qwen4 35B-A3B matched its hosted Cloud API quality on a single 64 GB clinic laptop, while Med Agent Hub improved every Gemma 4 and MedGemma 2 model over Bundled and eliminated Qwen4 date and dispute flags.",
+  "highlights": [
+    "**Offline Cloud Parity:** Local Qwen4 35B-A3B hit 88.1–88.3/100—with Med Agent Hub achieving 0 harms, 0 disputes, 0 wrong dates, and 1.6s first-word wait.",
+    "**Consistent Hub Lift:** Med Agent Hub beat Bundled by +3.8 to +8.1 points across all five Gemma 4 and MedGemma 2 models on identical local weights.",
+    "**MoE Speed Advantage:** Sparse Gemma 4 26B-A4B on Hub scored 84.6/100 (0 harms) in 6.6s median turn wait (4.7s answer done) vs. 12.4s (11.5s answer) on dense 12B."
+  ],
+  "note": "All 12 setups ran offline on an Apple M5 Pro (64 GB unified memory, llama.cpp 64k context window) with zero HTTP errors and zero excluded patient records across all 390 Hub turns.",
+  "family": "chartsearchai",
+  "featured": true,
+  "date": "2026-12-05",
+  "hardware": {
+    "tier": "tier2_local_mac",
+    "gpu": "Apple M5 Pro (64 GB unified memory, Metal)",
+    "vram_gb": 64,
+    "serving_engine": "llama.cpp server (:8077)",
+    "parallel_slots": 1
+  },
+  "arms": {
+    "mac-bundled-qwen4-35b": "Local 64 GB Mac · Built-in ChartSearchAI (Qwen4 35B-A3B)",
+    "mac-hub-qwen4-35b": "Local 64 GB Mac · Med Agent Hub (Qwen4 35B-A3B)",
+    "mac-hub-gemma4-26b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 26B-A4B)",
+    "mac-hub-gemma4-12b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 12B)",
+    "mac-bundled-gemma4-12b": "Local 64 GB Mac · Built-in ChartSearchAI (Gemma 4 12B)",
+    "mac-hub-medgemma2-26b": "Local 64 GB Mac · Med Agent Hub (MedGemma 2 26B-A4B)",
+    "mac-bundled-gemma4-26b": "Local 64 GB Mac · Built-in ChartSearchAI (Gemma 4 26B-A4B)",
+    "mac-bundled-medgemma2-26b": "Local 64 GB Mac · Built-in ChartSearchAI (MedGemma 2 26B-A4B)",
+    "mac-hub-gemma4-e4b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 E4B Fast)",
+    "mac-hub-medgemma2-e4b": "Local 64 GB Mac · Med Agent Hub (MedGemma 2 E4B)",
+    "mac-bundled-gemma4-e4b": "Local 64 GB Mac · Built-in ChartSearchAI (Gemma 4 E4B Fast)",
+    "mac-bundled-medgemma2-e4b": "Local 64 GB Mac · Built-in ChartSearchAI (MedGemma 2 E4B)"
+  },
+  "guide": {
+    "label": "How the answer paths differ",
+    "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+  }
+}
