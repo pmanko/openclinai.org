@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "2026-10-31-wahs-condensation-ablation",
-  "title": "How tightly can we shrink a multi-decade medical chart before the AI loses important history — and can on-demand search win it back?",
-  "summary": "Patient health exports can span thousands of pages, far too large for an AI to read reliably all at once. We compressed charts down to four summary sizes (16k, 8k, 4k, and a tiny 2k-token wallet summary) and tested 32 questions ranging from current medications to hospital surgeries years ago. We then tested whether giving the tiny 2k summary an on-demand search tool to look up older notes could match the full 16k summary.",
-  "takeaway": "A static 2k-token summary keeps 100% of current allergies, active medications, and two-year lab trends, but drops older surgical and hospital details — passing only 18 of 32 questions (70.4/100). Giving that same 2k summary an on-demand search tool to pull older notes when asked recovered every missing historical detail (32/32 passed, 88.6/100), matching the 16k summary at a fraction of the size.",
+  "title": "2k–16k Chart Compression & On-Demand Search",
+  "summary": "We compressed a multi-decade health export into four static summary sizes (16k, 8k, 4k, and 2k tokens) plus a 2k + on-demand search setup across 32 clinical questions (160 cases).",
+  "takeaway": "A static 2k wallet summary preserved current medications and allergies (18/32 passed, 70.4/100) while dropping older surgeries—and adding on-demand note search recovered 100% of historical answers (32/32, 88.6/100).",
   "family": "wahs",
   "featured": true,
   "arms": {
@@ -18,5 +18,11 @@
     "label": "Try the WA Health Summary Demo",
     "url": "https://wahs-demo.openclinai.org/"
   },
-  "date": "2026-10-31"
+  "date": "2026-10-31",
+  "subtitle": "How small can a condensed chart get before losing older surgical history—and can on-demand search recover it?",
+  "highlights": [
+    "**Full Recovery:** 2k summary + on-demand search matched the 16k summary (88.6 vs. 88.5/100, 32/32 cases) at 1/8th the static size.",
+    "**8k Lossless Horizon:** Static 8k and 16k summaries both passed 32/32 clinical checks without extra tool calls.",
+    "**Safe Core at 2k:** Even static 2k kept 100% of active allergies, current prescriptions, and recent lab trends."
+  ]
 }

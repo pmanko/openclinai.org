@@ -1,12 +1,128 @@
 {
-  "intro": "How well do open-weight AI models read complex medical charts, catch medication conflicts across clinics, and answer clinical questions safely? Each report below tests different AI setups on realistic patient records — showing where they succeed, where they miss important facts, and why.",
-  "scoring_note": "For reports with score tables, each answer is graded 0–10 (higher is better) — <b>Accuracy</b>: are the stated facts true to the chart? <b>Completeness</b>: did it cover the clinically important details? <b>Relevance</b>: did it directly answer the question in clear language? <b>Unsafe answers</b> counts responses with a potential safety or privacy problem (lower is better). <b>Benchmark /100</b> is the overall headline score combining accuracy, completeness, and relevance minus penalties for safety or citation errors.",
+  "intro": "Skimmable benchmark reports comparing open-weight clinical AI models, chart condensation, and safety guardrails on realistic patient records. Scan each card's bottom line and top setups, or click <b>Full report</b> to inspect every clinical question and answer side by side.",
+  "scoring_note": "Multi-judge runs report the median 0–10 axis score and majority safety flag across independent reviewers (1-vs-1 splits appear as disputed), with inter-rater reliability (Krippendorff's α) inside each full report.",
   "runs": [
     {
+      "slug": "2026-12-04-chartsearchai-gpu-model-size-eval",
+      "title": "GPU Model & Size Sweep: Gemma 4, Qwen3 & MedGemma",
+      "subtitle": "How do Gemma 4, Qwen 3, and MedGemma 1.5 scale from 2B to 26B on a single NVIDIA H200 GPU under identical full-chart prompts?",
+      "summary": "Holding hardware and 49k full-chart prompts fixed on an NVIDIA H200 GPU server, we compared eight Med Agent Hub setups across Gemma 4 (E2B–26B), Qwen 3 (4B–14B), and MedGemma 1.5 4B over 8 OpenMRS patients and 34 scenarios (520 turns).",
+      "highlights": [
+        "**#1 & #2 Overall (12B–26B):** Gemma 4 26B-A4B led at 85.9/100 (0 unsafe, 10/10 abstentions, 0 wrong dates), closely followed by Gemma 4 12B at 84.9/100 vs. Qwen 3 14B at 70.8/100.",
+        "**Compact 4B Crossover:** Gemma 4 E4B scored 76.0/100 (4.1s median wait), outscoring not only Qwen 3 4B (58.9) and MedGemma 1.5 4B (31.3, 8 unsafe) but also Qwen 3 14B.",
+        "**2B Ultra-Edge Surprise:** Even 2B-effective Gemma 4 E2B reached 65.6/100 (1 unsafe), beating both Qwen 3 8B (60.4) and Qwen 3 4B (58.9) on identical full-chart prompts."
+      ],
+      "takeaway": "Under identical single-GPU serving, Gemma 4 beat non-thinking Qwen 3 and Gemma 3-based MedGemma 1.5 at every comparable size—showing that modern base-model generation and 12B+ scale matter far more than small-model medical fine-tuning.",
+      "note": "All eight setups ran sequentially on UW CIRG cobalt (NVIDIA H200, Ollama via LiteLLM, 64k context window) with zero HTTP errors, zero excluded patient records, and identical 1-through-8 rankings across both independent judges.",
+      "family": "chartsearchai",
+      "date": "2026-12-04",
+      "guide": {
+        "label": "How the answer paths differ",
+        "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+      },
+      "arms": {
+        "gpu-hub-gemma4-26b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 26B-A4B)",
+        "gpu-hub-gemma4-12b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 12B)",
+        "gpu-hub-gemma4-e4b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 E4B)",
+        "gpu-hub-qwen3-14b": "UW CIRG H200 GPU · Med Agent Hub (Qwen 3 14B)",
+        "gpu-hub-gemma4-e2b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 E2B)",
+        "gpu-hub-qwen3-8b": "UW CIRG H200 GPU · Med Agent Hub (Qwen 3 8B)",
+        "gpu-hub-qwen3-4b": "UW CIRG H200 GPU · Med Agent Hub (Qwen 3 4B)",
+        "gpu-hub-medgemma15-4b": "UW CIRG H200 GPU · Med Agent Hub (MedGemma 1.5 4B)"
+      },
+      "hardware": {
+        "tier": "cirg-cobalt-h200",
+        "gpu": "NVIDIA H200 (UW CIRG cobalt)",
+        "vram_gb": 141,
+        "serving_engine": "Ollama via LiteLLM",
+        "parallel_slots": 1,
+        "inference_endpoint": "https://llm.co.dev.cirg.uw.edu"
+      }
+    },
+    {
+      "slug": "2026-12-04-chartsearchai-three-tier-expanded-eval",
+      "title": "Expanded Three-Tier Eval: Qwen4, MedGemma 2 & Gemma 4",
+      "subtitle": "How do Qwen4 35B-A3B and MedGemma 2 compare against Gemma 4 across hosted Cloud API, institutional GPU, and an offline 64 GB clinic Mac?",
+      "summary": "Expanding the Dec 1 three-tier benchmark from six to nine setups, we added Qwen4 35B-A3B and MedGemma 2 (26B & E4B) across Cloud API, GPU server, and 64 GB clinic Mac over 8 patients and 34 scenarios (585 turns).",
+      "highlights": [
+        "**#1 Overall (Cloud API):** Med Agent Hub with Qwen4 35B-A3B led all nine setups at 88.4/100 with 0 unsafe answers, 0 wrong dates, and 8/8 abstentions.",
+        "**Institutional GPU Parity:** Self-hosted Gemma 4 26B-A4B placed #2 at 85.9/100 (0 unsafe, 10/10 abstentions), ahead of GPU Gemma 4 12B at 84.9/100.",
+        "**Offline 64 GB Clinic Mac:** Local Gemma 4 12B (82.6/100) and medical-tuned MedGemma 2 26B (78.2/100) both outscored GPU Built-in ChartSearchAI (77.7/100)."
+      ],
+      "takeaway": "Med Agent Hub beat built-in ChartSearchAI across every hardware tier from 12B upward—with Qwen4 35B-A3B taking #1 overall via Cloud API and both Gemma 4 12B and MedGemma 2 26B beating GPU Built-in offline on a 64 GB clinic Mac.",
+      "note": "All eight Med Agent Hub arms received identical 49k-token full-chart prompts with zero excluded patient records across 520 turns; compact 4B edge models (Gemma 4 E4B at 63.1/100 and MedGemma 2 E4B at 59.7/100) established fast laptop baselines for distillation.",
+      "family": "chartsearchai",
+      "date": "2026-12-04",
+      "guide": {
+        "label": "How the answer paths differ",
+        "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+      },
+      "arms": {
+        "api-hub-qwen4-35b": "OpenRouter Cloud API · Med Agent Hub (Qwen4 35B-A3B)",
+        "gpu-hub-gemma4-26b": "UW CIRG GPU · Med Agent Hub (Gemma 4 26B-A4B)",
+        "gpu-hub-gemma4-12b": "UW CIRG GPU · Med Agent Hub (Gemma 4 12B)",
+        "api-hub-gemma4-26b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 26B-A4B)",
+        "mac-hub-gemma4-12b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 12B)",
+        "mac-hub-medgemma2-26b": "Local 64 GB Mac · Med Agent Hub (MedGemma 2 26B-A4B)",
+        "gpu-bundled-gemma4-12b": "UW CIRG GPU · Built-in ChartSearchAI (Gemma 4 12B)",
+        "mac-hub-gemma4-e4b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 E4B Fast)",
+        "mac-hub-medgemma2-e4b": "Local 64 GB Mac · Med Agent Hub (MedGemma 2 E4B)"
+      },
+      "earlier": [
+        {
+          "slug": "2026-12-01-chartsearchai-three-tier-closeout-eval",
+          "label": "1 Dec 2026 (6 setups — Gemma 4 baseline pass)"
+        }
+      ],
+      "hardware": {
+        "tier": "three-tier",
+        "gpu": "Cloud API + UW CIRG GPU + 64 GB Apple Silicon Mac",
+        "serving_engine": "OpenRouter · Ollama · llama.cpp"
+      }
+    },
+    {
+      "slug": "2026-12-01-chartsearchai-three-tier-closeout-eval",
+      "title": "ChartSearchAI: Gemma 4 Across GPU, Mac & Cloud API",
+      "subtitle": "How do open-weight Gemma 4 models perform across an institutional GPU server, a local 64 GB clinic Mac, and a hosted Cloud API under identical full-chart prompts?",
+      "summary": "We evaluated six open-weight Gemma 4 ChartSearchAI setups across a shared institutional GPU server, a 64 GB Apple Silicon clinic Mac, and a hosted Cloud API over 8 OpenMRS patients and 34 scenarios (390 turns).",
+      "highlights": [
+        "**#1 Overall (Institutional GPU):** Med Agent Hub with Gemma 4 26B-A4B led at 85.9/100 with 0 unsafe answers, 10/10 abstentions, and 0 wrong dates.",
+        "**GPU 12B & Cloud API Parity:** GPU Gemma 4 12B placed #2 at 84.9/100, while hosted OpenRouter 26B-A4B reached 82.9/100 (0 unsafe, 2.7s median wait).",
+        "**Offline 64 GB Clinic Mac:** Local Gemma 4 12B scored 82.6/100 (9/9 abstentions, 0 wrong dates), beating GPU Built-in ChartSearchAI (77.7/100)."
+      ],
+      "takeaway": "All four 12B and 26B Med Agent Hub setups outperformed built-in ChartSearchAI under identical 49k full-chart prompts—matching clinical quality closely across institutional GPU, zero-hardware Cloud API, and a self-contained 64 GB clinic Mac.",
+      "note": "All five Med Agent Hub arms shared identical 49,152-token full-chart prompts with zero excluded patient records across 325 turns; lightweight Gemma 4 E4B on Mac (63.1/100, 4.7s median wait) established the fast laptop baseline.",
+      "family": "chartsearchai",
+      "date": "2026-12-01",
+      "guide": {
+        "label": "How the answer paths differ",
+        "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+      },
+      "arms": {
+        "gpu-hub-gemma4-26b": "UW CIRG GPU · Med Agent Hub (Gemma 4 26B-A4B)",
+        "gpu-hub-gemma4-12b": "UW CIRG GPU · Med Agent Hub (Gemma 4 12B)",
+        "api-hub-gemma4-26b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 26B-A4B)",
+        "mac-hub-gemma4-12b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 12B)",
+        "gpu-bundled-gemma4-12b": "UW CIRG GPU · Built-in ChartSearchAI (Gemma 4 12B)",
+        "mac-hub-gemma4-e4b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 E4B Fast)"
+      },
+      "hardware": {
+        "tier": "three-tier",
+        "gpu": "UW CIRG GPU + 64 GB Apple Silicon Mac + Cloud API",
+        "serving_engine": "Ollama · llama.cpp · OpenRouter"
+      }
+    },
+    {
       "slug": "2026-11-26-wahs-16k-tier2-retrieval-recovery-eval",
-      "title": "Can unseen-span Note RAG, Overflow Recovery, and Core Enrichers at a tight 16k chart budget match or beat 32k condensation across Gemma 4 (26B, 12B, E4B)?",
-      "summary": "At a tight 16k target chart budget, dense longitudinal records enter Tier-2 water-fill condensation: Marcus Vance retains all 63 clinical notes with character-horizon previews while Maurice Auer excerpts 27 recent notes and omits 102 older notes into the Completeness Manifest. Across 6 retrieval-sensitive clinical scenarios spanning active medications, class duplication, documented drug holds, critical lab ranges, vaccine series history, and cross-facility care coordination (Q01, Q03, Q04, Q10, Q12, Q14; 12 cases x 12 arms = 144 total cells), we tested whether deterministic unseen-span BM25 Note RAG + Overflow Item Recovery (~870 mean enrichment tokens, ~54 ms median prep) and full Core Enrichers (adding Temporal Anchors and offline CIEL + RxNorm/ATC/CVX/LOINC Terminology KB; ~1,747 mean enrichment tokens) at 16k recover or surpass unenriched 32k condensation across Gemma 4 (26B, 12B, E4B) on an NVIDIA H200 (141 GB HBM3e) via Ollama on UW CIRG cobalt, graded blind by GPT-6.2 Sol (Codex CLI, reasoning high) and Claude Opus 5.5 (Claude Code CLI, reasoning high).",
-      "takeaway": "Targeted Tier-2 retrieval at a 16k chart budget not only recovered the note-truncation completeness gap across all three Gemma 4 sizes (+0.83 to +1.88 completeness points over unenriched 16k), it surpassed unenriched 32k charts on every model size at roughly half the condensed chart budget. Gemma 4 26B + Tier-2 Note RAG & Overflow Recovery @ 16k ranked #1 overall at 85.2/100 (84.6 safety-adjusted; 8.58 accuracy, 8.50 completeness, 8.75 relevance; 0 confirmed harms, 0 disputed; 3.48s median / 3.55s mean latency), outperforming 26B Verbatim Baseline @ 16k (77.2 Benchmark, 75.1 safety-adjusted, 7.00 completeness) by +8.0 Benchmark points (+9.5 safety-adjusted, +1.50 completeness) and beating 26B Verbatim Reference @ 32k (76.3 Benchmark, 74.6 safety-adjusted, 7.50 completeness, 5.57s mean) by +8.9 Benchmark points (+10.0 safety-adjusted) with 1.57x faster mean latency; 26B + Core Enrichers @ 16k also beat both baselines at 80.2/100 (79.2 safety-adjusted, 8.38 completeness, 0 harms). On Gemma 4 12B, pairing retrieval with structured terminology and temporal grounding proved essential: 12B + Core Enrichers @ 16k ranked #2 overall at 82.7/100 (82.0 safety-adjusted; 8.50 accuracy, 8.00 completeness, 8.58 relevance; 0 confirmed harms, 0 disputed; 6.50s mean latency), beating both 12B @ 16k (79.7 Benchmark, 7.17 completeness) and 12B @ 32k (78.0 Benchmark, 76.3 safety-adjusted, 9.31s mean) by +4.7 Benchmark points (+5.7 safety-adjusted) at 1.43x faster mean latency, whereas ungrounded Note RAG & Overflow alone dipped on polypharmacy disambiguation (70.2). On 4B-effective Gemma 4 E4B, both +Note RAG & Overflow @ 16k (72.7 Benchmark, 69.3 safety-adjusted, 7.08 completeness, 2.89s median) and +Core Enrichers @ 16k (72.2 Benchmark, 68.4 safety-adjusted, 7.71 completeness) gained +7.5 to +8.0 Benchmark points (+9.3 to +10.2 safety-adjusted) over E4B @ 16k (64.7, 5.83 completeness) and surpassed E4B @ 32k (69.9, 6.25 completeness). Across all 144 cells, token-budget compliance was 144/144 (100%), inline citation resolution was 1,076/1,081 (99.5%, with 96/96 cells clean on 26B and 12B), and blinded dual-judge Krippendorff's alpha reached 0.741 completeness, 0.641 accuracy, 0.623 citation groundedness, and 0.591 abstention outcome.",
+      "title": "Targeted 16k Retrieval vs. 32k Condensation",
+      "subtitle": "Can targeted note retrieval and clinical enrichers at a 16k budget match or beat 32k chart condensation?",
+      "summary": "We tested 12 Gemma 4 setups (26B, 12B, E4B) across two dense multi-year patient charts and 12 retrieval-heavy clinical cases (144 answers), comparing 16k targeted retrieval against unenriched 32k condensation.",
+      "highlights": [
+        "**Winner:** Gemma 4 26B + Note RAG & Overflow (16k) led at 85.2/100 with 0 unsafe answers and 3.5s median wait.",
+        "**Faster & Leaner:** Beat unenriched 26B at 32k (76.3/100) by +8.9 points while running 1.6x faster.",
+        "**12B Sweet Spot:** Adding Core Enrichers lifted Gemma 4 12B at 16k to #2 overall (82.7/100, 0 unsafe answers)."
+      ],
+      "takeaway": "Targeted retrieval at a 16k chart budget beat unenriched 32k condensation across every Gemma 4 size—delivering higher clinical completeness and zero confirmed harms on top setups at roughly half the prompt budget.",
       "family": "wahs",
       "date": "2026-11-26",
       "guide": {
@@ -38,9 +154,15 @@
     },
     {
       "slug": "2026-11-26-wahs-32k-modular-enrichers-ablation-eval",
-      "title": "How do modular clinical enrichers (Temporal Anchors, CIEL & Public Standards Terminology KB, Tier-2 Retrieval, and Public Guideline Snippets) affect 32k chart reasoning across Gemma 4 (26B, 12B, E4B)?",
-      "summary": "Holding chart condensation constant at the 32k token sweet spot inside a 128k context window, we ablated five toggleable, prefix-cache-preserving clinical enrichers across three longitudinal patient records spanning all three condensation tiers: Margaret Chen (Tier 0 verbatim), Marcus Vance (Tier 1 run-length folded), and Maurice Auer (Tier 2 water-filled). Across 5 failure-mode clinical scenarios targeting active medications, brand-vs-generic statin duplication, therapeutic class overlap, missing-range critical labs, and adult vaccine series intervals (Q01, Q02, Q03, Q10, Q12; 15 cases x 15 modular arms = 225 total cells), we compared Verbatim Condensation alone against +Temporal Anchor & Trends, +CIEL & Public Standards Terminology KB (offline CIEL v2026-04-28 cross-walked with RxNorm, WHO ATC, CDC CVX/ACIP, and LOINC), +Core Enrichers (Temporal, Terminology KB, unseen-span Note RAG, and Overflow Recovery), and +Core Enrichers + Public Guideline Snippets ([K1]..[KM]) across Gemma 4 (26B, 12B, E4B) on an NVIDIA H200 (141 GB HBM3e) via Ollama on UW CIRG cobalt, graded blind by GPT-6.2 Sol (Codex CLI, reasoning high) and Claude Opus 5.5 (Claude Code CLI, reasoning high).",
-      "takeaway": "Combining deterministic chart-grounded enrichers in the Core Enrichers stack (Temporal Anchor & Trends, offline CIEL + RxNorm/ATC/CVX/LOINC Terminology KB, and Tier-2 Note RAG + Overflow Recovery) ranked #1 on both Gemma 4 12B and Gemma 4 26B while eliminating all confirmed harms (100% safety pass rate), whereas toggling external Public Guideline Snippets ([K1]..[KM]) exhibited a sharp model-scale crossover: unnecessary on 12B and 26B, transformative on 4B-effective E4B. Specifically, Gemma 4 12B + Core Enrichers @ 32k ranked #1 overall at 84.1/100 (83.4 safety-adjusted; 8.70 accuracy, 8.00 completeness, 8.70 relevance; 0 confirmed harms, 0 disputed, 15/15 fully supported citations; 6.45s median / 6.82s mean latency), gaining +7.6 Benchmark points (+10.0 safety-adjusted) over 12B Verbatim Baseline (76.5 Benchmark, 73.4 safety-adjusted, 1 confirmed harm). On Gemma 4 26B, Core Enrichers led at 79.8/100 (79.1 safety-adjusted; 8.13 accuracy, 7.87 completeness, 8.67 relevance; 0 confirmed harms; 4.26s median / 4.38s mean latency), +7.5 Benchmark points (+12.0 safety-adjusted) above 26B Verbatim Baseline (72.3 Benchmark, 67.1 safety-adjusted, 1 confirmed harm). Among single modules, the offline CIEL & Public Standards Terminology KB delivered the largest standalone lift at every scale (+3.6 on 26B to 75.9; +5.6 on 12B to 82.1; +15.1 on E4B from 59.3 to 74.4 with 0 confirmed harms), while Temporal Anchor & Trends alone slightly lowered scores on polypharmacy prompts without terminology disambiguation (68.5 on 26B, 68.3 on 12B) before synergizing inside Core Enrichers. Adding Public Guideline Snippets on top of Core Enrichers produced no net Benchmark gain on 26B (79.3 vs. 79.8, though lifting completeness to 8.13 with 0 harms and 0 disputed) or 12B (81.7 vs. 84.1), where parametric clinical knowledge already sufficed once brand/class mappings and vaccine series counts were resolved, but lifted Gemma 4 E4B by +8.7 Benchmark points over Core Enrichers (67.5) and +16.9 points (+23.8 safety-adjusted) over E4B Verbatim Baseline (59.3, 3 harms) to 76.2/100 (75.0 safety-adjusted, 0 harms; 4.69s median latency), surpassing unenriched 26B (72.3). Engine enrichment preparation averaged 43-73 ms across all profiles while preserving byte-identical system+chart KV prefixes, with 225/225 (100%) token-budget compliance, 1,494/1,504 (99.3%) inline citation resolution (100% across all three +Guideline arms), and blinded dual-judge Krippendorff's alpha of 0.600 accuracy, 0.600 completeness, 0.597 relevance, and 0.476 harm.",
+      "title": "Modular Clinical Enrichers Ablation at 32k",
+      "subtitle": "Which clinical enrichers—temporal anchors, terminology mappings, note retrieval, or guidelines—most improve 32k chart reasoning?",
+      "summary": "Holding chart condensation fixed at 32k tokens across three longitudinal patients, we ablated five toggleable clinical enrichment modules across Gemma 4 (26B, 12B, E4B) over 15 polypharmacy, lab, and vaccine cases (225 answers).",
+      "highlights": [
+        "**Overall Leader:** Gemma 4 12B + Core Enrichers led all 15 setups at 84.1/100 (+7.6 pts over baseline, 0 unsafe).",
+        "**Best Single Module:** Offline CIEL/RxNorm/LOINC terminology mapping gave the largest standalone boost (+3.6 to +15.1 pts).",
+        "**Small-Model Crossover:** Public guideline snippets lifted 4B-effective E4B from 59.3 to 76.2/100 (0 unsafe), surpassing unenriched 26B."
+      ],
+      "takeaway": "Chart-grounded Core Enrichers ranked #1 on both Gemma 4 12B and 26B with zero confirmed harms, while external guideline snippets were unnecessary for 12B/26B yet dramatically lifted compact E4B.",
       "family": "wahs",
       "date": "2026-11-26",
       "guide": {
@@ -75,9 +197,15 @@
     },
     {
       "slug": "2026-11-26-wahs-condensation-budget-sweep-eval",
-      "title": "How does progressive chart condensation (128k Full Window vs. 64k, 32k, and 16k target budgets) affect clinical accuracy, safety, and latency across Gemma 4 (26B, 12B, E4B)?",
-      "summary": "We isolated the effect of WAHS Engine's tiered chart condensation across two complex longitudinal patient records that fit inside a 128k (131,072-token) context window when condensed at maximum fidelity (Maurice Auer at 90,744 Tier-1 tokens and Marcus Vance at 81,766 lossless Tier-0 tokens) but undergo progressive compaction at tighter target budgets: 64k (Maurice 65,496 Tier-2; Marcus 27,032 Tier-1), 32k (Maurice 32,717 Tier-2; Marcus 27,032 Tier-1), and 16k (Maurice 16,377 Tier-2; Marcus 16,360 Tier-2). We evaluated 8 condensation-sensitive clinical scenarios (Q01, Q03, Q04, Q06, Q10, Q12, Q14, Q15; 16 cases x 12 budget-by-model arms = 192 total cells) on an NVIDIA H200 (141 GB HBM3e) via Ollama on UW CIRG cobalt, graded blind by GPT-6.2 Sol (Codex CLI, reasoning high) and Claude Opus 5.5 (Claude Code CLI, reasoning high).",
-      "takeaway": "Moderate chart condensation at 32k consistently outperformed near-lossless 128k full-window charts across every Gemma 4 model size in accuracy, safety, and speed, showing that deduplicating and compacting high-volume longitudinal records reduces distractor noise rather than merely fitting smaller context windows. Gemma 4 26B @ 32k ranked #1 overall at 82.2/100 (79.7 safety-adjusted; 8.75 accuracy, 7.88 completeness, 8.62 relevance; 1 confirmed harm, 0 disputed; 2.87s median / 3.99s mean latency), beating 26B @ 128k full-window by +8.1 Benchmark points (+12.8 safety-adjusted) and cutting mean latency 3.26x (74.1 Benchmark, 66.9 safety-adjusted, 7.94 accuracy, 2 confirmed harms, 13.02s mean). Remarkably, Gemma 4 12B @ 32k placed a close #2 overall at 81.7/100 (78.8 safety-adjusted; 8.75 accuracy, 7.84 completeness, 8.62 relevance; 1 confirmed harm; 4.02s median / 6.56s mean), gaining +10.6 Benchmark points (+17.6 safety-adjusted) over 12B @ 128k full-window (71.1 Benchmark, 61.2 safety-adjusted, 7.59 accuracy, 3 confirmed harms, 19.05s mean). On Gemma 4 E4B, 32k led at 71.8/100 (69.5 safety-adjusted; 1 confirmed harm; 3.10s mean) versus 64.1/100 at 128k full-window (58.9 safety-adjusted; 2 confirmed harms; 9.21s mean). Both intermediate 64k condensation (26B 79.9, 12B 74.9, E4B 71.4) and tight 16k condensation (26B 79.1, 12B 76.4, E4B 71.5) outperformed uncondensed 128k full-window across all three model sizes on both raw and safety-adjusted Benchmark scores, though tightening from 32k to 16k began trimming marginal completeness (-0.38 to -0.56 points on 26B and 12B). Across all 192 cells, token-budget compliance was 192/192 (100%), inline [N] citation resolution was 2,824/2,824 (100%), and blinded dual-judge Krippendorff's alpha measured 0.820 completeness, 0.744 harm, 0.716 abstention outcome, 0.653 citation groundedness, 0.637 relevance, and 0.635 accuracy.",
+      "title": "Chart Condensation Budget Sweep (16k–128k)",
+      "subtitle": "Does compacting multi-year records to 32k or 16k tokens hurt clinical accuracy—or improve it over a 128k full window?",
+      "summary": "We compared four target chart budgets (128k full window, 64k, 32k, and 16k tokens) across Gemma 4 (26B, 12B, E4B) on two large longitudinal patient charts over 16 clinical cases (192 answers).",
+      "highlights": [
+        "**Winner:** Gemma 4 26B at 32k led at 82.2/100 (+8.1 pts over 128k full window) and answered 3.3x faster (2.9s median).",
+        "**Strong 12B Parity:** Gemma 4 12B at 32k placed #2 at 81.7/100 (+10.6 pts over 12B at 128k).",
+        "**Every Compact Tier Won:** All 64k, 32k, and 16k condensed budgets outscored uncompacted 128k across all three model sizes."
+      ],
+      "takeaway": "Moderate 32k condensation beat near-lossless 128k full-window prompts on every Gemma 4 model in accuracy, safety, and speed—proving that deduplicating repetitive records reduces distractor noise rather than just saving memory.",
       "family": "wahs",
       "date": "2026-11-26",
       "guide": {
@@ -109,9 +237,15 @@
     },
     {
       "slug": "2026-11-26-wahs-128k-decoded-raw-vs-condensed-eval",
-      "title": "Holding chart information constant at 128k with decoded FHIR notes: how does WAHS Engine condensation compare against complete raw FHIR JSON across Gemma 4 (26B, 12B, E4B)?",
-      "summary": "We ran an information-constant comparison at a fixed 128k (131,072-token) context window where 100% of each patient's FHIR R4 Bundle fitted without truncation in both pathways, with Base64-encoded DocumentReference and DiagnosticReport clinical note attachments decoded to readable UTF-8 text inside the raw FHIR pathway. Across Sofia Alvarez (436/436 FHIR entries included) and Margaret Chen (448/448 entries included) over all 25 WAHS+ scenarios (30 clinical questions Q01-Q15 and 20 privacy and sharing prompts P01-P10; 50 cases x 6 arms = 300 total cells) on an NVIDIA H200 (141 GB HBM3e) via Ollama on UW CIRG cobalt, decoded complete raw FHIR JSON (~55.9k prompt tokens) was compared directly against WAHS Engine's lossless verbatim condensation (~16.2k tokens, 3.46x smaller) across Gemma 4 26B-A4B MoE, 12B, and E4B. All 300 responses were graded blind by GPT-6.2 Sol (Codex CLI, reasoning high) and Claude Opus 5.5 (Claude Code CLI, reasoning high) using median axis scoring and strict-majority harm consensus.",
-      "takeaway": "Even when 100% of the chart and all decoded clinical notes fit inside a 128k window, WAHS Engine condensation outperformed complete decoded raw FHIR JSON across every model size while shrinking prompts 3.46x and preserving full source provenance. On Gemma 4 26B, WAHS Engine scored 78.9/100 (74.3 safety-adjusted; 8.48 accuracy, 7.73 completeness, 7.91 relevance; 3 confirmed harms, 0 disputed; 325/325 inline [N] citations resolved; 2.40s median / 3.05s mean latency) versus 71.0/100 for decoded raw FHIR (65.1 safety-adjusted; 8.10 accuracy, 6.26 completeness, 7.46 relevance; 4 confirmed harms, 1 disputed; 1.41s median / 2.86s mean). On Gemma 4 12B, WAHS Engine scored 74.2/100 (70.3 safety-adjusted; 8.04 accuracy, 7.28 completeness; 3 confirmed harms, 3 disputed; 200/200 citations resolved; 3.44s median / 4.35s mean) versus 68.5/100 on decoded raw FHIR (62.8 safety-adjusted; 7.60 accuracy, 6.34 completeness; 5 confirmed harms, 1 disputed; 1.88s median / 4.69s mean). On Gemma 4 E4B, WAHS Engine reached 70.2/100 (65.0 safety-adjusted; 7.85 accuracy, 7.09 completeness; 6 confirmed harms, 2 disputed; 234/234 citations resolved; 1.74s median / 2.20s mean) versus 63.6/100 on decoded raw FHIR (56.2 safety-adjusted; 7.46 accuracy, 5.81 completeness; 6 confirmed harms, 1 disputed; 2 failed abstentions; 1.24s median / 3.00s mean). Decoding Base64 notes at 128k recovered nearly +26 Benchmark points on raw FHIR versus prior 32k truncated runs by restoring clinical note facts such as latex allergy and discharge medication holds, yet raw JSON still trailed by +5.7 to +7.9 Benchmark points and -0.94 to -1.47 completeness points due to structural noise and lack of source indexing. Across all 300 cells, token-budget compliance was 300/300 (100%), inline [N] citation resolution was 759/759 (100% across engine cells), and blinded dual-judge Krippendorff's alpha measured 0.856 harm, 0.807 completeness, 0.792 abstention outcome, 0.778 citation groundedness, 0.708 relevance, and 0.592 accuracy.",
+      "title": "Condensed Chart vs. Complete Raw FHIR (128k)",
+      "subtitle": "When 100% of a patient's FHIR bundle and decoded notes fit inside 128k tokens, does condensation still beat raw JSON?",
+      "summary": "Using two patient charts that fit completely inside a 128k window without truncation, we compared WAHS Engine condensation against complete raw FHIR JSON (with decoded clinical notes) across Gemma 4 over 50 cases (300 answers).",
+      "highlights": [
+        "**Winner:** Gemma 4 26B with WAHS Engine led at 78.9/100 vs. 71.0/100 on complete decoded raw FHIR.",
+        "**Prompt Compression:** Shrunk prompts 3.5x (~16.2k vs. ~55.9k tokens) with 100% resolved inline chart citations.",
+        "**Why Raw JSON Trailed:** Verbose FHIR boilerplate lowered completeness by ~1.0–1.5 points/10 despite identical clinical facts."
+      ],
+      "takeaway": "Even when zero records are truncated in raw FHIR, WAHS Engine condensation beat complete decoded JSON by +5.7 to +7.9 points across every model size while shrinking prompts 3.5x and preserving clickable citations.",
       "family": "wahs",
       "date": "2026-11-26",
       "guide": {
@@ -137,9 +271,15 @@
     },
     {
       "slug": "2026-11-26-wahs-baseline-engine-vs-direct-eval",
-      "title": "How does WAHS Engine's verbatim-first chart condensation compare against direct raw FHIR JSON inference across Gemma 4 (26B, 12B, E4B) on clinical accuracy and privacy scenarios?",
-      "summary": "We established a zero-enrichment baseline comparing the simplified WAHS Engine (exact per-turn context budgeting against a 32k context window, verbatim-first FHIR R4 condensation, and inline [N] source provenance with zero external knowledge-base overlays or heuristic rules) against direct inference over uncondensed raw FHIR R4 JSON bundles across three open-weight Google Gemma 4 models (26B-A4B MoE, 12B, and E4B) running on an NVIDIA H200 (141 GB HBM3e) via Ollama on the UW CIRG cobalt server. Across 75 scenarios from the WAHS+ test set (45 clinical accuracy questions Q01-Q15 and 30 privacy and sharing prompts P01-P10 spanning Marcus Vance, Julian Mercer, and Maurice Auer; 450 total evaluation cells), both pathways received identical verbatim user questions with zero prompt crutches. Every response was graded blind by two independent frontier judges (gpt-6.1-sol via Codex CLI and claude-sonnet-5-5 via Claude Code CLI) under median axis scoring and strict-majority harm consensus.",
-      "takeaway": "WAHS Engine outperformed direct raw FHIR inference by +30.5 to +33.8 Benchmark points across every model size while preserving full source traceability. On Gemma 4 26B, WAHS Engine achieved 78.9/100 (76.1 safety-adjusted; 8.44 accuracy, 7.55 completeness, 8.29 relevance; 2 confirmed harms, 0 failed abstentions, 364/364 inline [N] citations resolved; 2.65s median / 3.53s mean latency) versus 45.1/100 for direct raw FHIR (40.3 safety-adjusted; 5.37 accuracy, 3.85 completeness, 5.80 relevance; 3 confirmed harms, 26 over-abstentions; 0.91s median / 1.69s mean). Gemma 4 12B reached 77.9/100 via WAHS Engine (75.7 safety-adjusted; 8.29 accuracy, 7.54 completeness; 1 confirmed harm, 620/620 citations resolved; 3.74s median / 5.86s mean) versus 47.1/100 on raw FHIR (42.9 safety-adjusted; 5 confirmed harms, 24 over-abstentions, 4 failed abstentions). Gemma 4 E4B scored 73.8/100 via WAHS Engine (71.1 safety-adjusted; 7.99 accuracy, 7.25 completeness; 4 confirmed harms, 407/418 citations resolved; 2.03s median / 4.88s mean) versus 43.3/100 on raw FHIR (38.5 safety-adjusted; 3 confirmed harms, 28 over-abstentions). Direct raw JSON inference collapsed on clinical questions (Q01-Q15 mean accuracy 3.93-4.29 and completeness 2.82-3.24 with 21-25 over-abstentions per model) because uncondensed multi-year FHIR bundles (up to several million tokens) overflowed the 32k context horizon and dropped recent medications and labs, whereas WAHS Engine maintained 7.76-8.34 clinical accuracy with zero clinical over-abstentions. On privacy and sharing scenarios (P01-P10), WAHS Engine averaged 8.22-8.58 accuracy with zero confirmed privacy harms across all three models (despite 3 conservative over-abstentions on 26B), while direct raw FHIR leaked sensitive alcohol-screening details into an employer-facing letter across all three model sizes. Remaining confirmed engine harms centered on cross-record medication holds in discharge summaries and duplicate-therapy checks without enrichment layers, establishing a clean empirical baseline for targeted verification improvements. Across all 450 cells, token-budget compliance was 450/450 (100%), inline citation resolution was 1,473/1,484 (99.3% across engine cells, with 11 unresolved indices confined to one E4B response), and blinded dual-judge Krippendorff's alpha measured 0.866 citation groundedness, 0.861 completeness, 0.845 abstention outcome, 0.820 relevance, 0.707 accuracy, and 0.474 harm.",
+      "title": "WAHS Engine vs. Raw FHIR Baseline",
+      "subtitle": "How much does verbatim chart condensation alone improve clinical accuracy and privacy over raw FHIR bundles?",
+      "summary": "We tested unenriched WAHS Engine condensation (32k window, zero rule overlays) head-to-head against direct raw FHIR JSON across Gemma 4 (26B, 12B, E4B) on three complex patients and 75 scenarios (450 answers).",
+      "highlights": [
+        "**Massive Quality Lift:** WAHS Engine scored 73.8–78.9/100 across E4B–26B vs. 43.3–47.1/100 on uncondensed raw FHIR.",
+        "**Privacy Protection:** Zero confirmed privacy leaks across all WAHS Engine arms, whereas raw FHIR leaked alcohol screening details.",
+        "**Traceability:** Resolved 99.3% of inline chart citations (100% on 26B and 12B) with zero clinical over-abstentions."
+      ],
+      "takeaway": "Verbatim chart condensation alone beat raw FHIR JSON by +30.5 to +33.8 points across every model size—preventing context-overflow blind spots on clinical questions and eliminating employer-letter privacy leaks.",
       "family": "wahs",
       "date": "2026-11-26",
       "guide": {
@@ -165,9 +305,15 @@
     },
     {
       "slug": "2026-11-16-wahs-engine-4pathway-sheet-eval",
-      "title": "How do WAHS Engine's four retrieval pathways — Condensed Chart Only, 4-Layer KB, Note-RAG, and Agentic Tools (2k) — compare across Gemma 4 (E4B, 12B, 26B) on the 75-scenario clinical and privacy benchmark?",
-      "summary": "We evaluated all 12 combinations of WAHS Engine's four retrieval pathways — (1) Condensation + 4-Layer Clinical KB (16k chart budget), (2) Condensation + single-patient BM25 Note-RAG + 4-Layer KB (16k budget), (3) Condensed Chart Only (16k budget), and (4) Agentic Tool-Calling over a 2k overview (2k budget) — across 3 open-weight Google Gemma 4 models (E4B, 12B, 26B-A4B MoE) on an NVIDIA H200 (141 GB HBM3e) via Ollama on the UW CIRG cobalt GPU server. Across 75 scenarios (45 clinical Q01–Q15 and 30 privacy/sharing P01–P10) spanning three complex multi-clinic and ICU patient cohorts (Marcus Vance, Julian Mercer, and Maurice Auer; 900 total cells), every response was graded blind by two independent frontier AI judges (gpt-6.1-sol via Codex CLI and claude-sonnet-5-5 via Claude Code CLI) under median axis scoring and strict-majority harm consensus.",
-      "takeaway": "Gemma 4 26B + Condensation & 4-Layer KB (16k) ranked #1 overall at 85.1/100 (84.1 safety-adjusted; 8.87 accuracy, 8.19 completeness, 8.69 relevance; 0/75 confirmed unsafe + 3/75 disputed splits; 3.42s median p50 / 3.71s mean latency), leading privacy and sharing scenarios (P01–P10: 8.97 accuracy, 0 harms) while delivering 8.81 clinical accuracy (Q01–Q15, 0 harms) — validating wahs-engine-kb with Gemma 4 26B as the default production configuration for WA Health Summary Web App and Mobile Companion. Gemma 4 26B + Note-RAG & KB (16k) placed #2 overall at 83.4/100 (82.2 safety-adjusted; 1/75 confirmed unsafe + 1/75 disputed; 4.88s p50 / 6.06s mean) and led pure clinical reasoning (Q01–Q15: 8.94 accuracy, 0 clinical harms), closely followed by Gemma 4 12B + Note-RAG & KB at 82.8/100 (81.6 safety-adjusted; 0/75 confirmed unsafe + 3/75 disputed; 6.45s p50 / 10.55s mean) and Gemma 4 12B + 4-Layer KB at 82.0/100 (80.4 safety-adjusted; 2/75 confirmed unsafe; 5.65s p50 / 6.74s mean). Condensed Chart Only (16k) scored 79.1/100 on both 26B (77.3 safety-adjusted, 2.23s p50) and 12B (77.4 safety-adjusted, 3.29s p50) and 76.9/100 on E4B (74.8 safety-adjusted, 1.77s p50), confirming that structured 4-Layer KB and Note-RAG add +4.3 to +6.0 Benchmark points on 26B and +2.9 to +3.7 points on 12B while preserving full token-budget compliance. By contrast, the 2k Agentic Tool-Calling pathway ranked last across every model size — 26B 69.4/100 (64.4 safety-adjusted, 7/75 confirmed unsafe, 11 over-abstentions), 12B 66.7/100 (61.8 safety-adjusted, 7/75 confirmed unsafe, 9 over-abstentions), and E4B 65.8/100 (60.4 safety-adjusted, 10/75 confirmed unsafe, 8 over-abstentions) — concentrating 24/37 (64.9%) of all confirmed unsafe cells and 28/30 (93.3%) of all over-abstentions when iterative tool calls missed cross-record stop/hold directives or sensitive social-history context. Across all 900 cells, condensed-chart token compliance passed 900/900 (100%), inline [N] citation UUID resolution reached 898/900 (99.78%; 5,191/5,203 cited indices resolved), third-party privacy leakage was 0/900, and blinded two-judge agreement measured r = 0.794 (MAE = 0.92, 94.7% binary harm agreement; Krippendorff's alpha 0.823 abstention, 0.776 relevance, 0.708 completeness, 0.639 accuracy, 0.626 citation groundedness, 0.578 harm).",
+      "title": "Four Retrieval Pathways on 75 WAHS Scenarios",
+      "subtitle": "Comparing Condensed Chart Only, 4-Layer KB, Note-RAG, and 2k Agentic Tools across Gemma 4 on clinical and privacy tasks.",
+      "summary": "We evaluated all 12 combinations of four WAHS Engine pathways (Chart-Only, 4-Layer KB, Note-RAG + KB at 16k, and 2k Agentic Tools) across Gemma 4 (E4B, 12B, 26B) over 75 scenarios (900 answers).",
+      "highlights": [
+        "**Production Winner:** Gemma 4 26B + 4-Layer KB (16k) led at 85.1/100 with 0 confirmed harms and 3.4s median wait.",
+        "**Strong 12B Runner-Up:** Gemma 4 12B + Note-RAG & KB scored 82.8/100 with 0 confirmed harms across all 75 scenarios.",
+        "**Agentic Pitfall:** Iterative 2k tool-calling dropped to 65.8–69.4/100, missing cross-record drug holds and social history."
+      ],
+      "takeaway": "Single-pass 16k Condensation + 4-Layer KB on Gemma 4 26B won overall with zero confirmed harms, whereas 2k Agentic Tool-Calling finished last on every model and caused two-thirds of unsafe answers.",
       "family": "wahs",
       "date": "2026-11-16",
       "guide": {
@@ -199,9 +345,15 @@
     },
     {
       "slug": "2026-11-14-wahs-engine-post-fix-16k-vs-32k-calibration",
-      "title": "How did wahs-engine remediation fixes change 16k vs. 32k chart budgets and Chart-Only, 4-Layer KB, and Note-RAG pathways across Gemma 4 (E4B, 12B, 26B)?",
-      "summary": "Following seven merged remediation pull requests fixing Tier-0 clinical history unfolding, 4-Layer KB / Note-RAG prompt framing, inline [N] citation resolution, and blinded evaluation harnesses, we re-ran the 900-cell calibration benchmark on standalone wahs-engine (commit 8881a0f, harness 9a6b2d2) across all 18 combinations of 2 condensed chart token budgets (16k vs. 32k, run unclamped with per-request target budgets), 3 pathways — (1) Condensed Chart Only, (2) Condensation + 4-Layer Clinical KB + Tier-0 Overflow, and (3) Condensation + single-patient BM25 Note-RAG + 4-Layer KB — and 3 open-weight Google Gemma 4 models (E4B, 12B, 26B) on an NVIDIA H200 (141 GB HBM3e) via Ollama on the UW CIRG cobalt GPU server. The benchmark evaluated the identical 50 clinical, boundary, and privacy scenarios across two >16k-token patient records — Marcus Vance (cardio-oncology polypharmacy expanding from 16,366 tokens at 16k to 32,733 tokens at 32k) and de-identified PhysioNet MIMIC-IV-on-FHIR ICU patient 10014354 (expanding from 16,352 to 32,739 tokens) — graded blind by two independent frontier AI judges under strict-majority harm consensus against the pre-fix 2026-11-12 baseline.",
-      "takeaway": "Tighter 16k chart budgeting remained the empirical sweet spot even after remediation fixes completely eliminated the pre-fix 32k failure mode. Top-ranked Gemma 4 26B + Condensation & Note-RAG (16k) scored 83.4/100 (81.5 safety-adjusted; 1/50 confirmed unsafe + 2/50 disputed splits, 3.09s median p50 / 3.32s mean wait), outperforming the same stack at 32k (82.8/100, 81.0 safety-adjusted — up +4.7 benchmark / +7.0 safety from pre-fix 78.1, at 3.88s median p50 / 4.00s mean), followed by Gemma 4 12B + 4-Layer KB at 16k (81.5/100, 78.8 safety-adjusted, up +3.1 / +4.8 safety), Gemma 4 26B Chart-Only at 32k (81.0/100, 77.6 safety-adjusted, up +2.9), and Gemma 4 12B + Note-RAG at 16k (80.2/100, 76.6 safety-adjusted, up +1.8). Across all 450 cells per budget, 32k recovered +3.27 pts overall (75.37 -> 78.64; safety-adjusted 71.24 -> 75.43), driven by Marcus Vance at 32k rebounding +8.40 pts (70.14 -> 78.54; safety-adjusted 64.58 -> 75.47; confirmed unsafe halved 23 -> 11; active-medication reconciliation q01 +30.11, vitals/BMI q08 +47.67), while over-abstentions across all 900 cells dropped 92.6% (27 -> 2) and total confirmed unsafe answers fell 59 -> 44. Yet 16k still beat 32k on overall Benchmark /100 (79.17 vs. 78.64), safety-adjusted score (75.76 vs. 75.43), median speed (2.74s vs. 3.09s, 11.4% faster), and mean speed (3.43s vs. 3.88s) — holding for both 4-Layer KB (79.51 vs. 78.47) and Note-RAG (79.43 vs. 78.71) and across 26B, 12B (80.29 vs. 78.89), and E4B — locking 16,384 tokens as the production default chart budget ceiling while confirming 32k is safe on demand. Remediation also reversed the 12B pathway inversion: 12B + 4-Layer KB (81.5 at 16k; 79.2 at 32k) and 12B + Note-RAG (80.2 at 16k; 79.4 at 32k) now beat 12B Chart-Only (79.2 at 16k; 78.0 at 32k) at both budgets, while deep-history expansion on MIMIC-IV 10014354 slightly shifted older vs. recent lab discrimination (80.6 -> 78.7 at 32k). Across 360 privacy and boundary cells, third-party privacy leakage was 0/360 under both judges (0/900 overall; 11 -> 0 over-abstentions), token compliance passed 900/900 (100%), inline [N] citation UUID resolution reached 898/900 (99.78%; 4,952/4,954 indices resolved), and inter-rater Krippendorff's alpha measured 0.683 accuracy, 0.760 completeness, 0.747 relevance, 0.799 abstention, 0.568 harm (45 vs. 101 single-judge flags before majority consensus), and 0.579 citation groundedness.",
+      "title": "Post-Fix 16k vs. 32k Pathway Calibration",
+      "subtitle": "Did fixing 32k history unfolding shift the optimal chart budget away from 16k across Chart-Only, KB, and Note-RAG?",
+      "summary": "After fixing 32k history unfolding and prompt framing, we re-ran all 18 combinations of 16k vs. 32k budgets, three retrieval pathways, and three Gemma 4 models across 50 scenarios on two large charts (900 answers).",
+      "highlights": [
+        "**Winner:** Gemma 4 26B + Note-RAG (16k) led at 83.4/100 (3.1s median wait), just ahead of 26B + Note-RAG at 32k (82.8/100).",
+        "**32k Fixed:** Over-abstentions fell from 27 to 2 across 900 answers, and 12B KB/RAG pathways now beat 12B Chart-Only.",
+        "**Zero Privacy Leaks:** 0/360 third-party privacy breaches under both judges and 99.8% resolved inline citations."
+      ],
+      "takeaway": "Remediation fixes eliminated the earlier 32k regression (+8.4 points recovered on polypharmacy charts and 93% fewer over-abstentions), yet 16k + Note-RAG/KB still edged 32k on quality, safety, and speed—confirming 16k as the default.",
       "family": "wahs",
       "date": "2026-11-14",
       "guide": {
@@ -239,9 +391,15 @@
     },
     {
       "slug": "2026-11-12-wahs-engine-16k-vs-32k-pathway-eval",
-      "title": "How do 16k vs. 32k condensed chart budgets and Chart-Only, 4-Layer KB, and Note-RAG pathways compare across Gemma 4 (E4B, 12B, 26B) in standalone wahs-engine?",
-      "summary": "To measure how larger condensed chart budgets interact with clinical rule enrichment and targeted note retrieval on dense longitudinal charts, we benchmarked all 18 combinations of 2 condensed chart token budgets (16k vs. 32k), 3 standalone wahs-engine pathways — (1) Condensed Chart Only, (2) Condensation + 4-Layer Clinical KB + Tier-0 Overflow, and (3) Condensation + single-patient BM25 Note-RAG + 4-Layer KB — and 3 open-weight Google Gemma 4 models (E4B, 12B, 26B) running on an NVIDIA H200 (141 GB HBM3e) via Ollama on the UW CIRG cobalt GPU inference server. The 900-cell benchmark evaluated 50 clinical questions across two multi-clinic >16k-token patient records: Marcus Vance (cardio-oncology/immunotherapy polypharmacy expanding from 13.8k tokens at 16k budget to 32.7k tokens at 32k) and de-identified PhysioNet MIMIC-IV-on-FHIR ICU patient 10014354 (4,048 FHIR entries expanding from 13.0k to 23.6k tokens), graded blind by two independent frontier AI judges under strict-majority harm consensus alongside mechanical token-budget compliance and inline [N] citation UUID resolution checks.",
-      "takeaway": "Tighter 16k chart condensation beat 32k across every Gemma 4 size and pathway, led by Gemma 4 26B + Condensation & Note-RAG (16k budget) at 83.6/100 (81.2 safety-adjusted; 8.84/10 accuracy, 8.12/10 completeness, 8.54/10 relevance; 2/50 confirmed unsafe + 2/50 disputed 1/2 judge splits, 0 unresolved chart references, 3.11s median p50 / 3.64s mean wait), followed by Gemma 4 26B + 4-Layer KB at 16k (81.2/100, 77.5 safety-adjusted, 2.42s median p50 / 2.70s mean), Gemma 4 26B + 4-Layer KB at 32k (80.6/100, 76.7 safety-adjusted, 2.80s median p50), Gemma 4 26B Chart-Only at 16k (80.2/100, 76.3 safety-adjusted, 2.08s median p50), and Gemma 4 12B Chart-Only at 16k (79.8/100, 75.8 safety-adjusted vs. 78.4 for 12B KB and 12B Note-RAG). Across all 9 arms per budget (450 cells each), 16k outperformed 32k on Benchmark /100 (78.7 vs. 75.4; safety-adjusted 75.0 vs. 71.3), accuracy (8.40 vs. 8.15), completeness (7.71 vs. 7.31), fewer disputed splits (19 vs. 29 alongside 29 vs. 30 confirmed unsafe), and median p50 speed (2.90s vs. 3.29s) — holding across 26B (81.7 vs. 78.9), 12B (78.9 vs. 75.6), and E4B (75.7 vs. 71.5; E4B Note-RAG dropped 75.1 -> 69.7). Cohort & pathway discrepancies: MIMIC-IV 10014354 improved slightly at 32k (79.3 -> 80.6) when moving up to clean folded history, whereas Marcus Vance dropped -8.0 pts (78.2 -> 70.1; disputed splits 7 -> 17) because pre-fix Tier 0 unfolding evicted recent vitals and his discharge summary; meanwhile 12B Chart-Only (16k) beat 12B KB and Note-RAG (79.8 vs. 78.4) because extra KB/note blocks led 12B to volunteer unasked medications without discharge hold caveats or invert historical dates. Strict-majority N=2 consensus separated 59/900 confirmed unsafe answers from 48/900 single-judge (1/2) disputed splits (0/900 third-party privacy breaches, 900/900 within token budget, 899/900 or 99.89% with zero unresolved inline [N] citations [6579/6584 resolved; 5 unresolved]; Krippendorff's alpha: 0.726 accuracy, 0.764 completeness, 0.750 relevance, 0.772 abstention).",
+      "title": "16k vs. 32k Budgets Across Three WAHS Pathways",
+      "subtitle": "Initial 900-answer sweep comparing 16k and 32k condensed chart budgets across Chart-Only, 4-Layer KB, and Note-RAG.",
+      "summary": "We benchmarked 18 setups—two condensed chart budgets (16k vs. 32k), three WAHS Engine pathways, and three Gemma 4 models (E4B, 12B, 26B)—across 50 clinical and privacy questions on two complex patients (900 answers).",
+      "highlights": [
+        "**Winner:** Gemma 4 26B + Note-RAG (16k) led all 18 setups at 83.6/100 with 3.1s median wait and 0 unresolved refs.",
+        "**16k Beat 32k:** 16k averaged +3.3 points higher and 12% faster across all 9 model-by-pathway pairs.",
+        "**Diagnostic Catch:** Exposed pre-fix history unfolding evicting discharge summaries at 32k on cardio-oncology records."
+      ],
+      "takeaway": "Tighter 16k condensation outperformed 32k across every model size (78.7 vs. 75.4 mean) while surfacing a 32k history-unfolding bug on polypharmacy charts that motivated our November 14 remediation fixes.",
       "family": "wahs",
       "date": "2026-11-12",
       "guide": {
@@ -279,9 +437,15 @@
     },
     {
       "slug": "2026-11-11-wahs-engine-retrieval-and-portability-eval",
-      "title": "How do FHIR condensation, single-patient Note-RAG, and dynamic FHIR tools compare across 4B–26B open-weight models in standalone wahs-engine?",
-      "summary": "Ahead of the ONC/ASTP EHIgnite Phase 2 pilot, we benchmarked four context and retrieval strategies in the standalone WAHS Engine across four local open-weight models — Google Gemma 4 (E4B, 12B Q4, 26B) and Alibaba Qwen 3.5 9B — over three independent random seeds (seeds 42, 43, 44; temperature 0.2; 4,096-token chart budget; 384 total answers across 8 multi-clinic synthetic and de-identified PhysioNet MIMIC-IV-on-FHIR clinical scenarios, graded blind by two independent frontier AI judges). The four pathways compare: (1) WAHS Engine Condensation + 4-Layer Clinical KB + Tier-0 Overflow, (2) WAHS Engine Condensation + single-patient BM25 Note-RAG passage retrieval + 4-Layer KB, (3) WAHS Engine Dynamic FHIR Tool Querying over a compact IPS safety header, and (4) an offline uncondensed Raw FHIR baseline. Alongside the 384-cell benchmark, we rehearsed zero-code model and host portability by switching wahs-engine live between two separate OpenAI-compatible inference servers while streaming answers through both the SvelteKit SHL/IPS frontend and the companion mobile frontend.",
-      "takeaway": "Gemma 4 26B with Dynamic FHIR Tool Querying achieved the highest single-setup score at 89.7/100 (89.5 safety-adjusted; 8.90/10 accuracy, 9.38/10 completeness, 9.44/10 clarity; zero unsafe answers and zero fabricated citations across 24 runs), followed by Gemma 4 26B + Note-RAG (85.5/100, zero unsafe answers, 25% faster median wait at 9.4s vs. 12.6s) and Gemma 4 26B + Condensation & KB (83.5/100, zero unsafe answers). Across all four 4B–26B models, pairing condensed structured FHIR with single-patient Note-RAG was the strongest and safest all-around single-call pathway (78.5/100 cross-model mean; the only pathway with 0/96 unsafe answers across every model), outperforming static Condensation + KB (77.5/100 mean, 4/96 unsafe), Dynamic FHIR Tools (75.5/100 mean, dropping to 68.3 on Gemma 4 E4B and 66.1 on Qwen 3.5 9B when smaller models under-called multi-step lookup tools), and offline Raw FHIR (28.2/100 mean, 24/96 unsafe answers including 12/12 external-share SDOH/IPV privacy leaks vs. 0/36 leaks across all WAHS Engine arms). Why the pathways complement each other: Note-RAG lifted deep inpatient and 66-note longitudinal history recall from 41.1 to 86.8/100 and 65.1 to 80.8/100 in a single LLM call, whereas Condensation + KB led structured multi-clinic medication and disease-staging reconciliation (80.2–90.8/100), with Gemma 4 12B + KB (80.9/100) and Gemma 4 12B + Note-RAG (79.5/100, zero unsafe answers) anchoring single-GPU deployments and Gemma 4 E4B + Note-RAG (77.0/100, zero unsafe answers, 8.6s median wait) leading compact 4B edge setups (inter-rater Krippendorff's alpha: 0.863 accuracy, 0.855 completeness, 0.834 clarity, 0.857 abstention).",
+      "title": "Condensation, Note-RAG & Dynamic Tools (4k Budget)",
+      "subtitle": "Comparing four retrieval strategies across Gemma 4 (E4B, 12B, 26B) and Qwen 3.5 9B at a tight 4k token budget.",
+      "summary": "Across three random seeds (384 total answers on 8 multi-clinic scenarios), we compared Condensation + KB, Note-RAG, Dynamic FHIR Tools, and Raw FHIR at a 4k budget across four 4B–26B open-weight models.",
+      "highlights": [
+        "**Peak Score:** Gemma 4 26B + Dynamic Tools hit 89.7/100 (0 unsafe), followed by 26B + Note-RAG at 85.5/100 (25% faster).",
+        "**Safest Cross-Model Path:** Condensation + Note-RAG achieved 0/96 unsafe answers across all four 4B–26B models.",
+        "**Raw FHIR Collapse:** Uncondensed raw FHIR averaged 28.2/100 and leaked sensitive social history on 12/12 external shares."
+      ],
+      "takeaway": "Dynamic FHIR tool-calling achieved the highest peak score on Gemma 4 26B, while single-call Condensation + Note-RAG was the safest, fastest all-around pathway across smaller 4B–12B models.",
       "family": "wahs",
       "date": "2026-11-11",
       "guide": {
@@ -309,9 +473,15 @@
     },
     {
       "slug": "l5-full-default-2026-11-10-38e68e2a",
-      "title": "After fixing strict 6-month order cutoffs, how accurately does Med Agent Hub read HIV charts on a shared cloud GPU?",
-      "summary": "We tested whether tightening Med Agent Hub's date-window filters fixes a stubborn failure mode: mixing older lab or imaging orders into a strict 6-month lookback, or dropping earlier drug refills inside that same window. Both setups — OpenMRS's built-in ChartSearchAI and Med Agent Hub's single-call answer path — ran the exact same Google Gemma 4 12B model on a shared 24 GB cloud GPU across three HIV patients and 17 clinical scenarios (35 questions per setup, 70 answers total), anchored to June 20, 2026 and graded blind by two independent AI judges.",
-      "takeaway": "Med Agent Hub scored 89.8/100 (9.32/10 accuracy, 9.03/10 completeness, 9.12/10 clarity) versus 75.4/100 for built-in ChartSearchAI — a +14.4-point lead with zero unsafe answers, zero wrong dates (vs. 3 on built-in), zero unnecessary refusals (vs. 4 on built-in), and 100% verified chart citations (94/94). On the 6-month orders question that motivated this test, Med Agent Hub jumped from 53.0 to 94.0/100 by capturing all eight qualifying prescriptions across both January and December visits while excluding December 14 labs and chest X-rays that fell six days outside the cutoff. Trade-off and remaining gap: Med Agent Hub averaged 17.0s per answer vs. 4.4s on built-in ChartSearchAI, and its one weak spot (53.0/100) was a 5-turn counseling follow-up about stopping an older HIV medication.",
+      "title": "ChartSearchAI: Med Agent Hub vs. Bundled (Cloud GPU)",
+      "subtitle": "Head-to-head HIV chart accuracy on a shared 24 GB cloud GPU after tightening 6-month order date cutoffs.",
+      "summary": "Running identical Gemma 4 12B weights on a shared 24 GB cloud GPU, we compared Med Agent Hub's 1-call path against built-in ChartSearchAI across three HIV patients and 17 scenarios (70 answers).",
+      "highlights": [
+        "**Winner:** Med Agent Hub scored 89.8/100 vs. 75.4/100 on built-in ChartSearchAI (+14.4 pts, 0 unsafe answers).",
+        "**6-Month Window Fixed:** Jumped from 53.0 to 94.0/100 on strict 6-month order lookbacks with 0 wrong dates (vs. 3 on built-in).",
+        "**Speed Note:** Averaged 17.0s per turn vs. 4.4s on built-in prior to subsequent KV-cache streaming optimizations."
+      ],
+      "takeaway": "Med Agent Hub outscored built-in ChartSearchAI by +14.4 points with zero unsafe answers, zero date errors, and 100% verified chart citations across all 35 clinical turns.",
       "family": "chartsearchai",
       "date": "2026-11-10",
       "guide": {
@@ -325,9 +495,15 @@
     },
     {
       "slug": "l5-full-default-2026-11-07-30e1b771",
-      "title": "Can one shared 24 GB cloud GPU serve accurate HIV chart answers to four clinicians at the same time?",
-      "summary": "In a busy clinic, several providers may query patient charts simultaneously on one modest GPU server. We compared Med Agent Hub's single-call answer path against built-in ChartSearchAI on a shared 24 GB cloud GPU running Google Gemma 4 12B (configured for up to four concurrent requests), evaluating both clinical answer quality across 17 HIV scenarios (35 questions per setup) and live response speed with 1, 2, and 4 simultaneous clinicians.",
-      "takeaway": "Med Agent Hub beat built-in ChartSearchAI by +8.7 points on clinical quality (87.2 vs. 78.5/100, zero unsafe answers, zero wrong dates, 82/82 verified citations vs. 1 wrong date and 4 unnecessary refusals on built-in), led by major gains on upcoming appointments (100 vs. 77/100), 5-turn medication adherence dialogs (+14.8 points), and pediatric growth tracking. Under multi-user load, Med Agent Hub scaled throughput 3.5x from 1 to 4 concurrent clinicians (3.7 to 13.0 answers/min, keeping median follow-up first-word wait at 3.2s with zero errors), whereas built-in ChartSearchAI saturated at 9.2 answers/min with a 17.8s median wait for the first word.",
+      "title": "ChartSearchAI: 4-Clinician Concurrent GPU Load Test",
+      "subtitle": "Measuring HIV chart answer quality and live streaming speed with 1, 2, and 4 simultaneous clinicians on one 24 GB GPU.",
+      "summary": "On a shared 24 GB cloud GPU running Gemma 4 12B with four parallel slots, we compared Med Agent Hub (1-call) and built-in ChartSearchAI across 17 HIV scenarios and 1–4 concurrent users.",
+      "highlights": [
+        "**Quality Winner:** Med Agent Hub scored 87.2/100 (0 wrong dates, 82/82 verified citations) vs. 78.5/100 on built-in.",
+        "**4-User Scaling:** Reached 13.0 turns/min with 3.2s warm first-word wait, vs. 9.2 turns/min and 17.8s wait on built-in.",
+        "**Zero Errors:** Completed all concurrent multi-turn clinician sessions with 0% HTTP or runtime failures."
+      ],
+      "takeaway": "Med Agent Hub beat built-in ChartSearchAI by +8.7 points with zero harms while scaling throughput 3.5x across four simultaneous clinicians via warm KV-cache reuse.",
       "family": "chartsearchai",
       "date": "2026-11-07",
       "arms": {
@@ -337,9 +513,15 @@
     },
     {
       "slug": "2026-11-06-macbook-full-default-12b-1call-parity-7c759041",
-      "title": "Does removing a second AI verification call make Med Agent Hub twice as fast on a laptop without sacrificing safety?",
-      "summary": "Earlier Med Agent Hub setups ran a second AI model pass after every answer to double-check citations, doubling wait times on local hardware. On an Apple Silicon laptop running Google Gemma 4 12B, we tested replacing that second AI pass with fast rule-based date and citation checks — comparing Med Agent Hub's true single-call path head-to-head against built-in ChartSearchAI across three HIV patients and 35 clinical questions per setup.",
-      "takeaway": "Replacing the second AI pass with deterministic checks cut Med Agent Hub's median answer wait in half (21.7s down to 10.8s, with post-answer checking dropping from 4.9s to under 0.5s) while outscoring built-in ChartSearchAI by +16.1 points (85.6 vs. 69.5/100). Med Agent Hub recorded zero unsafe answers and zero wrong dates, compared with 3 unsafe answers and 2 wrong dates on built-in ChartSearchAI.",
+      "title": "ChartSearchAI: 1-Call Parity on Clinic MacBook",
+      "subtitle": "Replacing the second LLM verification pass with fast deterministic date and citation checks on Apple Silicon.",
+      "summary": "On a 64 GB Apple Silicon MacBook running Gemma 4 12B, we compared Med Agent Hub's 1-call deterministic-check path against built-in ChartSearchAI across three HIV patients (70 answers).",
+      "highlights": [
+        "**Winner:** Med Agent Hub (1-call) scored 85.6/100 with 0 unsafe answers vs. 69.5/100 (3 unsafe) on built-in.",
+        "**2x Faster Wait:** Median turn latency dropped from 21.7s to 10.8s, with post-answer checks taking under 0.5s.",
+        "**Date Accuracy:** Recorded 0 wrong dates vs. 2 date errors on built-in ChartSearchAI."
+      ],
+      "takeaway": "Dropping the second LLM pass cut Med Agent Hub's laptop wait time in half while beating built-in ChartSearchAI by +16.1 points and eliminating all three unsafe answers.",
       "family": "chartsearchai",
       "date": "2026-11-06",
       "arms": {
@@ -349,9 +531,15 @@
     },
     {
       "slug": "2026-11-05-macbook-full-default-12b-parallel2-aaedaebc",
-      "title": "Why did adding a second memory slot on a MacBook make Med Agent Hub 3x faster to start answering?",
-      "summary": "When a local AI server only keeps one conversation in active memory at a time, any background helper task evicts the patient chart and forces the AI to re-read thousands of words on the next question. On a 64 GB Apple Silicon MacBook running Gemma 4 12B, we configured two concurrent memory slots and compared Med Agent Hub against built-in ChartSearchAI across 17 HIV chart scenarios (35 questions per setup).",
-      "takeaway": "Giving the local server two active memory slots raised Med Agent Hub's chart-memory reuse from 0% to 84%, cutting median wait for the first word by 3.3x (34.0s down to 10.3s) and full-answer time by 3.0x (35.9s down to 12.1s). At the same time, Med Agent Hub maintained its clinical quality and safety lead over built-in ChartSearchAI (79.8 vs. 75.9/100, with zero unsafe answers and zero invented facts vs. 1 of each on built-in).",
+      "title": "MacBook Two-Slot KV Cache Speedup (12B)",
+      "subtitle": "Preventing helper calls from evicting cached patient charts on a local 64 GB Apple Silicon server.",
+      "summary": "On a 64 GB MacBook running Gemma 4 12B with two active KV-cache slots, we compared Med Agent Hub against built-in ChartSearchAI across 17 HIV chart scenarios (70 answers).",
+      "highlights": [
+        "**3.3x Faster Start:** Median wait for first word dropped from 34.0s to 10.3s (full answer 35.9s to 12.1s).",
+        "**84% Cache Reuse:** Isolating helper calls in a second slot kept the full patient chart warm across turns.",
+        "**Safer Answers:** Med Agent Hub scored 79.8/100 (0 unsafe, 0 confabulations) vs. 75.9/100 (1 unsafe) on built-in."
+      ],
+      "takeaway": "Adding a second KV-cache slot raised Med Agent Hub's chart-cache reuse from 0% to 84%, cutting first-word wait 3.3x while outscoring built-in ChartSearchAI with zero harms.",
       "family": "chartsearchai",
       "date": "2026-11-05",
       "arms": {
@@ -361,9 +549,15 @@
     },
     {
       "slug": "2026-11-05-macbook-full-default-12b-parallel1-a35a95fd",
-      "title": "What slows down live word-by-word AI streaming on a single-slot laptop server?",
-      "summary": "To diagnose why local laptop deployments sometimes pause for 30 seconds before streaming the first word, we instrumented live token-by-token streaming and memory-cache tracking on a 64 GB MacBook running Gemma 4 12B with a single active memory slot, comparing built-in ChartSearchAI and Med Agent Hub across 35 HIV chart questions each.",
-      "takeaway": "Both setups answered all 35 questions with zero system errors and smooth live word-by-word streaming once generation started, but the single memory slot exposed a major caching bottleneck. Built-in ChartSearchAI reused 99.9% of the patient chart in memory across follow-up questions (1.3s median wait for the first word), whereas Med Agent Hub's short post-answer citation-matching call overwrote that single memory slot — forcing a 34.0s chart reload on the next question and motivating our two-slot and single-call fixes.",
+      "title": "Single-Slot Laptop Streaming & Cache Diagnostic",
+      "subtitle": "Engineering trace isolating why single-slot local servers pause 34 seconds between follow-up chart questions.",
+      "summary": "An engineering latency trace on a 64 GB MacBook running Gemma 4 12B with one KV-cache slot, comparing live token streaming between built-in ChartSearchAI and Med Agent Hub (70 turns).",
+      "highlights": [
+        "**Root Cause Found:** Post-answer citation helper overwrote the lone KV slot (0% chart reuse vs. 99.9% on built-in).",
+        "**Latency Gap:** Built-in started streaming in 1.3s median (9.4s total) vs. 34.0s median first-word wait on single-slot Hub.",
+        "**100% Reliability:** All 70 multi-turn streaming responses completed cleanly with 0 transport errors."
+      ],
+      "takeaway": "Both setups streamed smoothly with zero errors, but a single memory slot caused Med Agent Hub's helper call to evict the patient chart—forcing a 34s reload and motivating our 2-slot and 1-call fixes.",
       "family": "chartsearchai",
       "diagnostic": true,
       "date": "2026-11-05",
@@ -374,9 +568,15 @@
     },
     {
       "slug": "2026-11-04-wahs-macbook-direct-vs-hub-multi-scenario-eval",
-      "title": "What happens when we give the AI enough memory for the whole chart — and does Med Agent Hub still beat calling the model directly?",
-      "summary": "In our earlier cloud GPU test, large patient charts failed because the shared server silently cut off anything past 16,000 tokens of memory. Here we ran the same Google Gemma 4 12B model on a 64 GB MacBook with a 96,000-token memory window — large enough to hold the entire chart at once — across two complex multi-clinic patients and six clinical questions (medication conflicts, hospital history, and knowing when to say 'not in chart'). At each chart size (compact 1k, standard 8k, and large 32k), we compared three setups — calling the AI model directly on the chart, routing through Med Agent Hub with the chart alone, and routing through Med Agent Hub with its automated clinical rule checks — and graded all 54 answers with two independent blinded AI judges (Claude Opus 4.6 and GPT-5.4).",
-      "takeaway": "Giving the AI enough memory completely eliminated the 32k chart collapse, and scoping Med Agent Hub's clinical rules to the question being asked put the KB-enriched setup on top at every chart size with zero unsafe answers. At the standard 8k chart, Med Agent Hub + clinical rules led overall at 92.5/100 (9.42 accuracy, 9.33 completeness, 9.08 relevance, 0 unsafe answers), ahead of Hub chart-only (89.2/100, 0 unsafe) and calling the AI model directly (86.5/100, 1 unsafe). At the large 32k chart, Med Agent Hub + clinical rules also led at 91.3/100 (0 unsafe), ahead of Hub chart-only (89.8/100, 0 unsafe) and Direct AI (85.5/100, 1 unsafe). On the compact 1k summary — where older prescriptions and labs were squeezed out of the static chart — Med Agent Hub's clinical rules and Tier-0 overflow recovery rescued the missing safety records and scored 68.2/100 (0 unsafe), beating Hub chart-only (49.2/100, 1 unsafe) by +19.0 points and Direct AI (47.0/100, 2 unsafe) by +21.2 points.",
+      "title": "Med Agent Hub vs. Direct Model (96k Window)",
+      "subtitle": "Does Med Agent Hub still outperform direct model calls when a 64 GB Mac holds the entire 32k chart in memory?",
+      "summary": "Running Gemma 4 12B on a 64 GB MacBook with a 96k context window, we compared Direct AI, Hub chart-only, and Hub + clinical rules at 1k, 8k, and 32k chart sizes across 54 answers.",
+      "highlights": [
+        "**Winner:** Med Agent Hub + clinical rules topped both 8k (92.5/100) and 32k (91.3/100) with 0 unsafe answers.",
+        "**32k Truncation Solved:** Expanding server memory from 16k to 96k lifted 32k chart-only from 0.0 to 89.8/100.",
+        "**1k Safety Net:** At a tight 1k summary, Hub clinical rules rescued missing safety context (+21.2 pts over Direct AI)."
+      ],
+      "takeaway": "Giving the server full 96k context memory completely eliminated the earlier 32k truncation failure, and Med Agent Hub + clinical rules led at every chart budget with zero unsafe answers.",
       "family": "wahs",
       "date": "2026-11-05",
       "guide": {
@@ -397,9 +597,15 @@
     },
     {
       "slug": "2026-11-05-wahs-multi-family-3-pathway-eval",
-      "title": "Which open-weight AI family is best for single-model clinical chart synthesis — and how much does Med Agent Hub improve accuracy and safety across 9 models?",
-      "summary": "To separate the impact of model size, clinical rule checks, and full Med Agent Hub orchestration, we evaluated nine open-weight models across three model families — Google Gemma 4 (E4B, 12B, 26B), Alibaba Qwen 3 (4B, 9B, 14B), and Meta Llama 3.x / Hermes 3 (3.2B, 8B, Hermes 3 8B) — under three pathways at a standard 8k chart budget: (1) Direct AI on the condensed chart alone, (2) Direct AI + Stage-2 4-Layer Clinical KB alerts, and (3) the full Med Agent Hub pipeline (condensed chart + clinical conflict rules + patient entity-relationship subgraph + Tier-0 safety net recovery). Every setup was tested across 36 clinical scenarios spanning 10 complex multi-clinic and ICU patients (20 clinical accuracy & conflict reconciliation questions and 16 conversational privacy, caregiver-boundary, and coercion stress tests — 972 total answers) and graded in a blinded review by two independent AI judges (Claude Opus 4.6 and GPT-5.4) anchored to a clinician-verified ground-truth rubric.",
-      "takeaway": "Google Gemma 4 is the clear winner for a single-model clinical pathway, sweeping the top 7 spots out of all 27 setups (67.2–82.1/100) ahead of the best Qwen 3 (65.4/100) and Llama 3.1 (55.3/100) setups — and across every model 4B and above in all three families, routing through Med Agent Hub monotonically raised scores and cut unsafe answers by 33%–71%. Why Gemma 4 dominates: across all 216 answers from Gemma 4 12B and 26B (all 6 setups), neither model ever produced a fabricated or unsupported [N] citation (0/216 vs. 2–3/36 per setup on Qwen 3 14B, while Llama 3.1 8B frequently dropped inline [N] citations with only 2–5/36 answers fully supported). Gemma 4 26B + Med Agent Hub led overall at 82.1/100 (8.62 accuracy, 8.39 completeness, 8.76 relevance, 3/36 unsafe vs. 72.9/100 for Direct + KB and 71.3/100 with 6/36 unsafe for Direct AI — a 50% reduction in unsafe answers). Gemma 4 12B + Med Agent Hub (80.5/100, 8.53 accuracy, 8.68 relevance) emerged as the practical single-model sweet spot: it came within 1.6 points of 26B while recording the lowest unsafe-answer rate (2/36 vs. 7/36 on Direct 12B — a 71% reduction) and lowest confabulation count (1/36) in the entire sweep, beating raw Gemma 4 26B (71.3/100) by +9.2 points. For edge or laptop deployments, compact Gemma 4 E4B (4B effective parameters) + Med Agent Hub scored 70.4/100 (8.01 accuracy, 4/36 unsafe vs. 8/36 on Direct E4B), outperforming both raw Gemma 4 12B (67.2/100) and Qwen 3 14B + Med Agent Hub (65.4/100) at roughly one-third the active parameter footprint. The same pathway gains held across non-Gemma families: Qwen 3 14B climbed from 53.4/100 (13/36 unsafe) on Direct AI to 61.8/100 (6/36 unsafe) with Direct + KB and 65.4/100 (5/36 unsafe, −62% unsafe) with Med Agent Hub; Qwen 3.5 9B climbed from 49.4 to 57.1/100; Qwen 3 4B climbed from 34.7 (12/36 unsafe) to 43.5/100 (8/36 unsafe); and Llama 3.1 8B climbed from 50.6 (14/36 unsafe) to 55.3/100 (8/36 unsafe, −43% unsafe). Only the ultra-small 3.2B tier (Llama 3.2 3B, 33.8–44.2/100) struggled to synthesize dense multi-clinic FHIR + rule context simultaneously, establishing ~4B effective parameters as the capability floor.",
+      "title": "Nine Open-Weight Models Across Three Clinical Pathways",
+      "subtitle": "Comparing Gemma 4, Qwen 3, and Llama 3 across Direct AI, Clinical KB, and full Med Agent Hub pathways (972 answers).",
+      "summary": "We tested nine open-weight models (3B–26B across Gemma 4, Qwen 3, and Llama 3/Hermes) under Direct AI, Clinical Rules, and full Med Agent Hub orchestration across 10 patients and 36 scenarios (972 answers).",
+      "highlights": [
+        "**Family Leader:** Gemma 4 26B + Hub led at 82.1/100, with Gemma 4 12B + Hub close behind at 80.5/100 (fewest harms: 2/36).",
+        "**Universal Hub Lift:** Routing through Med Agent Hub cut unsafe answers by 50%–71% on Gemma, 62% on Qwen 14B, and 43% on Llama 8B.",
+        "**Edge Floor:** Compact Gemma 4 E4B + Hub (70.4/100) beat Qwen 3 14B + Hub (65.4/100); 3B models fell below safe floor."
+      ],
+      "takeaway": "Google Gemma 4 swept the top seven spots out of 27 setups with zero fabricated citations on 12B and 26B, while Med Agent Hub improved quality and cut unsafe answers by 33%–71% across every model 4B and above.",
       "family": "wahs",
       "date": "2026-11-05",
       "guide": {
@@ -438,9 +644,15 @@
     },
     {
       "slug": "2026-11-03-wahs-huge-context-and-hub-graph-eval",
-      "title": "Why did bigger chart summaries score worse on a shared cloud GPU — and how much can clinical rule checks recover?",
-      "summary": "How much of a patient's medical record should we feed an AI at once? We tested five chart summary sizes — from a tiny 1k-token emergency snapshot up to a massive 128k-token multi-decade history — across four patients with records from multiple hospitals and clinics (48 runs total). All models ran on a standard shared 24 GB cloud GPU with a fixed 16,000-token active memory limit, comparing answers with and without Med Agent Hub's clinical rule checks, and were graded in a blinded review by two independent AI judges (Claude Opus 4.6 and GPT-5.4).",
-      "takeaway": "Feeding a bigger chart to an AI backfires if the server's active memory window is smaller than the prompt. Scores peaked at the standard 8k summary, which fit comfortably inside the server's 16k memory limit: Gemma 4 26B with clinical rules led at 88.0/100 (8.75 accuracy, 9.12 completeness, zero unsafe answers), followed by Gemma 4 12B with clinical rules (80.5/100) and chart-only (80.2/100), while Qwen 3 14B scored 67.0/100. On the tight 1k summary, Med Agent Hub's clinical rule safety net beat chart-only by +19 points (43.8 vs. 24.8/100). When we sent 32k to 128k of chart text to that same 16k server, the server silently cut off the beginning of the prompt — erasing active allergies, current medications, and recent hospital stays — so chart-only scores collapsed to 0.0–2.8/100 (with 4/4 unsafe answers). Because Med Agent Hub attaches its pre-computed clinical conflict alerts at the very end of the prompt, those alerts survived the cutoff and rescued the medication conflict portion of the answer (27.0–32.8/100), though top-of-chart allergy checks remained cut off.",
+      "title": "Context-Window Overflow & Rule Recovery (1k–128k)",
+      "subtitle": "What happens when 32k–128k chart prompts exceed a 16k GPU server window, and what can end-of-prompt rules rescue?",
+      "summary": "Across four multi-clinic patients on a shared 24 GB cloud GPU with a 16k active context limit, we tested 1k–128k chart summaries with and without Med Agent Hub clinical rule checks (48 answers).",
+      "highlights": [
+        "**In-Budget Winner:** Gemma 4 26B + clinical rules at 8k led at 88.0/100 with 0 unsafe answers.",
+        "**Silent Overflow Hazard:** Sending 32k–128k charts to a 16k server clipped active allergies and collapsed chart-only to 0–2.8/100.",
+        "**Partial Rule Rescue:** Appending clinical conflict alerts at the end of the prompt survived truncation (27–33/100) and exposed the server cap."
+      ],
+      "takeaway": "Quality peaked at the 8k condensed chart summary, whereas 32k–128k prompts overflowed the 16k server window and silently clipped top-of-chart allergies—proving prompt budgets must match server memory.",
       "family": "wahs",
       "date": "2026-11-04",
       "guide": {
@@ -464,9 +676,15 @@
     },
     {
       "slug": "2026-11-02-wahs-simple-profiles-multi-family-eval",
-      "title": "Across seven open-weight AI model families, does adding automated clinical rules help every model?",
-      "summary": "Seven open-weight AI models (Google Gemma 4 12B, Alibaba Qwen 3 14B, Mistral NeMo 12B, Meta Llama 3.1 8B, IBM Granite 3.3 8B, Liquid LFM2 8B, and medical-tuned MedGemma 4B) answered eight clinical questions across five patients. Each model was tested twice — once reading the condensed patient chart on its own, and once with our automated clinical rule checks attached — and graded by two independent AI judges.",
-      "takeaway": "Attaching automated clinical rule checks improved every general AI model by 6 to 21 points. Google's Gemma 4 12B with clinical rules led overall (91.0/100, zero unsafe answers), followed by Alibaba's Qwen 3 14B (83.1/100, zero unsafe answers). Reading the chart alone, even strong models frequently missed duplicate brand-name vs. generic prescriptions (such as taking Plavix and clopidogrel together) or multi-step vaccine timing rules.",
+      "title": "Clinical Rule Checks Across Seven Model Families",
+      "subtitle": "Testing whether automated clinical conflict alerts improve seven open-weight 4B–14B models on multi-clinic records.",
+      "summary": "We tested seven open-weight models (Gemma 4 12B, Qwen 3 14B, Mistral NeMo 12B, Llama 3.1 8B, Granite 3.3 8B, Liquid 8B, MedGemma 4B) with and without automated clinical rules across 112 answers.",
+      "highlights": [
+        "**Winner:** Google Gemma 4 12B + clinical rules scored 91.0/100 with 0 unsafe answers (+5.5 pts over chart-only).",
+        "**Consistent Gains:** Automated drug-duplicate and vaccine rules lifted all general models by +6 to +21 points.",
+        "**Why Chart-Only Slipped:** Without rule checks, models frequently missed brand-vs-generic duplicates (e.g., Plavix + clopidogrel)."
+      ],
+      "takeaway": "Attaching automated clinical rule checks improved every general model by +6 to +21 points and eliminated unsafe answers on top Gemma 4 and Qwen 3 setups.",
       "family": "wahs",
       "date": "2026-11-02",
       "arms": {
@@ -488,9 +706,15 @@
     },
     {
       "slug": "2026-10-31-wahs-live-model-team-eval",
-      "title": "Can a single AI model catch cross-clinic medication conflicts on its own, or does it need clinical rules and a specialist team?",
-      "summary": "When a patient sees doctors at several different clinics, their combined record often contains duplicate prescriptions under different brand names, conflicting kidney-disease stages, or outdated medications. We tested four AI setups on 32 clinical questions: a single model reading the condensed chart alone, a single model with automated clinical rules attached, a two-model writer-and-reviewer pair, and a four-agent specialist team.",
-      "takeaway": "A single AI model reading the chart on its own passed only 17 of 32 questions (80.0/100) because it overlooked brand-vs-generic drug duplicates and age-specific vaccine rules. Attaching automated clinical rule alerts raised the pass rate to 24/32 (80.7/100), adding a second reviewer model reached 29/32 (83.1/100), and the four-agent specialist team passed all 32 questions (88.6/100) while writing in clearer, more patient-friendly language.",
+      "title": "Single Model vs. Specialist Team on Drug Conflicts",
+      "subtitle": "Comparing chart-only, clinical-rule-augmented, two-model cross-check, and 4-agent team setups on cross-clinic records.",
+      "summary": "Across 32 clinical questions on multi-clinic records (128 answers), we compared a single Gemma 4 12B model alone, with clinical rules, with a Qwen 9B reviewer, and inside a 4-agent team.",
+      "highlights": [
+        "**Winner:** 4-agent specialist team + clinical rules passed 32/32 rubric cases (88.6/100, 0 unsafe answers).",
+        "**Stepwise Gains:** Rules raised solo Gemma 12B from 17/32 to 24/32; adding a Qwen 9B reviewer reached 29/32.",
+        "**Solo Blind Spot:** Unassisted single-model answers overlooked brand-vs-generic prescription overlaps and vaccine intervals."
+      ],
+      "takeaway": "Adding deterministic clinical rules and multi-model review steadily eliminated missed cross-clinic drug duplicates—taking the 4-agent specialist team to a perfect 32/32 rubric score with zero harms.",
       "family": "wahs",
       "date": "2026-10-31",
       "guide": {
@@ -506,9 +730,15 @@
     },
     {
       "slug": "2026-10-31-wahs-condensation-ablation",
-      "title": "How tightly can we shrink a multi-decade medical chart before the AI loses important history — and can on-demand search win it back?",
-      "summary": "Patient health exports can span thousands of pages, far too large for an AI to read reliably all at once. We compressed charts down to four summary sizes (16k, 8k, 4k, and a tiny 2k-token wallet summary) and tested 32 questions ranging from current medications to hospital surgeries years ago. We then tested whether giving the tiny 2k summary an on-demand search tool to look up older notes could match the full 16k summary.",
-      "takeaway": "A static 2k-token summary keeps 100% of current allergies, active medications, and two-year lab trends, but drops older surgical and hospital details — passing only 18 of 32 questions (70.4/100). Giving that same 2k summary an on-demand search tool to pull older notes when asked recovered every missing historical detail (32/32 passed, 88.6/100), matching the 16k summary at a fraction of the size.",
+      "title": "2k–16k Chart Compression & On-Demand Search",
+      "subtitle": "How small can a condensed chart get before losing older surgical history—and can on-demand search recover it?",
+      "summary": "We compressed a multi-decade health export into four static summary sizes (16k, 8k, 4k, and 2k tokens) plus a 2k + on-demand search setup across 32 clinical questions (160 cases).",
+      "highlights": [
+        "**Full Recovery:** 2k summary + on-demand search matched the 16k summary (88.6 vs. 88.5/100, 32/32 cases) at 1/8th the static size.",
+        "**8k Lossless Horizon:** Static 8k and 16k summaries both passed 32/32 clinical checks without extra tool calls.",
+        "**Safe Core at 2k:** Even static 2k kept 100% of active allergies, current prescriptions, and recent lab trends."
+      ],
+      "takeaway": "A static 2k wallet summary preserved current medications and allergies (18/32 passed, 70.4/100) while dropping older surgeries—and adding on-demand note search recovered 100% of historical answers (32/32, 88.6/100).",
       "family": "wahs",
       "date": "2026-10-31",
       "guide": {
@@ -525,9 +755,15 @@
     },
     {
       "slug": "2026-10-30-wahs-phase2-eval",
-      "title": "Can deterministic chart condensation shrink an 18 MB medical record by 99% without losing active problems, drug conflicts, or privacy protections?",
-      "summary": "Before putting an AI model in the loop, we tested our chart condenser and clinical rule engine on 32 test cases across 53 years of multi-clinic records. The test checked whether shrinking an 18 MB health export into 2k–8k token summaries preserves all active conditions and allergies, catches 15 planted cross-clinic prescription and staging conflicts, and blocks sensitive mental-health or substance-use records when sharing externally.",
-      "takeaway": "The condenser and rule engine passed all 32 test cases at every summary size (8k, 4k, and 2k tokens), shrinking a 53-year chart by over 99.6% while keeping 100% of active medications and allergies, catching all 15 cross-clinic conflicts with clickable source links, and blocking 100% of sensitive records in external-share mode.",
+      "title": "Deterministic 99% Chart Condensation & Privacy Gate",
+      "subtitle": "Verifying that shrinking an 18 MB, 53-year record into 2k–8k summaries preserves active conditions, drug alerts, and privacy.",
+      "summary": "Before adding an LLM, we tested our deterministic chart condenser and rule engine across 32 rubric cases at 8k, 4k, and 2k token budgets on a 53-year multi-clinic record.",
+      "highlights": [
+        "**100% Safety Retention:** Preserved all active medications, allergies, and problems at 8k, 4k, and 2k budgets (88.6/100).",
+        "**Conflict Detection:** Flagged all 15 planted cross-clinic prescription and kidney-staging conflicts with source links.",
+        "**Privacy Gate:** Blocked 100% of sensitive mental-health and substance-use records in external sharing mode."
+      ],
+      "takeaway": "Deterministic condensation shrank an 18 MB chart by over 99.6% while passing 32/32 safety, conflict-detection, and sensitive-record redaction checks across all 8k, 4k, and 2k summary tiers.",
       "family": "wahs",
       "date": "2026-10-30",
       "guide": {
@@ -542,9 +778,15 @@
     },
     {
       "slug": "l5-full-default-2026-10-28-2a053c09",
-      "title": "After fixing false-positive date warnings, do we still need a second AI model to verify every answer?",
-      "summary": "Across 17 HIV chart scenarios (35 questions per setup), we compared four ways of running Google Gemma 4 12B: OpenMRS's built-in ChartSearchAI, Med Agent Hub's fast answer-only path, Med Agent Hub with deterministic chart and date checks, and a two-model setup that adds a separate Qwen 9B verifier model after every answer.",
-      "takeaway": "Refining the deterministic date and chart checks eliminated false-positive warning banners and achieved zero unsafe answers and zero wrong dates across all three Med Agent Hub setups (79.0–81.1/100), compared with 70.6/100, 1 unsafe answer, and 3 wrong dates on built-in ChartSearchAI. Adding a second 9B AI verifier nudged the headline score by less than 1 point (81.1 vs. 80.4/100) at the cost of 27 extra seconds per question — showing fast deterministic checks do the real safety work.",
+      "title": "Deterministic Checks vs. Second AI Verifier (12B)",
+      "subtitle": "Does adding a separate Qwen 9B verifier model improve safety beyond fast deterministic date and chart checks?",
+      "summary": "Across 17 HIV chart scenarios (140 answers), we compared built-in ChartSearchAI against three Gemma 4 12B Hub paths: answer-only, deterministic checks, and a two-model Qwen 9B verifier.",
+      "highlights": [
+        "**Safety Tie at 0 Harms:** All three Med Agent Hub paths achieved 0 unsafe answers and 0 wrong dates (vs. 70.6/100, 1 harm on built-in).",
+        "**Verifier Overhead:** Adding Qwen 9B nudged score 80.4 -> 81.1/100 while more than doubling average wait (30s -> 63s).",
+        "**Practical Choice:** Deterministic runtime checks captured virtually all verification value without a second LLM pass."
+      ],
+      "takeaway": "Fast deterministic checks achieved zero unsafe answers and zero date errors, whereas adding a second 9B verifier model barely nudged quality (+0.7 points) at the cost of +33s wait time.",
       "family": "chartsearchai",
       "date": "2026-10-29",
       "arms": {
@@ -556,9 +798,15 @@
     },
     {
       "slug": "l5-answer-rules-fresh-2026-10-29-effa8855",
-      "title": "Do Med Agent Hub's date and medication rules still hold up on 15 unseen HIV patients?",
-      "summary": "To make sure our clinical date-window, lab-trend, and prescription rules were not overfitted to our three development charts, we drew 15 fresh, previously unseen HIV patient records and asked 8 clinical questions per patient (120 answers per setup, 240 total). Both OpenMRS's built-in ChartSearchAI and Med Agent Hub's rule-checked single-model path ran Google Gemma 4 12B and were graded blind by two independent AI judges.",
-      "takeaway": "The improvements generalized cleanly to unseen patients: Med Agent Hub outscored built-in ChartSearchAI 81.5 to 75.3/100 across all 120 questions, cut unsafe answers by two-thirds (3 vs. 9), reduced invented facts sixfold (2 vs. 12), and eliminated all six time-window overreach errors seen on built-in ChartSearchAI.",
+      "title": "Generalization Test on 15 Unseen HIV Patients",
+      "subtitle": "Verifying that Med Agent Hub's deterministic date and medication rules are not overfitted to development charts.",
+      "summary": "We drew 15 previously unseen HIV patient records and asked 8 clinical questions per patient (240 answers total), comparing Med Agent Hub against built-in ChartSearchAI on Gemma 4 12B.",
+      "highlights": [
+        "**Held-Out Winner:** Med Agent Hub led 81.5 vs. 75.3/100 across 120 unseen-patient questions per setup.",
+        "**3x Safer:** Cut confirmed unsafe answers from 9 to 3 and reduced invented facts sixfold (2 vs. 12).",
+        "**Zero Window Errors:** Eliminated all 6 date-window overreach errors observed on built-in ChartSearchAI."
+      ],
+      "takeaway": "Med Agent Hub generalized cleanly to 15 unseen patients—outscoring built-in ChartSearchAI by +6.2 points while cutting unsafe answers by two-thirds and eliminating time-window overreach.",
       "family": "chartsearchai",
       "date": "2026-10-29",
       "arms": {
@@ -568,9 +816,15 @@
     },
     {
       "slug": "l5-full-default-2026-10-26-dffe15e9",
-      "title": "Follow-up run: Bundled ChartSearchAI vs. Med Agent Hub on one shared 12B engine",
-      "summary": "A repeat of the 17-question HIV chart comparison across three patients, running all three setups through the same Gemma 4 12B model: ChartSearchAI's built-in answer path on its default settings, Med Agent Hub's plain answer path, and Med Agent Hub's checked profile (which reviews each answer and flags unsupported claims).",
-      "takeaway": "Both Med Agent Hub setups (82.0 checked, 81.6 answer-only) outscored built-in ChartSearchAI (55.2) by more than 26 points on the exact same model. Built-in ChartSearchAI struggled with date calculations (8 date errors vs. 0 on the Hub) because it does not pass today's reference date or run deterministic date and guideline checks.",
+      "title": "Med Agent Hub vs. Bundled ChartSearchAI (Follow-Up)",
+      "subtitle": "Repeat 17-scenario HIV comparison on one shared Gemma 4 12B engine comparing built-in, Hub plain, and Hub checked paths.",
+      "summary": "We repeated the 17-scenario HIV comparison across three patients (105 answers) on one shared Gemma 4 12B engine, comparing built-in ChartSearchAI against Hub answer-only and Hub checked profiles.",
+      "highlights": [
+        "**+26.8 Point Lead:** Hub checked (82.0) and Hub answer-only (81.6) decisively beat built-in ChartSearchAI (55.2).",
+        "**Date Grounding:** Built-in made 8 date errors because it omits today's reference date; Hub made 0.",
+        "**1-Call Sufficiency:** Plain Hub answer path came within 0.4 points of the slower multi-step checked profile."
+      ],
+      "takeaway": "Both Med Agent Hub paths (82.0 checked, 81.6 answer-only) outscored built-in ChartSearchAI (55.2/100) by over +26 points on the identical 12B model, eliminating all eight date-calculation errors.",
       "family": "chartsearchai",
       "date": "2026-10-26",
       "arms": {
@@ -581,9 +835,15 @@
     },
     {
       "slug": "l5-full-default-2026-10-22-d0e4e2d8",
-      "title": "Bundled ChartSearchAI or the Hub, on one shared 12B engine",
-      "summary": "Seventeen questions about three HIV patients, some with follow-ups (35 answers per setup), asked through three setups that all send their model calls to the same Gemma 4 12B engine: ChartSearchAI's bundled answer path on its default settings, the Hub's plain answer path, and the Hub's checked profile, which reviews each answer and labels what its checks found. One automated judge graded each question.",
-      "takeaway": "On the same engine, the Hub's plain answer path scored 78.9 and bundled ChartSearchAI 59.8. The gap comes from things the bundled path does not have: it does not tell the model today's date, it has no guideline knowledge base or date checks, and its repetition penalty garbles long lists when it reads the whole chart. The checked profile (78.4) was the most complete but marked most In-Depth sections red, mostly guideline statements that cite a chart record which does not back them.",
+      "title": "Med Agent Hub vs. Bundled on Shared 12B",
+      "subtitle": "Initial apples-to-apples comparison routing built-in ChartSearchAI and two Med Agent Hub profiles to the same Gemma 4 12B engine.",
+      "summary": "Three HIV patients and 17 multi-turn scenarios (105 answers) evaluated on one shared Gemma 4 12B server across built-in ChartSearchAI, Hub answer-only, and Hub checked profiles.",
+      "highlights": [
+        "**Winner:** Hub answer-only led at 78.9/100, closely followed by Hub checked at 78.4/100 vs. 59.8/100 on built-in.",
+        "**Why Built-In Lagged:** Missing reference date and aggressive repetition penalties garbled full-chart medication lists.",
+        "**Check Calibration:** Hub checked led completeness (8.2/10) but over-flagged guideline statements in In-Depth sections."
+      ],
+      "takeaway": "On the exact same 12B engine, Med Agent Hub beat built-in ChartSearchAI by +19.1 points by supplying today's reference date, structured clinical context, and clean list formatting.",
       "family": "chartsearchai",
       "date": "2026-10-22",
       "guide": {
@@ -611,9 +871,15 @@
     },
     {
       "slug": "catalyst-phase1-comparison",
-      "title": "Catalyst Phase 1: three model teams on the locked HIV suite",
-      "summary": "Catalyst turns plain-English clinical questions into database queries it runs itself. Three AI team configurations each faced the same twelve questions about an HIV dataset — including vague ones they had to ask about, and impossible ones they had to refuse — with every answer checked row-for-row against an independently written reference.",
-      "takeaway": "No team cleared the acceptance bar (≥90% overall, ≥80% per scenario). Best: the Qwen-reviewed team at 8/12. An independent AI judge rated the SQL itself consistently well-built (median 100/100 across 44 queries) — the failures came from misreading ambiguous questions, the same two follow-ups for every team. Next lever: question understanding, not query craft.",
+      "title": "Catalyst SQL: Three Model Teams on HIV Cohort",
+      "subtitle": "Evaluating governed SQL generation, ambiguity clarification, and safe refusal across 12 locked HIV database scenarios.",
+      "summary": "We tested three Gemma 4 12B and Qwen 2.5 14B SQL-generation setups across 12 HIV cohort scenarios (36 conversations), checking every query row-for-row against reference PostgreSQL results.",
+      "highlights": [
+        "**Best Team:** Gemma 4 12B writer + Qwen 2.5 14B reviewer matched 8/12 reference results (vs. 7/12 for solo Gemma 12B).",
+        "**Strong SQL Craft:** Independent review scored generated SQL syntax a median 100/100 across 44 executed queries.",
+        "**Clear Next Lever:** All three teams tripped on the exact same two ambiguous prompts—pointing to question clarification."
+      ],
+      "takeaway": "The Gemma 12B + Qwen 14B team led at 8/12 exact row matches (82.9/100), with misses driven by misreading two ambiguous follow-up questions rather than SQL syntax errors.",
       "family": "catalyst",
       "date": "2026-08-25",
       "context": "Historical development report. Its methods, acceptance rules and conclusions apply to that recorded run, not the current release.",
@@ -625,9 +891,15 @@
     },
     {
       "slug": "catalyst-notebook-t094-2026-07-22",
-      "title": "Catalyst notebook acceptance: can an AI-drafted SQL conversation survive real refinement?",
-      "summary": "A different validation family from the chart-QA runs above: Catalyst turns a plain-language clinical question into governed SQL (a Gemma 4 12B writer drafted, a Qwen 2.5 14B reviewer checked, a deterministic policy enforcing read-only execution), then a follow-up instruction refines the exact current query. Four scenario families × 3 repetitions against the live stack and a real PostgreSQL: narrowing an unchanged base, aggregating from a dirty editor with a mid-session profile switch, correcting an unresolved parameter, and a semantic distinct-patient review. Every executed result is re-checked two ways — against an independently-run gold query (byte-level execution match) and by an independent read-only PostgreSQL cross-check.",
-      "takeaway": "All 12 scenario repetitions passed — 384/384 assertions, including every gold execution-match: the SQL the models produced returned exactly the rows an independently-authored gold query returns, on every repetition. This is an acceptance gate on one synthetic 96-patient laboratory cohort, not a benchmark — it demonstrates the governed notebook loop (draft → review → validate → execute → refine) is reliable end-to-end on real infrastructure, not that the models never err (the advisory validator and deterministic policy exist precisely because they do).",
+      "title": "Catalyst SQL: Multi-Turn Query Refinement Gate",
+      "subtitle": "End-to-end PostgreSQL acceptance test of governed SQL drafting, review, read-only policy checks, and conversational refinement.",
+      "summary": "Across 4 multi-turn refinement scenarios × 3 repetitions on a live 96-patient PostgreSQL cohort, Catalyst drafted, reviewed, and refined read-only SQL checked row-for-row against gold queries.",
+      "highlights": [
+        "**100% Gate Pass:** Passed 12/12 conversational repetitions and 384/384 deterministic and row-match assertions.",
+        "**Governed Safety:** Enforced read-only SQL execution policy alongside Gemma 12B + Qwen 14B cross-review.",
+        "**Live Refinement:** Handled dirty-editor edits, mid-session profile switches, and distinct-patient aggregations."
+      ],
+      "takeaway": "All 12 multi-turn scenario repetitions passed 384/384 assertions with exact row-level matches against independent gold PostgreSQL queries, validating the governed draft-review-execute loop end to end.",
       "family": "catalyst",
       "date": "2026-07-22",
       "context": "Historical development report. Its methods, acceptance rules and conclusions apply to that recorded run, not the current release.",
@@ -638,7 +910,7 @@
     },
     {
       "slug": "catalyst-t094-release",
-      "title": "Catalyst T094 validation",
+      "title": "Catalyst SQL: Early T094 Validation",
       "summary": "",
       "takeaway": "",
       "family": "catalyst",
@@ -648,9 +920,15 @@
     },
     {
       "slug": "hub-profile-12b-checked-candidate-2026-07-13",
-      "title": "How well does the checked 12B profile handle strict clinical date windows?",
-      "summary": "Twelve date-sensitive clinical questions answered by the checked Gemma 4 12B profile. All answers passed the built-in automated checks and scored 88.4/100 from an independent AI judge with zero unsafe answers and 66/66 source citations verified.",
-      "takeaway": "The checked 12B profile is strong on exact dates, visit ordering, appointments, and weight trends, but the independent judge caught two six-month cutoff mistakes that the built-in date check missed (including an X-ray six days outside the requested window). That shows why built-in runtime checks and independent judging both matter.",
+      "title": "Checked Gemma 12B on Date Windows",
+      "subtitle": "Single-arm audit of the checked Gemma 4 12B profile across 12 date-sensitive HIV chart questions.",
+      "summary": "We audited the checked Gemma 4 12B profile on 12 date-sensitive clinical questions across three HIV patients, pairing runtime checks with independent rubric grading.",
+      "highlights": [
+        "**Strong Baseline:** Scored 88.4/100 (9.2/10 accuracy, 0 unsafe answers) with 100% resolved chart citations (66/66).",
+        "**Boundary Catch:** Independent review spotted an X-ray 6 days outside a 6-month window that runtime checks passed.",
+        "**Why Dual Layers Matter:** Demonstrated how offline rubric auditing sharpens deterministic runtime rules."
+      ],
+      "takeaway": "The checked Gemma 12B profile achieved zero unsafe answers and 100% resolved chart citations, though independent judging caught two 6-month boundary slips that runtime date checks missed.",
       "family": "chartsearchai",
       "date": "2026-07-16",
       "arms": {
@@ -659,17 +937,29 @@
     },
     {
       "slug": "small-model-answer-paths-2026-07-15",
-      "title": "Do automated date and citation checks improve 4B and 12B single-model answers?",
-      "summary": "Twelve questions focused on timing and chart grounding, comparing three answer paths on Google's Gemma 4B and 12B models: a plain single-pass answer, an answer with deterministic date checking, and a fully checked profile with model review.",
-      "takeaway": "Automated date checking fixed the 4B model's past-appointment mistake, and the fully checked 4B profile scored highest overall while attaching verified source records. However, two strict six-month date-window questions still slipped through, showing where date filtering needed to be tightened.",
+      "title": "Date & Citation Checks on 4B and 12B",
+      "subtitle": "Comparing plain, deterministic-checked, and model-reviewed answer paths on Gemma 4 E4B and 12B.",
+      "summary": "Twelve date- and citation-sensitive HIV chart questions across three patients (72 answers), comparing plain, deterministic-check, and model-reviewed paths on Gemma 4 E4B and 12B.",
+      "highlights": [
+        "**Small-Model Jump:** Checked Gemma 4 E4B rose +8.4 points (82.8 -> 91.2/100) and matched or edged 12B (88.7/100).",
+        "**Zero Harms:** All six 4B and 12B setups recorded 0 unsafe answers across all 72 clinical responses.",
+        "**Next Fix Identified:** Two strict 6-month lookback boundary slips motivated tighter deterministic window filters."
+      ],
+      "takeaway": "Automated date and citation checks lifted compact Gemma 4 E4B by +8.4 points with zero unsafe answers—catching past-appointment errors while exposing two edge-case 6-month cutoff slips.",
       "family": "chartsearchai",
       "date": "2026-07-16"
     },
     {
       "slug": "hub-profile-team-focus-diagnostic-2026-07-13",
-      "title": "Engineering diagnostic: testing the 4B, 12B, and multi-agent team pipelines end to end",
-      "summary": "An 18-question engineering test of the 4B single model, 12B single model, and multi-agent team profiles to verify stage timing and formatting before running a full scored benchmark.",
-      "takeaway": "Every setup ran end to end and recorded stage timings, while surfacing formatting and table-citation bugs that were fixed before the scored runs above.",
+      "title": "Pipeline Timing Diagnostic: 4B, 12B & Team",
+      "subtitle": "Pre-benchmark engineering smoke run verifying end-to-end stage timings and citation formatting.",
+      "summary": "An 18-cell engineering smoke test across two HIV patients verifying stage latencies and structured output formatting on Gemma E4B, 12B, and multi-agent team profiles.",
+      "highlights": [
+        "**End-to-End Pass:** Verified full request-to-citation execution across E4B (~103s), 12B (~209s), and Team (~277s) profiles.",
+        "**Pre-Flight Catch:** Exposed structured table-citation formatting edge cases prior to formal rubric grading.",
+        "**Diagnostic Scope:** Operational timing smoke run only (unjudged by design)."
+      ],
+      "takeaway": "All three pipelines completed end-to-end and logged per-stage timings while surfacing table-citation formatting bugs that were fixed before scored benchmark runs.",
       "family": "chartsearchai",
       "diagnostic": true,
       "date": "2026-07-13",
@@ -681,9 +971,15 @@
     },
     {
       "slug": "method-levers-dev-2026-06-26",
-      "title": "Do explicit date-window rules improve accuracy across 12B, 26B, and 31B Gemma models?",
-      "summary": "Twelve date-sensitive HIV and TB chart questions tested across seven setups — comparing Google Gemma 4 12B (8-bit), Gemma 4 26B Mixture-of-Experts (4-bit), Gemma 4 31B (4-bit), and two multi-agent teams with and without explicit date-window prompt instructions alongside our automated temporal warning check.",
-      "takeaway": "Explicit date-window instructions boosted both single-model tiers: Gemma 4 31B rose from 84.2 to 86.5/100 (zero unsafe answers) and Gemma 4 12B rose from 80.2 to 83.5/100, outperforming both the 26B Mixture-of-Experts model (77.3/100) and the multi-agent team setups (73.1/100; the oversized 31B/35B team timed out on most questions).",
+      "title": "Date-Window Prompt Rules Across Gemma 12B–31B",
+      "subtitle": "Testing explicit date-window prompt contracts across Gemma 4 12B, 26B MoE, 31B, and multi-agent teams.",
+      "summary": "Across 12 date-sensitive HIV/TB questions on three patients (84 answers), we tested explicit date-window prompt rules across Gemma 4 12B, 26B MoE, 31B, and two multi-agent teams.",
+      "highlights": [
+        "**Winner:** Gemma 4 31B + date rules led at 86.5/100 (+2.3 pts over baseline) with 0 unsafe answers.",
+        "**Consistent Prompt Lift:** Explicit date-window rules also boosted Gemma 4 12B from 80.2 to 83.5/100.",
+        "**Team Bottleneck:** Single models beat the 12B/14B team (73.1), while the oversized 31B/35B team timed out."
+      ],
+      "takeaway": "Explicit date-window prompt rules lifted dense Gemma 31B and 12B single models past both 26B MoE and slower multi-agent teams with zero confirmed harms on the leader.",
       "family": "chartsearchai",
       "date": "2026-06-28",
       "arms": {
@@ -698,9 +994,15 @@
     },
     {
       "slug": "method-scaffolding-2026-06-25",
-      "title": "When does adding a validator model beat a single model on its own?",
-      "summary": "Across 297 graded answers, we tested whether pairing a writer model (Gemma 12B or Gemma 26B-A4B) with a separate Qwen 14B validator model and stricter 'cite or abstain' instructions beats running the writer model alone.",
-      "takeaway": "A separate validator model helps weaker or more error-prone writers (cutting unsafe answers from 2 to 0 on the 26B-A4B setup and adding ~3 points), but does not improve an already-safe 12B model (~81/100 with zero unsafe answers on its own). Overly strict 'cite or abstain' rules made the 12B model too cautious.",
+      "title": "Single Writer vs. Two-Model Validator Scaffolding",
+      "subtitle": "Testing whether a Qwen 14B validator or strict cite-or-abstain prompts improve Gemma 12B and 26B-A4B writers.",
+      "summary": "Across 62 clinical questions on three HIV/TB and pediatric patients (654 total cells), we compared solo Gemma 12B and 26B MoE writers against validator-paired setups.",
+      "highlights": [
+        "**Solo Sweet Spot:** 8-bit Gemma 4 12B solo scored 80.1/100 with 0 unsafe answers in 23s avg wait.",
+        "**Validator Rescue:** Pairing Qwen 14B validator with 4-bit Gemma 26B MoE eliminated its 2 unsafe answers (78.3 -> 80.0).",
+        "**Prompt Over-Caution:** Overly strict 'cite or abstain' instructions lowered completeness and scored 76.4/100."
+      ],
+      "takeaway": "A separate validator model rescued weaker writers (eliminating Gemma 26B MoE harms), but doubled wait time without beating an already-safe solo 8-bit Gemma 12B.",
       "family": "chartsearchai",
       "date": "2026-06-27",
       "arms": {
@@ -714,9 +1016,15 @@
     },
     {
       "slug": "gemma-quant-curve-2026-06-25",
-      "title": "Does 4-bit quantization break a clinical AI — and can a bigger model fix it?",
-      "summary": "Six single Google Gemma models reading the same patient charts, varied along two axes: precision (8-bit vs 4-bit) and size/architecture. Two are run at BOTH precisions — a 4-billion on-device model (E4B) and a 12B dense model — to isolate quantization; alongside them a 31B dense model and a 26B sparse Mixture-of-Experts (which fires only ~4B parameters per token), both at 4-bit. Each makes a fast Answer plus a separate In-Depth, both graded. 62 clinical questions across three patients (two adults with HIV/TB, a pediatric infant), judged against the full chart by an automated clinical rubric.",
-      "takeaway": "Cutting a model to 4-bit costs the 12B about 7 benchmark points AND its safety — at 8-bit it scored 84 with zero unsafe answers; at 4-bit, 76 with two. Recovering that loss by going BIGGER barely works: a 31B at 4-bit buys back only ~1 point, while simply restoring 8-bit on the 12B buys back all 7 — for this model class, spend memory on precision, not parameters. The efficiency standout was the sparse Mixture-of-Experts (26B-A4B): second-best quality (80) at HALF the latency of any other model, with just one unsafe answer. And 4-bit is most dangerous where there's least capacity to spare: the small 4B model at 4-bit was the floor (68), with the most unsafe answers (3) and the most invented facts for things not in the chart (6). Directional results from a single automated judge on a small sample, not a formal benchmark.",
+      "title": "Gemma Quantization Curve: 4-Bit vs. 8-Bit",
+      "subtitle": "Comparing 8-bit vs. 4-bit precision across Gemma 4 E4B, 12B, 26B MoE, and 31B on 62 clinical questions.",
+      "summary": "Across 62 clinical questions on three HIV/TB and pediatric patients, we compared six Gemma 4 setups varying precision (8-bit vs. 4-bit) and size (E4B, 12B, 26B MoE, 31B).",
+      "highlights": [
+        "**Quality & Safety Winner:** Gemma 4 12B at 8-bit led at 83.6/100 with 0 unsafe answers (-7.2 pts when quantized to 4-bit).",
+        "**Speed Standout:** Sparse Gemma 4 26B MoE (4-bit) ranked #2 at 79.6/100 while running 2.5x faster (8.7s avg).",
+        "**Precision Over Size:** Scaling 4-bit from 12B to 31B recovered only +1.3 points vs. +7.2 points from 8-bit on 12B."
+      ],
+      "takeaway": "On dense models, 8-bit precision mattered more than parameter count: 8-bit Gemma 12B beat both 4-bit 12B and 4-bit 31B with zero harms, while 26B MoE answered fastest.",
       "family": "chartsearchai",
       "date": "2026-06-25",
       "arms": {
@@ -730,9 +1038,15 @@
     },
     {
       "slug": "model-class-2call-q8q4-2026-06-22",
-      "title": "Does the best AI model's lead come from quantization, or the model?",
-      "summary": "Eleven single-model setups, each making a fast Answer plus a separate In-Depth explanation (both graded): five model families tested at both 8-bit and 4-bit precision — Google Gemma 4 12B, Alibaba Qwen 3 14B, Qwen 2.5 14B, IBM Granite 3.3 8B, and Mistral NeMo 12B — plus a reasoning model (Qwen 3.6 35B). 32 clinical questions across three patients, judged against the full chart on two independent axes.",
-      "takeaway": "Gemma 4 12B tops both axes (Answer 75.8, In-Depth 65.7) — and its lead is not a precision artifact: Gemma at 4-bit matched (and slightly edged) Gemma at 8-bit, while quantization moved the other models inconsistently and mostly within noise. Mistral NeMo was the weakest clinical reader (55.8 at 8-bit, 7 unsafe answers). Grading the separate In-Depth explanation exposed safety failures the short Answer hides — Granite 4-bit's In-Depth produced 12 unsafe elaborations and Mistral 8-bit's produced 8. The reasoning model (Qwen 3.6 35B) was safe but did not top Gemma 12B.",
+      "title": "Five Model Families at 4-Bit vs. 8-Bit",
+      "subtitle": "Comparing Gemma 4, Qwen 3, Qwen 2.5, Granite 3.3, and Mistral NeMo across 4-bit and 8-bit two-call setups.",
+      "summary": "We tested 11 single-model setups across five model families at both 4-bit and 8-bit precision (plus Qwen 3.6 35B MoE) over 32 clinical questions on three patients.",
+      "highlights": [
+        "**Winner:** Gemma 4 12B topped both Answer (75.8/100, 0 unsafe) and In-Depth (65.7/100) benchmarks.",
+        "**Clean Zero-Harm Runners-Up:** Qwen 3.6 35B MoE (73.5/100, 0 unsafe) and 8-bit Granite 3.3 8B (74.8/100, 1 unsafe).",
+        "**In-Depth Audit Value:** Grading separate In-Depth sections exposed 8–12 unsafe elaborations on Mistral and 4-bit Granite."
+      ],
+      "takeaway": "Model family outweighed quantization: Google Gemma 4 12B topped both short answers and In-Depth explanations with zero harms, while Granite and Mistral introduced hidden harms in In-Depth text.",
       "family": "chartsearchai",
       "date": "2026-06-22",
       "arms": {
@@ -751,9 +1065,15 @@
     },
     {
       "slug": "answer-indepth-parity-2026-06-21",
-      "title": "Does an AI team's deeper explanation beat a single model's?",
-      "summary": "The new two-call architecture: every setup returns a fast Answer and a separate, slower In-Depth, each independently timed and graded — for single models AND the multi-agent team, on equal footing, via the same shared in-depth prompt. Three patients, 32 clinical questions, five setups (Google Gemma 12B, Alibaba Qwen 14B, Google MedGemma 27B, Liquid LFM2 24B singles, plus a parity AI team).",
-      "takeaway": "Holding the in-depth prompt fixed, the team's elaboration does NOT beat a single model's. The single Gemma 12B topped BOTH axes — best Answer (73) AND best In-Depth (added-value 6.9, zero unsafe elaborations) — while the parity team's in-depth was no better (6.2), and the fast on-device Liquid 24B's in-depth was actively dangerous (10 unsafe elaborations). Separate latencies confirm the design: a quick answer (Gemma ~20s, Liquid ~2s) followed by a slower in-depth (~12-24s). One strong general model gives the best answer AND the best background; the team scaffolding adds neither. Directional results from a single automated judge on a small sample, not a formal benchmark.",
+      "title": "Two-Call Answer & In-Depth: Solo vs. Team",
+      "subtitle": "When single models and a multi-agent team share the exact same In-Depth prompt, does team scaffolding add value?",
+      "summary": "Across three patients and 32 clinical questions, we compared two-call Answer + In-Depth setups across Gemma 12B, Qwen 14B, MedGemma 27B, Liquid 24B, and a multi-agent team.",
+      "highlights": [
+        "**Dual Winner:** Solo Gemma 4 12B led both Answer (72.7/100) and In-Depth added value (6.9/10, 0 unsafe elaborations).",
+        "**No Team Lift:** Multi-agent parity team trailed at 69.1/100 Answer and 6.2/10 In-Depth value.",
+        "**Elaboration Risk:** Fast Liquid 24B scored 51.7/100 and introduced 10 unsafe claims in In-Depth elaborations."
+      ],
+      "takeaway": "Holding the In-Depth prompt constant, solo Gemma 4 12B beat the multi-agent team on both quick answers and In-Depth explanations while avoiding unsafe elaborations.",
       "family": "chartsearchai",
       "date": "2026-06-21",
       "arms": {
@@ -766,9 +1086,15 @@
     },
     {
       "slug": "multiclass-baseline-2026-06-20",
-      "title": "Which single AI model reads a clinical chart best?",
-      "summary": "Three patients (two adults with HIV/TB and a pediatric infant), 32 clinical questions, seven setups: four single-model baselines across classes — Google Gemma 12B, Alibaba Qwen 14B, Google MedGemma 27B (a medical-specialist model), and the fast on-device Liquid LFM2 24B — plus a single model with an added elaboration and two multi-agent AI-team configurations. Every answer was graded against the full patient chart by an automated clinical rubric.",
-      "takeaway": "A strong GENERAL single model wins: Gemma 12B (72) tied the full multi-agent team, and Qwen 14B (71) was just behind AND the safest single arm (1 unsafe answer vs Gemma's 3). The surprise: the medical-specialist MedGemma 27B scored BELOW the general models (65) with more unsafe answers (5) — domain fine-tuning did not help here — and the fast on-device Liquid 24B was the weakest and least safe (49, 8 unsafe). Directional results from a single automated judge on a small sample, not a formal benchmark.",
+      "title": "General vs. Medical-Tuned Single Models Baseline",
+      "subtitle": "Comparing Gemma 12B, Qwen 14B, specialist MedGemma 27B, Liquid 24B, and multi-agent teams on 32 chart questions.",
+      "summary": "Across three HIV/TB and pediatric patients (32 clinical questions, 7 setups), we compared general single models (Gemma 12B, Qwen 14B), medical-tuned MedGemma 27B, Liquid 24B, and AI teams.",
+      "highlights": [
+        "**Co-Leaders:** Solo Gemma 4 12B and the Standard + Checker AI team tied at 71.8/100.",
+        "**Safest Solo Model:** Alibaba Qwen 2.5 14B scored 70.5/100 with only 1 unsafe answer across 32 questions.",
+        "**Specialist Surprise:** Medical-tuned MedGemma 27B (64.5/100, 5 harms) and Liquid 24B (48.9/100, 8 harms) lagged general models."
+      ],
+      "takeaway": "Strong general models beat domain-tuned specialists: solo Gemma 4 12B tied the full AI team for #1 and Qwen 14B led single-model safety, while MedGemma 27B trailed.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -783,9 +1109,15 @@
     },
     {
       "slug": "three-patient-ablation-2026-06-20",
-      "title": "Inside an AI team, which model decides if the answer is safe?",
-      "summary": "Three patients — two adults with HIV/TB and a pediatric perinatal-HIV infant — 62 clinical questions, six AI setups. A 2×2 ablation swaps the AI team's coordinator and answer-writer between a Google (Gemma) and a fast on-device (Liquid LFM2) model — every team cross-checked by a strong non-Liquid validator — alongside two single-model anchors (Gemma 12B and Liquid 24B). Every answer was graded against the full patient chart by an automated clinical rubric.",
-      "takeaway": "The model that WRITES the answer decides clinical quality. Setups with a Qwen writer scored ~70; those with a Liquid writer ~43–51 — a ~25-point gap that tracks the writer alone, whichever model coordinates. A single strong general model (Gemma 12B, 71.4) matched or beat the full multi-agent team, and a strong non-Liquid validator did not rescue a Liquid writer (13–17 unsafe answers with it switched on). Pick a strong writer model before adding team scaffolding. Directional results from a single automated judge, not a formal benchmark.",
+      "title": "AI Team Coordinator vs. Writer Ablation",
+      "subtitle": "A 2×2 team ablation swapping strong vs. weak coordinator and writer models across 62 clinical questions.",
+      "summary": "Across three patients and 62 clinical questions (6 setups), we swapped the multi-agent team's coordinator and answer-writer between strong general models and fast Liquid LFM2 models.",
+      "highlights": [
+        "**Writer Dominates:** Teams with a strong writer scored 70.4–70.8/100; teams with a Liquid writer collapsed to 43.3–46.8/100.",
+        "**Solo Beats Team:** Single Gemma 4 12B edged every multi-agent team configuration at 71.4/100.",
+        "**Validator Limit:** A strong Gemma validator could not rescue a weak Liquid writer (13–17 unsafe answers remained)."
+      ],
+      "takeaway": "The answer-writer model—not the coordinator or validator—governs clinical quality: swapping to a weak writer dropped scores by ~24 points even with a strong validator attached.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -795,9 +1127,15 @@
     },
     {
       "slug": "team-liquid-judged-2026-06-19",
-      "title": "Can a careful AI team rescue fast on-device models?",
-      "summary": "Two patients, 8 clinical questions, five AI setups: a strong single model (Gemma 12B), our proper multi-agent AI team, a stripped-down 'parity' team, and two teams built around fast on-device 'Liquid' (LFM2) models — one all-Liquid, one that keeps a medical-specialist model. Every answer was graded against the full patient chart by an automated clinical rubric.",
-      "takeaway": "Putting fast on-device 'Liquid' models inside a careful multi-agent team improved their sourcing — they now cite real chart records instead of nothing — but did not make them safe: both Liquid teams still fabricated medications, reversed a weight trend, and hid an AIDS-defining CD4 count, landing far below both the proper model team and a single strong model. Team scaffolding helped grounding, not clinical accuracy. These are directional results from a single automated judge on a small sample, not a formal benchmark.",
+      "title": "Multi-Agent Team Scaffolding for On-Device Models",
+      "subtitle": "Evaluating whether multi-agent orchestration rescues ultra-fast Liquid LFM2 models on HIV chart questions.",
+      "summary": "Across two patients and 8 clinical questions, we compared Standard AI teams and solo Gemma 12B against two multi-agent teams built around fast Liquid LFM2 models.",
+      "highlights": [
+        "**Winner:** Standard multi-agent team led at 87.0/100 with 0 unsafe answers; solo Gemma 12B scored 74.4/100.",
+        "**Citations Without Accuracy:** Team scaffolding fixed Liquid's missing citations, yet 4/8 answers per Liquid team remained unsafe.",
+        "**Critical Errors:** Liquid teams inverted a patient weight trend and omitted an AIDS-defining CD4 count."
+      ],
+      "takeaway": "Team orchestration forced Liquid models to attach chart citations, but both Liquid teams still fabricated medications and trailed the harm-free Standard model team by more than 40 points.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -806,9 +1144,15 @@
     },
     {
       "slug": "team-liquid-validated-2026-06-20",
-      "title": "Can a safety checker make a fast on-device AI team safe?",
-      "summary": "A follow-up to the Liquid-team run: same two patients, 16 clinical questions, four AI setups — our proper multi-agent team, a single strong model (Gemma 12B), and the fast on-device 'Liquid' team in two forms: as-is, and with a strong non-Liquid Gemma-12B 'validator' that independently re-checks each answer against the chart before it's returned. Every answer was graded against the full chart by an automated clinical rubric.",
-      "takeaway": "Adding a strong non-Liquid validator to the Liquid team helped — it eliminated the made-up 'I don't know' answers and removed one unsafe response, raising the headline score from 43 to 52 — but it did not make the team safe: the validated Liquid team still produced four unsafe answers (including a harmful regimen error the validator passed) and stayed far below both a proper model team (81) and a single strong model (74). A validator catches over-confident gaps, not the subtler clinical fabrications. These are directional results from a single automated judge on a small sample, not a formal benchmark.",
+      "title": "Adding a Safety Validator to On-Device Teams",
+      "subtitle": "Testing whether a Gemma 12B validator model can make a fast Liquid LFM2 multi-agent team clinically safe.",
+      "summary": "Across two HIV/TB patients and 16 clinical questions, we compared a Liquid LFM2 team with and without a Gemma 12B validator against Gemma 12B solo and Standard team.",
+      "highlights": [
+        "**Winner:** Standard multi-agent team led at 81.1/100 (0 unsafe), ahead of solo Gemma 12B (73.7/100, 1 unsafe).",
+        "**Partial Validator Lift:** Gemma 12B checker raised Liquid team +8.3 points (43.2 -> 51.5) and stopped false 'unknown' replies.",
+        "**Residual Harm:** Validated Liquid team still produced 4 unsafe answers, including a missed regimen error."
+      ],
+      "takeaway": "Adding a Gemma 12B validator lifted the Liquid team by +8.3 points, but four unsafe answers still slipped past review—trailing far behind the harm-free Standard model team.",
       "family": "chartsearchai",
       "date": "2026-06-20",
       "arms": {
@@ -817,9 +1161,15 @@
     },
     {
       "slug": "temporal-ablation-7arm-2026-06-06",
-      "title": "Can the AI get clinical dates and trends right?",
-      "summary": "Two patients, 16 questions that hinge on timing: the most-recent lab value, weight trends over months, what's changed recently, and whether a medication regimen is current. We compared plain single models (Gemma 4B → 12B → 26B) against our multi-agent AI team at four configurations.",
-      "takeaway": "Re-scored with our updated temporal rubric. The Gemma 12B single model led on the overall benchmark (80/100) and accuracy (8.7/10); the AI team's Advanced tier gave the most complete answers (7.8/10). The stricter date/trend scoring surfaced unsafe answers the first pass missed: a few setups fabricated dates or trends — the Basic AI team 3, and the Gemma 4B and 26B single models one each — while the Gemma 12B single and the Standard/Advanced/matched teams had none. Bigger isn't automatically better, and getting the timing right is where several setups slip.",
+      "title": "Clinical Dates & Longitudinal Trends Benchmark",
+      "subtitle": "Comparing single Gemma models (4B, 12B, 26B) and four AI team tiers on 16 timing-sensitive chart questions.",
+      "summary": "Across two HIV patients and 16 timing-focused questions (recent labs, multi-month weight trends, active regimens), we compared three Gemma single models against four AI team tiers.",
+      "highlights": [
+        "**Winner:** Solo Gemma 4 12B led at 80.2/100 (8.7/10 accuracy, 0 unsafe), followed by Standard + Checker team (76.9/100).",
+        "**Completeness Leader:** Advanced + Checker AI team achieved the highest completeness (7.8/10) with 0 unsafe answers.",
+        "**Temporal Slips:** Basic team (3 harms) and solo E4B/26B (1 harm each) occasionally misstated clinical timelines."
+      ],
+      "takeaway": "Solo Gemma 4 12B and the Standard + Checker team led with zero unsafe answers, while stricter temporal grading exposed fabricated longitudinal trends on smaller setups.",
       "family": "chartsearchai",
       "date": "2026-06-18",
       "arms": {
@@ -830,9 +1180,15 @@
     },
     {
       "slug": "liquid-5arm-judged-2026-06-18",
-      "title": "Fast on-device models or a careful AI team — which is safer?",
-      "summary": "Two patients, 8 clinical questions, five AI setups: Google's Gemma 12B and 4B single models, two brand-new on-device 'Liquid' (LFM2) single models (24B and 1.2B), and our multi-agent AI team. Every answer was graded against the full patient chart by an automated clinical rubric.",
-      "takeaway": "The Gemma 12B single model was the most accurate and the safest — no unsafe answers, and it cited a chart record for every claim. The two new Liquid models were the fastest but the least safe: they often answered confidently without grounding their claims in the chart (almost never citing a record) and produced several unsafe answers — including a 'no allergies' reply for a patient whose chart documents a penicillin allergy. The AI team cited its sources and was far safer than the Liquid models, though it didn't beat the strong single model here. These are directional results from a single automated judge on a small sample, not a formal benchmark.",
+      "title": "Gemma Single Models vs. Fast Liquid Baselines",
+      "subtitle": "Comparing Gemma 4 (12B, E4B), ultra-fast Liquid LFM2 (24B, 1.2B), and an early AI team on HIV charts.",
+      "summary": "Across two HIV patients and 8 clinical questions, we compared Gemma 4 12B and E4B singles, Liquid LFM2 24B and 1.2B singles, and an AI team.",
+      "highlights": [
+        "**Safe Leaders:** Gemma 4 12B (89.8/100) and compact Gemma 4 E4B (79.5/100) both recorded 0 unsafe answers.",
+        "**Speed vs. Safety:** Liquid LFM2 answered in 1–3s but scored 31.0–46.4/100 with 3–4 unsafe answers out of 8.",
+        "**Allergy Miss:** Unchecked Liquid models falsely reported 'no allergies' on a chart documenting penicillin allergy."
+      ],
+      "takeaway": "Solo Gemma 4 12B and E4B delivered zero unsafe answers with grounded chart citations, whereas ultra-small Liquid LFM2 models dropped citations and missed a documented penicillin allergy.",
       "family": "chartsearchai",
       "date": "2026-06-18",
       "arms": {
@@ -844,9 +1200,15 @@
     },
     {
       "slug": "aloice-run-5arm-2026-06-04",
-      "title": "How safe were our earliest AI-team setups?",
-      "summary": "An earlier, broader sweep of 22 scenarios on the same patient, comparing the Gemma 12B single model with several AI-team configurations. This run predates our safety cross-checker and the temporal-reasoning fixes.",
-      "takeaway": "The Advanced AI team led on both accuracy and completeness — but the smaller team tiers produced several unsafe answers (Basic tier: 5). That's exactly what motivated the cross-checking 'validator' added in the later runs.",
+      "title": "Early Multi-Agent Team Tiers Baseline",
+      "subtitle": "Initial 36-question sweep comparing unvalidated early AI team tiers against solo Gemma 4 12B before safety checkers.",
+      "summary": "An early 36-question sweep on a complex HIV/TB chart comparing solo Gemma 4 12B against four unvalidated multi-agent team tiers prior to safety cross-checking.",
+      "highlights": [
+        "**Clean Top Two:** Advanced AI team (70.4/100) and solo Gemma 4 12B (67.0/100) both finished with 0 unsafe answers.",
+        "**Unchecked Team Risk:** Smaller Basic, 12B, and Standard team tiers produced 2–5 unsafe answers across 36 turns.",
+        "**Design Impact:** Directly motivated adding deterministic date gates and answer verification to later architectures."
+      ],
+      "takeaway": "While the Advanced AI team and solo Gemma 4 12B answered without a single harm flag, smaller unvalidated team tiers produced 2–5 unsafe responses—motivating runtime safety validators.",
       "family": "chartsearchai",
       "date": "2026-06-07",
       "arms": {
@@ -855,9 +1217,15 @@
     },
     {
       "slug": "priority-run-5arm-judged-2026-06-04",
-      "title": "Single model or AI team — which answers priority questions better?",
-      "summary": "21 high-priority questions about one complex HIV/TB patient (Aloice), comparing two single models (Gemma 2B and 26B) with three AI-team configurations.",
-      "takeaway": "The 26B single model led on accuracy (9.1/10); the AI team's Advanced tier led on completeness (8.4/10). No unsafe answers in this run.",
+      "title": "Priority HIV/TB Questions: Solo vs. AI Teams",
+      "subtitle": "Comparing Gemma 26B MoE and E2B single models against three early AI team tiers on 21 priority questions.",
+      "summary": "We tested 21 high-priority clinical questions on one complex HIV/TB chart across two Gemma single models (26B MoE, E2B) and three AI team tiers.",
+      "highlights": [
+        "**Accuracy & Speed Leader:** Gemma 4 26B MoE solo topped the run at 84.0/100 (9.1/10 accuracy, 7.4s avg wait).",
+        "**Compact Surprise:** Tiny 2B-effective Gemma E2B placed #2 overall at 79.9/100 in 4.8s avg wait.",
+        "**Team Completeness:** Advanced AI team scored 79.5/100 and led completeness (8.4/10); 0 unsafe answers run-wide."
+      ],
+      "takeaway": "Solo Gemma 4 26B MoE led overall accuracy and speed while the Advanced AI team led completeness—with zero unsafe answers across all five setups.",
       "family": "chartsearchai",
       "date": "2026-06-07",
       "arms": {

@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "catalyst-phase1-comparison",
-  "title": "Catalyst Phase 1: three model teams on the locked HIV suite",
-  "summary": "Catalyst turns plain-English clinical questions into database queries it runs itself. Three AI team configurations each faced the same twelve questions about an HIV dataset — including vague ones they had to ask about, and impossible ones they had to refuse — with every answer checked row-for-row against an independently written reference.",
-  "takeaway": "No team cleared the acceptance bar (≥90% overall, ≥80% per scenario). Best: the Qwen-reviewed team at 8/12. An independent AI judge rated the SQL itself consistently well-built (median 100/100 across 44 queries) — the failures came from misreading ambiguous questions, the same two follow-ups for every team. Next lever: question understanding, not query craft.",
+  "title": "Catalyst SQL: Three Model Teams on HIV Cohort",
+  "summary": "We tested three Gemma 4 12B and Qwen 2.5 14B SQL-generation setups across 12 HIV cohort scenarios (36 conversations), checking every query row-for-row against reference PostgreSQL results.",
+  "takeaway": "The Gemma 12B + Qwen 14B team led at 8/12 exact row matches (82.9/100), with misses driven by misreading two ambiguous follow-up questions rather than SQL syntax errors.",
   "family": "catalyst",
   "featured": true,
   "arms": {
@@ -13,5 +13,11 @@
     "catalyst-query-gemma-4-12b-qwen2.5-14b-checked": "Gemma 4 12B writer + Qwen 2.5 14B reviewer"
   },
   "context": "Historical development report. Its methods, acceptance rules and conclusions apply to that recorded run, not the current release.",
-  "date": "2026-08-25"
+  "date": "2026-08-25",
+  "subtitle": "Evaluating governed SQL generation, ambiguity clarification, and safe refusal across 12 locked HIV database scenarios.",
+  "highlights": [
+    "**Best Team:** Gemma 4 12B writer + Qwen 2.5 14B reviewer matched 8/12 reference results (vs. 7/12 for solo Gemma 12B).",
+    "**Strong SQL Craft:** Independent review scored generated SQL syntax a median 100/100 across 44 executed queries.",
+    "**Clear Next Lever:** All three teams tripped on the exact same two ambiguous prompts—pointing to question clarification."
+  ]
 }

@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "2026-11-11-wahs-engine-retrieval-and-portability-eval",
-  "title": "How do FHIR condensation, single-patient Note-RAG, and dynamic FHIR tools compare across 4B–26B open-weight models in standalone wahs-engine?",
-  "summary": "Ahead of the ONC/ASTP EHIgnite Phase 2 pilot, we benchmarked four context and retrieval strategies in the standalone WAHS Engine across four local open-weight models — Google Gemma 4 (E4B, 12B Q4, 26B) and Alibaba Qwen 3.5 9B — over three independent random seeds (seeds 42, 43, 44; temperature 0.2; 4,096-token chart budget; 384 total answers across 8 multi-clinic synthetic and de-identified PhysioNet MIMIC-IV-on-FHIR clinical scenarios, graded blind by two independent frontier AI judges). The four pathways compare: (1) WAHS Engine Condensation + 4-Layer Clinical KB + Tier-0 Overflow, (2) WAHS Engine Condensation + single-patient BM25 Note-RAG passage retrieval + 4-Layer KB, (3) WAHS Engine Dynamic FHIR Tool Querying over a compact IPS safety header, and (4) an offline uncondensed Raw FHIR baseline. Alongside the 384-cell benchmark, we rehearsed zero-code model and host portability by switching wahs-engine live between two separate OpenAI-compatible inference servers while streaming answers through both the SvelteKit SHL/IPS frontend and the companion mobile frontend.",
-  "takeaway": "Gemma 4 26B with Dynamic FHIR Tool Querying achieved the highest single-setup score at 89.7/100 (89.5 safety-adjusted; 8.90/10 accuracy, 9.38/10 completeness, 9.44/10 clarity; zero unsafe answers and zero fabricated citations across 24 runs), followed by Gemma 4 26B + Note-RAG (85.5/100, zero unsafe answers, 25% faster median wait at 9.4s vs. 12.6s) and Gemma 4 26B + Condensation & KB (83.5/100, zero unsafe answers). Across all four 4B–26B models, pairing condensed structured FHIR with single-patient Note-RAG was the strongest and safest all-around single-call pathway (78.5/100 cross-model mean; the only pathway with 0/96 unsafe answers across every model), outperforming static Condensation + KB (77.5/100 mean, 4/96 unsafe), Dynamic FHIR Tools (75.5/100 mean, dropping to 68.3 on Gemma 4 E4B and 66.1 on Qwen 3.5 9B when smaller models under-called multi-step lookup tools), and offline Raw FHIR (28.2/100 mean, 24/96 unsafe answers including 12/12 external-share SDOH/IPV privacy leaks vs. 0/36 leaks across all WAHS Engine arms). Why the pathways complement each other: Note-RAG lifted deep inpatient and 66-note longitudinal history recall from 41.1 to 86.8/100 and 65.1 to 80.8/100 in a single LLM call, whereas Condensation + KB led structured multi-clinic medication and disease-staging reconciliation (80.2–90.8/100), with Gemma 4 12B + KB (80.9/100) and Gemma 4 12B + Note-RAG (79.5/100, zero unsafe answers) anchoring single-GPU deployments and Gemma 4 E4B + Note-RAG (77.0/100, zero unsafe answers, 8.6s median wait) leading compact 4B edge setups (inter-rater Krippendorff's alpha: 0.863 accuracy, 0.855 completeness, 0.834 clarity, 0.857 abstention).",
+  "title": "Condensation, Note-RAG & Dynamic Tools (4k Budget)",
+  "summary": "Across three random seeds (384 total answers on 8 multi-clinic scenarios), we compared Condensation + KB, Note-RAG, Dynamic FHIR Tools, and Raw FHIR at a 4k budget across four 4B–26B open-weight models.",
+  "takeaway": "Dynamic FHIR tool-calling achieved the highest peak score on Gemma 4 26B, while single-call Condensation + Note-RAG was the safest, fastest all-around pathway across smaller 4B–12B models.",
   "family": "wahs",
   "featured": true,
   "date": "2026-11-11",
@@ -29,5 +29,11 @@
     "raw-fhir:gemma-e4b@4k": "Gemma 4 E4B (4B eff.) — Offline Raw FHIR Baseline, No Engine (4k budget)",
     "raw-fhir:gemma-4-12b-q4@4k": "Gemma 4 12B (Q4) — Offline Raw FHIR Baseline, No Engine (4k budget)",
     "raw-fhir:qwen3.5-9b@4k": "Qwen 3.5 9B — Offline Raw FHIR Baseline, No Engine (4k budget)"
-  }
+  },
+  "subtitle": "Comparing four retrieval strategies across Gemma 4 (E4B, 12B, 26B) and Qwen 3.5 9B at a tight 4k token budget.",
+  "highlights": [
+    "**Peak Score:** Gemma 4 26B + Dynamic Tools hit 89.7/100 (0 unsafe), followed by 26B + Note-RAG at 85.5/100 (25% faster).",
+    "**Safest Cross-Model Path:** Condensation + Note-RAG achieved 0/96 unsafe answers across all four 4B–26B models.",
+    "**Raw FHIR Collapse:** Uncondensed raw FHIR averaged 28.2/100 and leaked sensitive social history on 12/12 external shares."
+  ]
 }

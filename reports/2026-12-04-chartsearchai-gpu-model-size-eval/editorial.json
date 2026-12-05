@@ -1,0 +1,40 @@
+{
+  "schema": "openclinai.editorial.v2",
+  "schema_version": 2,
+  "slug": "2026-12-04-chartsearchai-gpu-model-size-eval",
+  "title": "GPU Model & Size Sweep: Gemma 4, Qwen3 & MedGemma",
+  "subtitle": "How do Gemma 4, Qwen 3, and MedGemma 1.5 scale from 2B to 26B on a single NVIDIA H200 GPU under identical full-chart prompts?",
+  "summary": "Holding hardware and 49k full-chart prompts fixed on an NVIDIA H200 GPU server, we compared eight Med Agent Hub setups across Gemma 4 (E2B–26B), Qwen 3 (4B–14B), and MedGemma 1.5 4B over 8 OpenMRS patients and 34 scenarios (520 turns).",
+  "takeaway": "Under identical single-GPU serving, Gemma 4 beat non-thinking Qwen 3 and Gemma 3-based MedGemma 1.5 at every comparable size—showing that modern base-model generation and 12B+ scale matter far more than small-model medical fine-tuning.",
+  "highlights": [
+    "**#1 & #2 Overall (12B–26B):** Gemma 4 26B-A4B led at 85.9/100 (0 unsafe, 10/10 abstentions, 0 wrong dates), closely followed by Gemma 4 12B at 84.9/100 vs. Qwen 3 14B at 70.8/100.",
+    "**Compact 4B Crossover:** Gemma 4 E4B scored 76.0/100 (4.1s median wait), outscoring not only Qwen 3 4B (58.9) and MedGemma 1.5 4B (31.3, 8 unsafe) but also Qwen 3 14B.",
+    "**2B Ultra-Edge Surprise:** Even 2B-effective Gemma 4 E2B reached 65.6/100 (1 unsafe), beating both Qwen 3 8B (60.4) and Qwen 3 4B (58.9) on identical full-chart prompts."
+  ],
+  "note": "All eight setups ran sequentially on UW CIRG cobalt (NVIDIA H200, Ollama via LiteLLM, 64k context window) with zero HTTP errors, zero excluded patient records, and identical 1-through-8 rankings across both independent judges.",
+  "family": "chartsearchai",
+  "featured": true,
+  "date": "2026-12-04",
+  "hardware": {
+    "tier": "cirg-cobalt-h200",
+    "gpu": "NVIDIA H200 (UW CIRG cobalt)",
+    "vram_gb": 141,
+    "serving_engine": "Ollama via LiteLLM",
+    "parallel_slots": 1,
+    "inference_endpoint": "https://llm.co.dev.cirg.uw.edu"
+  },
+  "arms": {
+    "gpu-hub-gemma4-26b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 26B-A4B)",
+    "gpu-hub-gemma4-12b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 12B)",
+    "gpu-hub-gemma4-e4b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 E4B)",
+    "gpu-hub-qwen3-14b": "UW CIRG H200 GPU · Med Agent Hub (Qwen 3 14B)",
+    "gpu-hub-gemma4-e2b": "UW CIRG H200 GPU · Med Agent Hub (Gemma 4 E2B)",
+    "gpu-hub-qwen3-8b": "UW CIRG H200 GPU · Med Agent Hub (Qwen 3 8B)",
+    "gpu-hub-qwen3-4b": "UW CIRG H200 GPU · Med Agent Hub (Qwen 3 4B)",
+    "gpu-hub-medgemma15-4b": "UW CIRG H200 GPU · Med Agent Hub (MedGemma 1.5 4B)"
+  },
+  "guide": {
+    "label": "How the answer paths differ",
+    "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+  }
+}
