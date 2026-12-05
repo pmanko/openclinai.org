@@ -1238,7 +1238,7 @@ def _card(entry: dict) -> str:
     if pat_short:
         title_attr = f' title="{esc(pat_hover)}"' if pat_hover else ""
         meta_pills.append(f'<span class="meta-pill"{title_attr}>{esc(pat_short)}</span>')
-    hw_meta = g.get("hardware") if isinstance(g.get("hardware"), dict) else entry.get("hardware")
+    hw_meta = entry.get("hardware") if isinstance(entry.get("hardware"), dict) else g.get("hardware")
     if isinstance(hw_meta, dict) and hw_meta and not unavailable:
         hw_parts = [hw_meta.get("gpu"), hw_meta.get("serving_engine")]
         hw_label = " · ".join(str(x) for x in hw_parts if x)

@@ -254,10 +254,10 @@ function renderDeterministic(run){
 
 function resolveRunHardware(run){
   if (!run) return null;
+  var ed = getEditorial(run);
+  if (ed && ed.hardware && typeof ed.hardware === 'object' && Object.keys(ed.hardware).length) return ed.hardware;
   if (run.hardware && typeof run.hardware === 'object' && Object.keys(run.hardware).length) return run.hardware;
   if (run.catalog_meta && run.catalog_meta.hardware && typeof run.catalog_meta.hardware === 'object') return run.catalog_meta.hardware;
-  var ed = getEditorial(run);
-  if (ed && ed.hardware && typeof ed.hardware === 'object') return ed.hardware;
   return null;
 }
 
