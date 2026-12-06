@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Regenerate reports/index.html from the curated manifest reports/reports-index.json.
+"""Regenerate reports/index.html and reports/browse/index.html from the curated manifest reports/reports-index.json.
+
+index.html is the landing page (introduction, harness references, the newest reports);
+browse/index.html is the full catalog, one row per run.
 
 This is a hand-curated showcase, not an auto-discovered listing: only the runs named in
 the manifest appear, with human-written titles/summaries, newest first by each report's
@@ -1168,48 +1171,151 @@ def _filter_bar(families: list[str]) -> str:
             + "".join(buttons) + '</div>')
 
 
-FILTER_JS = (
-    "(function(){var g=document.getElementById('family-filter');"
-    "var s=document.getElementById('report-search');"
-    "var d=document.getElementById('density-toggle');"
-    "var countEl=document.getElementById('visible-count');"
-    "var cards=Array.prototype.slice.call(document.querySelectorAll('article.card'));"
-    "var activeFamily='all';"
-    "function updateVisibility(){"
-    "var q=(s&&s.value?s.value.trim().toLowerCase():'');"
-    "var shown=0;"
-    "cards.forEach(function(c){"
-    "var famOk=(activeFamily==='all'||c.dataset.family===activeFamily);"
-    "var hay=((c.dataset.family||'')+' '+c.textContent).toLowerCase();"
-    "var qOk=(!q||hay.indexOf(q)!==-1);"
-    "var vis=(famOk&&qOk);"
-    "c.hidden=!vis;"
-    "if(vis)shown++;"
-    "});"
-    "if(countEl)countEl.textContent=shown+' of '+cards.length+' reports shown';"
-    "}"
-    "if(g){var bs=g.querySelectorAll('button');"
-    "function apply(f){activeFamily=f;document.body.dataset.filter=f;"
-    "bs.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.family===f?'true':'false');});"
-    "updateVisibility();}"
-    "g.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;"
-    "apply(b.dataset.family);"
-    "history.replaceState(null,'',b.dataset.family==='all'?location.pathname:'#'+b.dataset.family);});"
-    "var h=location.hash.slice(1),known=false;"
-    "bs.forEach(function(b){if(b.dataset.family===h)known=true;});"
-    "apply(known?h:'all');}"
-    "if(s){s.addEventListener('input',updateVisibility);"
-    "s.addEventListener('keydown',function(e){if(e.key==='Escape'){s.value='';updateVisibility();}});}"
-    "if(d){d.addEventListener('click',function(){"
-    "var compact=document.body.classList.toggle('compact-catalog');"
-    "d.setAttribute('aria-pressed',compact?'true':'false');"
-    "d.textContent=compact?'Show score tables':'Takeaways only';"
-    "});}"
-    "})();"
+FILTER_JS = r"""(function(){
+var g=document.getElementById('family-filter');
+var s=document.getElementById('report-search');
+var so=document.getElementById('report-sort');
+var countEl=document.getElementById('visible-count');
+var flat=document.getElementById('flat-list');
+var empty=document.getElementById('no-results');
+var cards=Array.prototype.slice.call(document.querySelectorAll('article.card'));
+var homes=cards.map(function(c){return c.parentNode;});
+var groups=Array.prototype.slice.call(document.querySelectorAll('section.month'));
+var bs=g?Array.prototype.slice.call(g.querySelectorAll('button')):[];
+var activeFamily='all';
+function scoreOf(c){var r=c.querySelector('.row');var v=r?parseFloat(r.dataset.score):NaN;return isNaN(v)?-1:v;}
+function writeUrl(){
+  var p;try{p=new URLSearchParams(location.search);}catch(e){return;}
+  var q=s&&s.value?s.value.trim():'';
+  if(q)p.set('q',q);else p.delete('q');
+  if(so&&so.value!=='newest')p.set('sort',so.value);else p.delete('sort');
+  var qs=p.toString();
+  history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+(activeFamily==='all'?'':'#'+activeFamily));
+}
+function updateVisibility(){
+  var q=(s&&s.value?s.value.trim().toLowerCase():'');
+  var shown=0;
+  cards.forEach(function(c){
+    var famOk=(activeFamily==='all'||c.dataset.family===activeFamily);
+    var hay=((c.dataset.family||'')+' '+c.textContent).toLowerCase();
+    var vis=famOk&&(!q||hay.indexOf(q)!==-1);
+    c.hidden=!vis;
+    if(vis)shown++;
+  });
+  groups.forEach(function(sec){sec.hidden=!sec.querySelector('article.card:not([hidden])');});
+  if(countEl)countEl.textContent=shown+' of '+cards.length+' reports shown';
+  if(empty)empty.hidden=(shown!==0||cards.length===0);
+}
+function applySort(){
+  var byScore=!!(so&&flat&&so.value==='score');
+  document.body.classList.toggle('sorted-flat',byScore);
+  if(byScore){
+    cards.slice().sort(function(a,b){return scoreOf(b)-scoreOf(a);}).forEach(function(c){flat.appendChild(c);});
+  }else{
+    cards.forEach(function(c,i){homes[i].appendChild(c);});
+  }
+  updateVisibility();
+}
+function applyFamily(f){
+  activeFamily=f;document.body.dataset.filter=f;
+  bs.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.family===f?'true':'false');});
+  updateVisibility();
+}
+var p0=null;try{p0=new URLSearchParams(location.search);}catch(e){}
+if(s&&p0&&p0.get('q'))s.value=p0.get('q');
+if(so&&p0&&p0.get('sort')==='score')so.value='score';
+var h=location.hash.slice(1),known=false;
+bs.forEach(function(b){if(b.dataset.family===h)known=true;});
+activeFamily=known?h:'all';
+if(g)g.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;applyFamily(b.dataset.family);writeUrl();});
+if(s){
+  s.addEventListener('input',function(){updateVisibility();writeUrl();});
+  s.addEventListener('keydown',function(e){if(e.key==='Escape'){s.value='';updateVisibility();writeUrl();}});
+}
+if(so)so.addEventListener('change',function(){applySort();writeUrl();});
+applyFamily(activeFamily);
+applySort();
+})();"""
+
+# Follow the reader's system colour scheme until they choose one with the toggle.
+SYSTEM_THEME_JS = (
+    "(function(){try{if(!localStorage.getItem('oc-theme-index')&&window.matchMedia"
+    "&&window.matchMedia('(prefers-color-scheme: dark)').matches)"
+    "document.documentElement.dataset.theme='dark';}catch(e){}})();"
 )
 
 
-def _card(entry: dict) -> str:
+def _top_setup(scout: list[dict], labels: dict | None = None) -> tuple[dict, str] | None:
+    """The highest-scoring setup of one run and its display name, or None for an unscored run."""
+    scored = [s for s in scout if isinstance(s.get("benchmark_score"), (int, float))]
+    if not scored:
+        return None
+    top = max(
+        scored,
+        key=lambda s: (
+            s["benchmark_score"],
+            s.get("accuracy_mean") if isinstance(s.get("accuracy_mean"), (int, float)) else -1.0,
+        ),
+    )
+    backend = str(top.get("backend") or "")
+    return top, _arm_labels(labels).get(backend) or human_arm(backend)[0]
+
+
+def _report_links(entry: dict, family: str, base: str = "") -> list[tuple[str, str]]:
+    """(label, href) for the pages a report offers, the report itself first."""
+    slug = entry["slug"]
+    href = f"{base}{slug}"
+    catalyst = family == "catalyst"
+    links = [("Read the report" if catalyst else "Full report", f"{href}/index.html")]
+    if (REPORTS / slug / "comparison.html").exists():
+        links.append(("Compare the teams" if catalyst else "Team comparison", f"{href}/comparison.html"))
+    if (REPORTS / slug / "dashboard.html").exists():
+        links.append(("Inspect every conversation" if catalyst else "Interactive dashboard", f"{href}/dashboard.html"))
+    if catalyst and (REPORTS / slug / "run-config.json").exists():
+        links.append(("Run seed (JSON)", f"{href}/run-config.json"))
+    guide = _https(entry.get("guide"))
+    if guide:
+        links.append((str(guide["label"]), str(guide["url"])))
+    return links
+
+
+def _unit_for(family: str, modality: str) -> str:
+    if family == "catalyst":
+        return "conversations"
+    if modality == "deterministic_pipeline":
+        return "rubric cases"
+    return "graded answers"
+
+
+def _statistics_html(entry: dict, g: dict) -> str:
+    """The run's score table with its judging line, or the recorded scoreline for an unscored run."""
+    if not g["scout"]:
+        if g.get("scoreline"):
+            return f'<div class="unscored">{esc(g["scoreline"])}</div>'
+        return '<div class="unscored">Open the report for its recorded methods and results.</div>'
+    lats = g.get("latencies") if isinstance(g.get("latencies"), dict) else None
+    table = _scout_table(g["scout"], entry.get("arms"), latencies=lats, max_visible=4)
+    html = '<div class="report-table-scroll" role="region" aria-label="Recorded score tables" tabindex="0">' + table + "</div>"
+    judging_txt = g.get("judging") or "Judge not recorded for this run."
+    return html + '<p class="judged-by">' + esc(judging_txt) + "</p>"
+
+
+def _bullets_html(entry: dict) -> str:
+    items = [
+        _format_highlight_bullet(b)
+        for b in (entry.get("highlights") or [])
+        if isinstance(b, str) and b.strip()
+    ]
+    if not items:
+        return ""
+    return '<ul class="takeaway-bullets">' + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
+
+
+def _card(entry: dict, base: str = "") -> str:
+    """One catalog row: date, title, bottom line and top score on the surface; the rest on demand.
+
+    `base` prefixes report links so the same row works from a page in a subfolder.
+    """
     slug = entry["slug"]
     g = gather(slug)
     unavailable = entry.get("availability") == "unavailable"
@@ -1217,91 +1323,33 @@ def _card(entry: dict) -> str:
     modality = str(entry.get("evaluation_modality") or g.get("evaluation_modality") or "")
     family_label = FAMILY_LABELS.get(family, family)
 
-    meta_pills = [f'<span class="family {esc(family)}">{esc(family_label)}</span>']
     disp_date = g.get("date") or _format_report_date(entry.get("date"))
-    if disp_date:
-        meta_pills.append(f'<span class="meta-pill meta-date">{esc(disp_date)}</span>')
+    parsed_date = _parse_report_date(disp_date) or _parse_report_date(entry.get("date"))
+    if disp_date and parsed_date:
+        date_html = f'<time datetime="{parsed_date:%Y-%m-%d}">{esc(disp_date)}</time>'
+    else:
+        date_html = esc(disp_date or "")
+
+    facts = [f'<span class="family {esc(family)}">{esc(family_label)}</span>']
     n_setups = g.get("setups_count") or len(g.get("scout") or [])
     if n_setups and not unavailable:
-        meta_pills.append(
-            f'<span class="meta-pill">{n_setups} setup{"s" if n_setups != 1 else ""}</span>'
-        )
+        facts.append(f'<span class="meta-pill">{n_setups} setup{"s" if n_setups != 1 else ""}</span>')
     if g.get("cells") is not None:
-        if g.get("family") == "catalyst":
-            unit = "conversations"
-        elif modality == "deterministic_pipeline":
-            unit = "rubric cases"
-        else:
-            unit = "graded answers"
-        meta_pills.append(f'<span class="meta-pill">{g["cells"]} {unit}</span>')
+        facts.append(f'<span class="meta-pill">{g["cells"]} {_unit_for(str(g.get("family") or ""), modality)}</span>')
+    if unavailable:
+        facts.append('<span class="unscored">Report unavailable</span>')
+
+    detail_facts = []
     pat_short, pat_hover = _compact_patients_pill(str(g.get("patients") or ""))
     if pat_short:
         title_attr = f' title="{esc(pat_hover)}"' if pat_hover else ""
-        meta_pills.append(f'<span class="meta-pill"{title_attr}>{esc(pat_short)}</span>')
+        detail_facts.append(f'<span class="meta-pill"{title_attr}>{esc(pat_short)}</span>')
     hw_meta = entry.get("hardware") if isinstance(entry.get("hardware"), dict) else g.get("hardware")
     if isinstance(hw_meta, dict) and hw_meta and not unavailable:
-        hw_parts = [hw_meta.get("gpu"), hw_meta.get("serving_engine")]
-        hw_label = " · ".join(str(x) for x in hw_parts if x)
+        hw_label = " · ".join(str(x) for x in (hw_meta.get("gpu"), hw_meta.get("serving_engine")) if x)
         if hw_label:
-            meta_pills.append(f'<span class="meta-pill meta-hw">⚙ {esc(hw_label)}</span>')
+            detail_facts.append(f'<span class="meta-pill meta-hw">{esc(hw_label)}</span>')
 
-    if family == "catalyst":
-        links = [f'<a class="btn" href="{esc(slug)}/index.html">Read the report</a>']
-        if (REPORTS / slug / "comparison.html").exists():
-            links.append(f'<a class="btn ghost" href="{esc(slug)}/comparison.html">Compare the teams</a>')
-        if (REPORTS / slug / "dashboard.html").exists():
-            links.append(f'<a class="btn ghost" href="{esc(slug)}/dashboard.html">Inspect every conversation</a>')
-        if (REPORTS / slug / "run-config.json").exists():
-            links.append(f'<a class="btn ghost" href="{esc(slug)}/run-config.json">Run seed (JSON)</a>')
-    else:
-        links = [f'<a class="btn" href="{esc(slug)}/index.html">Full report</a>']
-        if (REPORTS / slug / "comparison.html").exists():
-            links.append(f'<a class="btn ghost" href="{esc(slug)}/comparison.html">Team comparison</a>')
-        if (REPORTS / slug / "dashboard.html").exists():
-            links.append(f'<a class="btn ghost" href="{esc(slug)}/dashboard.html">Interactive dashboard</a>')
-    guide = _https(entry.get("guide"))
-    if guide:
-        links.append(f'<a class="btn ghost" href="{esc(guide["url"])}">{esc(guide["label"])}</a>')
-    if unavailable:
-        links = ['<span class="unscored">Report unavailable</span>']
-
-    lats = g.get("latencies") if isinstance(g.get("latencies"), dict) else None
-    statistics = "" if unavailable else (
-        _scout_table(g["scout"], entry.get("arms"), latencies=lats, max_visible=4) if g["scout"]
-        else f'<div class="unscored">{esc(g["scoreline"])}</div>' if g.get("scoreline")
-        else '<div class="unscored">Open the report for its recorded methods and results.</div>'
-    )
-    if g["scout"] and not unavailable:
-        statistics = '<div class="report-table-scroll" role="region" aria-label="Recorded score tables" tabindex="0">' + statistics + '</div>'
-        judging_txt = g.get("judging") or "Judge not recorded for this run."
-        judged_p = '<p class="judged-by">' + esc(judging_txt) + '</p>'
-        if len(judging_txt) > 95:
-            statistics += '<details class="judged-details"><summary>Scoring &amp; judge details</summary>' + judged_p + '</details>'
-        else:
-            statistics += judged_p
-
-    bullet_items = [
-        _format_highlight_bullet(b)
-        for b in (entry.get("highlights") or [])
-        if isinstance(b, str) and b.strip()
-    ]
-    bullets_html = (
-        '<ul class="takeaway-bullets">'
-        + "".join(f"<li>{item}</li>" for item in bullet_items)
-        + "</ul>"
-        if bullet_items
-        else ""
-    )
-    takeaway_p = (
-        f'<p class="takeaway"><span class="tk">Bottom line</span>{esc(entry["takeaway"])}</p>'
-        if entry.get("takeaway")
-        else ""
-    )
-    takeaway_box = (
-        f'<div class="takeaway-box">{takeaway_p}{bullets_html}</div>'
-        if (takeaway_p or bullets_html)
-        else ""
-    )
     raw_ctx = entry.get("context")
     ctx_txt = (
         str(raw_ctx.get("text") or "").strip()
@@ -1309,177 +1357,437 @@ def _card(entry: dict) -> str:
         else str(raw_ctx or "").strip()
     )
     scope_txt = str(entry.get("summary") or entry.get("subtitle") or (ctx_txt if unavailable else "")).strip()
-    summary_html = f'<p class="summary">{esc(scope_txt)}</p>' if scope_txt else ""
+    takeaway_txt = str(entry.get("takeaway") or "").strip()
+    line_txt = takeaway_txt or scope_txt
+    line_html = f'<p class="row-line">{esc(line_txt)}</p>' if line_txt else ""
 
-    note_parts = []
+    score_html, badge_html, score_attr = "", "", ""
+    top = None if unavailable else _top_setup(g.get("scout") or [], entry.get("arms"))
+    if top:
+        setup, name = top
+        harm = int(setup.get("harm_count") or 0)
+        disp = int(setup.get("harm_disputed_count") or 0)
+        tone = "bad" if harm else ("warn" if disp else "ok")
+        hint = f"Top-scoring setup ({name}): {harm} answer{'' if harm == 1 else 's'} with a confirmed harm flag"
+        if disp:
+            hint += f", {disp} disputed"
+        score = f'{setup["benchmark_score"]:.1f}'
+        score_attr = f' data-score="{score}"'
+        score_html = (
+            f'<div class="row-score" title="{esc(name)}"><b>{score}</b>'
+            '<span>top setup score</span></div>'
+        )
+        badge_html = (
+            f'<div class="row-safe"><span class="safe-badge {tone}" title="{esc(hint)}">'
+            f"{harm} unsafe</span></div>"
+        )
+
+    more_parts: list[str] = []
+    if not unavailable:
+        buttons = [
+            f'<a class="btn{"" if i == 0 else " ghost"}" href="{esc(href)}">{esc(label)}</a>'
+            for i, (label, href) in enumerate(_report_links(entry, family, base))
+        ]
+        more_parts.append(f'<div class="links">{"".join(buttons)}</div>')
+        if takeaway_txt and scope_txt:
+            more_parts.append(f'<p class="summary">{esc(scope_txt)}</p>')
+        more_parts.append(_bullets_html(entry))
+        if detail_facts:
+            more_parts.append(f'<div class="card-meta">{"".join(detail_facts)}</div>')
+    notes = []
     if ctx_txt and ctx_txt != scope_txt:
-        note_parts.append(f"<p>{esc(ctx_txt)}</p>")
+        notes.append(f"<p>{esc(ctx_txt)}</p>")
     if entry.get("note"):
-        note_parts.append(f'<p>{esc(entry["note"])}</p>')
-    note_html = (
-        f'<details class="card-note"><summary>Study notes &amp; details</summary>{"".join(note_parts)}</details>'
-        if note_parts
+        notes.append(f'<p>{esc(entry["note"])}</p>')
+    if notes:
+        more_parts.append(f'<div class="card-note">{"".join(notes)}</div>')
+    if not unavailable:
+        more_parts.append(_statistics_html(entry, g))
+    earlier = [e for e in entry.get("earlier") or [] if isinstance(e, dict) and e.get("slug")]
+    if earlier:
+        more_parts.append(
+            f'<div class="earlier"><b>Earlier runs of this comparison</b> ({len(earlier)})<ul>'
+            + "".join(
+                f'<li><a href="{esc(base)}{esc(e["slug"])}/index.html">{esc(e.get("label") or e["slug"])}</a>'
+                f'{" " + esc(e["note"]) if e.get("note") else ""}</li>'
+                for e in earlier
+            )
+            + "</ul></div>"
+        )
+    more_parts = [p for p in more_parts if p]
+    more_html = (
+        '<details class="row-more"><summary>Findings, scores and links</summary>'
+        f'<div class="row-more-body">{"".join(more_parts)}</div></details>'
+        if more_parts
         else ""
     )
-
-    earlier = [e for e in entry.get("earlier") or [] if isinstance(e, dict) and e.get("slug")]
-    earlier_html = ("" if not earlier else
-                    f'<details class="earlier"><summary><b>Earlier runs of this comparison</b> ({len(earlier)})</summary><ul>' + "".join(
-                        f'<li><a href="{esc(e["slug"])}/index.html">{esc(e.get("label") or e["slug"])}</a>'
-                        f'{" " + esc(e["note"]) if e.get("note") else ""}</li>' for e in earlier)
-                    + '</ul></details>')
     title_inner = (
         esc(entry["title"])
         if unavailable
-        else f'<a class="card-title-link" href="{esc(slug)}/index.html">{esc(entry["title"])}</a>'
+        else f'<a class="card-title-link" href="{esc(base)}{esc(slug)}/index.html">{esc(entry["title"])}</a>'
     )
     return f"""  <article class="card" data-family="{esc(family)}">
-  <header class="card-head">
-    <div class="titles"><div class="card-meta">{"".join(meta_pills)}</div><h2>{title_inner}</h2>{summary_html}</div>
-    <div class="links">{"".join(links)}</div>
-  </header>
-  {takeaway_box}
-  {note_html}
-  {statistics}
-  {earlier_html}
+  <div class="row"{score_attr}>
+    <div class="row-date">{date_html}</div>
+    <div class="row-main"><h3>{title_inner}</h3>{line_html}<div class="card-meta">{"".join(facts)}</div></div>
+    {score_html}
+    {badge_html}
+  </div>
+  {more_html}
   </article>"""
 
 
+def _top_setups_html(entry: dict, g: dict, limit: int = 3) -> str:
+    """The highest-scoring setups as a three-column list; the full score table stays in the catalog and report."""
+    scored = sorted(
+        (s for s in g["scout"] if isinstance(s.get("benchmark_score"), (int, float))),
+        key=lambda s: s["benchmark_score"],
+        reverse=True,
+    )
+    if not scored:
+        return "" if g["scout"] else _statistics_html(entry, g)
+    labels = _arm_labels(entry.get("arms"))
+    rows = []
+    for s in scored[:limit]:
+        backend = str(s.get("backend") or "")
+        name = labels.get(backend) or human_arm(backend)[0]
+        score = float(s["benchmark_score"])
+        pct = max(0.0, min(100.0, score))
+        tier = "good" if pct >= 75 else ("mid" if pct >= 55 else "bad")
+        harm = int(s.get("harm_count") or 0)
+        tone = "bad" if harm else ("warn" if s.get("harm_disputed_count") else "ok")
+        rows.append(
+            f'<tr><td class="arm">{esc(name)}</td>'
+            f'<td class="bench">{score:.1f}<span class="sbar" aria-hidden="true">'
+            f'<i class="{tier}" style="width:{pct:.0f}%"></i></span></td>'
+            f'<td><span class="safe-badge {tone}">{harm} unsafe</span></td></tr>'
+        )
+    shown = min(limit, len(scored))
+    caption = (
+        f"Top {shown} of {len(scored)} setups by score. The full report has every setup and axis."
+        if len(scored) > shown
+        else "The full report has every axis and answer."
+    )
+    return (
+        '<table class="scout tops"><thead><tr><th class="arm">AI setup</th>'
+        '<th class="bench">Score /100</th><th>Unsafe</th></tr></thead><tbody>'
+        + "".join(rows)
+        + f'</tbody></table><p class="judged-by">{caption}</p>'
+    )
+
+
+def _feature(entry: dict) -> str:
+    """One recent report on the landing page, written as a short post with its detail on demand."""
+    slug = entry["slug"]
+    g = gather(slug)
+    family = _family(entry, g)
+    modality = str(entry.get("evaluation_modality") or g.get("evaluation_modality") or "")
+    disp_date = g.get("date") or _format_report_date(entry.get("date"))
+    parsed_date = _parse_report_date(disp_date) or _parse_report_date(entry.get("date"))
+    meta = []
+    if disp_date and parsed_date:
+        meta.append(f'<time datetime="{parsed_date:%Y-%m-%d}">{esc(disp_date)}</time>')
+    elif disp_date:
+        meta.append(f"<span>{esc(disp_date)}</span>")
+    meta.append(f'<span class="family {esc(family)}">{esc(FAMILY_LABELS.get(family, family))}</span>')
+    n_setups = g.get("setups_count") or len(g.get("scout") or [])
+    if n_setups:
+        meta.append(f'<span>{n_setups} setup{"s" if n_setups != 1 else ""}</span>')
+    if g.get("cells") is not None:
+        meta.append(f'<span>{g["cells"]} {_unit_for(str(g.get("family") or ""), modality)}</span>')
+    lead = str(entry.get("takeaway") or entry.get("summary") or entry.get("subtitle") or "").strip()
+    lead_html = f'<p class="feature-lead">{esc(lead)}</p>' if lead else ""
+    more = _bullets_html(entry) + _top_setups_html(entry, g)
+    more_html = (
+        '<details class="feature-more"><summary>Key findings and top setups</summary>'
+        f'<div class="feature-more-body">{more}</div></details>'
+    )
+    links = _report_links(entry, family)
+    actions = [f'<a class="text-link primary" href="{esc(links[0][1])}">Read the full report</a>']
+    actions += [
+        f'<a class="text-link" href="{esc(href)}">{esc(label)}</a>'
+        for label, href in links[1:]
+        if href.startswith(f"{slug}/") and href.endswith(".html")
+    ]
+    return f"""    <article class="feature">
+      <div class="feature-meta">{"".join(meta)}</div>
+      <h3><a href="{esc(slug)}/index.html">{esc(entry["title"])}</a></h3>
+      {lead_html}
+      {more_html}
+      <div class="feature-actions">{"".join(actions)}</div>
+    </article>"""
+
+
+def _month_sections(runs: list[dict], base: str = "") -> str:
+    """Catalog rows grouped under month headings; an undated run stays with the group before it."""
+    groups: list[tuple[str, list[str]]] = []
+    for r in runs:
+        g = gather(r["slug"])
+        parsed = _parse_report_date(g.get("date")) or _parse_report_date(r.get("date"))
+        label = parsed.strftime("%B %Y") if parsed else None
+        if not groups or (label and label != groups[-1][0]):
+            groups.append((label or "Undated", []))
+        groups[-1][1].append(_card(r, base))
+    return "\n".join(
+        f'  <section class="month"><h2 class="month-title">{esc(label)}</h2>\n' + "\n".join(cards) + "\n  </section>"
+        for label, cards in groups
+    )
+
+
+def _guide_links(runs: list[dict], limit: int = 2) -> list[tuple[str, str]]:
+    """Distinct openclinai.org guides the listed reports point to, newest report first."""
+    seen: dict[str, str] = {}
+    for r in runs:
+        guide = _https(r.get("guide"))
+        if not guide:
+            continue
+        url = str(guide["url"])
+        if url.startswith("https://openclinai.org/") and url not in seen:
+            seen[url] = str(guide["label"])
+            if len(seen) >= limit:
+                break
+    return [(label, url) for url, label in seen.items()]
+
+
+SITE_URL = "https://reports.openclinai.org/"
+SITE_FOOTER = "These reports describe dated runs, not current deployment or release acceptance."
+
+
+def _page(*, title: str, description: str, canonical: str, home: str, browse: str,
+          current: str, body: str, script: str = "", wrap_class: str = "wrap") -> str:
+    """Shared document frame for the reports landing page and the browsable catalog."""
+    def nav(label: str, href: str, key: str) -> str:
+        cur = ' aria-current="page"' if key == current else ""
+        return f'<a href="{href}"{cur}>{label}</a>'
+
+    return f"""<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(description)}">
+<link rel="canonical" href="{canonical}">
+<link rel="sitemap" type="application/xml" href="{SITE_URL}sitemap.xml">
+<link rel="icon" type="image/svg+xml" href="https://openclinai.org/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpenClinAI Reports">
+<meta property="og:title" content="{esc(title)}">
+<meta property="og:description" content="{esc(description)}">
+<meta property="og:url" content="{canonical}">
+<script>{theme_bootstrap_js("oc-theme-index")}</script>
+<script>{SYSTEM_THEME_JS}</script>
+<style>{STYLE}</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-bar">
+  <a class="brand" href="https://openclinai.org/" aria-label="OpenClinAI home"><span class="brand-mark" aria-hidden="true"><span></span></span><span class="brand-text">OpenClinAI</span></a>
+  <a class="brand-section" href="{home}">Reports</a>
+  <nav class="site-parent" aria-label="Site navigation">{nav("Latest", home, "home")}{nav("All reports", browse, "browse")}<a href="https://openclinai.org/validation-harness/">Validation Harness</a></nav>
+  {THEME_TOGGLE_BUTTON_HTML}
+</header>
+<main id="main" class="{wrap_class}">
+{body}
+  <footer class="page">{SITE_FOOTER}</footer>
+</main>
+<script>{theme_toggle_js("oc-theme-index")}</script>
+{f"<script>{script}</script>" if script else ""}
+</body>
+</html>
+"""
+
+
 _STYLE_CORE = """
-  html[data-theme="light"]{color-scheme:light;--bg:#f6f8fa;--panel:#ffffff;--panel2:#f8fafc;--text:#1f2328;--muted:#59636e;
-    --accent:#0969da;--border:#d0d7de;--harm:#cf222e;--best:#1a7f37;
-    --ink:#1f2328;--btn-fg:#ffffff;--th-bg:#f6f8fa;--bench-bg:rgba(9,105,218,.07);--takeaway-bg:rgba(9,105,218,.06);
-    --win-bg:#dafbe1;--win-fg:#116329;--warn-bg:#fff8c5;--warn-fg:#7d4e00;--bad-bg:#ffebe9;--bad-fg:#a40e26;}
-  html[data-theme="dark"]{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--panel2:#1c2230;--text:#c9d1d9;--muted:#8b949e;
-    --accent:#79c0ff;--border:#30363d;--harm:#f85149;--best:#3fb950;
-    --ink:#ffffff;--btn-fg:#0d1117;--th-bg:rgba(255,255,255,.03);--bench-bg:rgba(121,192,255,.10);--takeaway-bg:rgba(121,192,255,.07);
+  /* Palette and type follow openclinai.org (purple ink, gold mark, serif headings); teal is the reports accent. */
+  html[data-theme="light"]{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#f5f4f7;--text:#202124;--muted:#5f6368;
+    --accent:#006b6b;--accent-strong:#004f50;--brand:#4b2e83;--ink:#24133f;--gold:#f2c75c;--gold-ink:#8b6410;
+    --border:#d9d6df;--harm:#b3261e;--best:#1a7f37;--btn-fg:#ffffff;--th-bg:#f5f4f7;
+    --bench-bg:rgba(0,107,107,.07);--takeaway-bg:rgba(0,107,107,.06);
+    --win-bg:#dff5e3;--win-fg:#116329;--warn-bg:#fff4c7;--warn-fg:#6f4a00;--bad-bg:#fde8e6;--bad-fg:#9a1c13;}
+  html[data-theme="dark"]{color-scheme:dark;--bg:#15111d;--panel:#1d1828;--panel2:#251f33;--text:#e4e0ec;--muted:#a8a2b7;
+    --accent:#5fd0cc;--accent-strong:#8fe3df;--brand:#b9a3e6;--ink:#f4f0fa;--gold:#f2c75c;--gold-ink:#f2c75c;
+    --border:#3a3249;--harm:#ff7b72;--best:#56d364;--btn-fg:#0f1a1a;--th-bg:rgba(255,255,255,.04);
+    --bench-bg:rgba(95,208,204,.10);--takeaway-bg:rgba(95,208,204,.07);
     --win-bg:rgba(46,160,67,.18);--win-fg:#56d364;--warn-bg:rgba(187,128,9,.18);--warn-fg:#e3b341;--bad-bg:rgba(248,81,73,.18);--bad-fg:#ff7b72;}
-  *{box-sizing:border-box;} body{margin:0;background:var(--bg);color:var(--text);
-    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;padding:30px 24px 72px;}
-  .wrap{max-width:1040px;margin:0 auto;}
-  .site-parent{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;padding-right:40px;font-size:13.5px;}
-  .site-parent a{color:var(--accent);text-decoration:underline;text-underline-offset:3px;}
-  .report-table-scroll{max-width:100%;overflow-x:auto;}
-  .report-table-scroll:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
-  a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
-  header.page h1{font-size:27px;margin:0 0 6px;color:var(--ink);font-weight:750;letter-spacing:-.015em;}
-  .intro{color:var(--muted);font-size:15px;margin:0 0 14px;max-width:820px;line-height:1.5;}
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.55 "Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;}
+  a{color:var(--accent);}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+  .skip-link{position:absolute;left:-9999px;top:0;background:var(--panel);color:var(--accent);padding:8px 12px;z-index:60;}
+  .skip-link:focus{left:8px;top:8px;}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+  .site-bar{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:12px 24px;
+    background:var(--panel);border-bottom:1px solid var(--border);}
+  .brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font-weight:750;font-size:17px;}
+  .brand-mark{position:relative;display:block;width:24px;height:24px;border:5px solid var(--brand);border-radius:50%;flex:none;margin:4px;}
+  .brand-mark::before,.brand-mark::after,.brand-mark span::before,.brand-mark span::after{position:absolute;width:7px;height:7px;content:"";background:var(--gold);}
+  .brand-mark::before{top:-7px;left:3.5px;} .brand-mark::after{right:-7px;top:3.5px;}
+  .brand-mark span::before{bottom:-7px;left:3.5px;} .brand-mark span::after{left:-7px;top:3.5px;}
+  .brand-section{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;
+    color:var(--accent);border-left:1px solid var(--border);padding:7px 0 7px 14px;}
+  .site-parent{display:flex;flex-wrap:wrap;gap:4px 22px;margin-left:auto;font-size:14px;}
+  .site-parent a{color:var(--ink);text-decoration:none;font-weight:600;padding:7px 0;border-bottom:2px solid transparent;}
+  .site-parent a:hover{color:var(--accent);}
+  .site-parent a[aria-current="page"]{border-bottom-color:var(--gold);}
+
+  .wrap{max-width:1040px;margin:0 auto;padding:44px 24px 72px;}
+  .wrap.narrow{max-width:800px;}
+  .eyebrow{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);}
+  .eyebrow a{color:inherit;text-decoration:none;}
+  header.page h1{font-family:Georgia,"Times New Roman",serif;font-size:42px;line-height:1.1;margin:0 0 14px;color:var(--ink);font-weight:700;letter-spacing:-.02em;}
+  .intro{color:var(--text);font-size:18px;margin:0 0 22px;max-width:680px;line-height:1.55;}
   .intro b{color:var(--ink);}
-  .legend{background:var(--panel);border:1px solid var(--border);border-radius:10px;
-    padding:10px 16px;font-size:13px;color:var(--muted);margin-bottom:16px;}
+
+  .refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 12px;}
+  .ref{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--border);border-top:3px solid var(--accent);
+    border-radius:8px;padding:11px 14px 12px;}
+  .ref:hover{border-color:var(--accent);}
+  .ref-k{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .ref-t{display:block;font-size:15px;font-weight:700;color:var(--ink);line-height:1.35;margin-top:2px;}
+  .legend{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;font-size:14px;color:var(--muted);margin-bottom:8px;}
   .legend b{color:var(--text);}
-  details.how-scores > summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;list-style:none;}
-  details.how-scores > summary::-webkit-details-marker{display:none;}
-  .hs-title{color:var(--accent);font-weight:700;font-size:13px;white-space:nowrap;}
-  .hs-tease{font-size:12.5px;color:var(--muted);}
+  details.how-scores > summary{cursor:pointer;color:var(--ink);font-weight:700;font-size:15px;padding:3px 0;}
   .hs-body{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);}
   .hs-note{margin:10px 0 0;line-height:1.55;}
-  .legend-pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}
-  .legend-pillar{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;}
-  .legend-pillar .lp-k{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin-bottom:2px;}
-  .legend-pillar .lp-v{font-size:12.5px;color:var(--text);line-height:1.45;}
-  .catalog-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:0 0 20px;
-    position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--border);}
-  .filter{display:flex;gap:7px;flex-wrap:wrap;margin:0;}
-  .filter button{font:inherit;font-size:13px;font-weight:600;padding:6px 13px;border-radius:999px;
-    border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;transition:all .12s;}
-  .filter button:hover{border-color:var(--accent);}
-  .filter button[aria-pressed="true"]{background:var(--accent);color:var(--btn-fg);border-color:var(--accent);}
-  .toolbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-  .search-input{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);
-    background:var(--panel);color:var(--text);min-width:230px;}
-  .density-btn{font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;
+  .legend-pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;}
+  .legend-pillar{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+  .legend-pillar .lp-k{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:3px;}
+  .legend-pillar .lp-v{font-size:14px;color:var(--text);line-height:1.45;}
+
+  .section-title{font-family:Georgia,"Times New Roman",serif;font-size:26px;color:var(--ink);margin:44px 0 6px;line-height:1.2;}
+  .feature{padding:26px 0 28px;border-top:1px solid var(--border);}
+  .feature-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:13px;color:var(--muted);margin-bottom:8px;font-variant-numeric:tabular-nums;}
+  .feature h3{font-family:Georgia,"Times New Roman",serif;font-size:27px;line-height:1.2;margin:0 0 10px;color:var(--ink);letter-spacing:-.01em;font-weight:700;}
+  .feature h3 a{color:inherit;text-decoration:none;}
+  .feature h3 a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
+  .feature-lead{font-size:17.5px;line-height:1.6;margin:0 0 14px;color:var(--text);}
+  details.feature-more > summary,details.row-more > summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:14px;width:fit-content;padding:7px 0;}
+  .feature-more-body{margin-top:8px;}
+  .feature-actions{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:14px;}
+  .text-link{color:var(--accent);font-weight:700;font-size:15px;text-decoration:none;padding:7px 0;}
+  .text-link:hover{text-decoration:underline;text-underline-offset:4px;}
+  .text-link.primary::after{content:" \\2192";}
+  .text-link:not(.primary){font-weight:600;color:var(--muted);}
+  .browse-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;
+    border-top:1px solid var(--border);padding-top:26px;}
+  .browse-cta p{margin:0;color:var(--muted);font-size:15px;}
+
+  .btn{display:inline-block;text-decoration:none;background:var(--accent);color:var(--btn-fg);
+    font-weight:700;font-size:14px;padding:8px 14px;border-radius:4px;border:1px solid var(--accent);}
+  .btn.ghost{background:transparent;color:var(--accent);}
+  .btn.big{font-size:16px;padding:12px 20px;}
+  .btn:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--btn-fg);}
+
+  .catalog-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 14px;margin:0 0 4px;
+    position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--border);}
+  .filter{display:flex;gap:6px;flex-wrap:wrap;margin:0;}
+  .filter button{font:inherit;font-size:14px;font-weight:600;padding:7px 12px;border-radius:4px;
     border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;}
-  .density-btn[aria-pressed="true"]{background:var(--accent);color:var(--btn-fg);border-color:var(--accent);}
-  .visible-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
-  body[data-filter="chartsearchai"] .card:not([data-family="chartsearchai"]),
-  body[data-filter="catalyst"] .card:not([data-family="catalyst"]),
-  body[data-filter="wahs"] .card:not([data-family="wahs"]){display:none;}
-  body.compact-catalog .report-table-scroll,
-  body.compact-catalog p.judged-by,
-  body.compact-catalog details.judged-details{display:none;}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 22px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.03);}
-  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:8px;}
-  .titles{flex:1;min-width:min(100%,280px);}
-  .card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;}
-  .family{display:inline-block;padding:2px 9px;border:1px solid var(--border);
-    border-radius:999px;color:var(--muted);font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;}
-  .family.catalyst,.family.wahs{color:var(--accent);border-color:var(--accent);}
-  .meta-pill{display:inline-block;font-size:11.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--border);
-    border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums;}
-  .meta-pill.meta-date{font-weight:600;color:var(--text);}
-  .meta-pill.meta-hw{color:var(--accent);border-color:rgba(9,105,218,.28);}
-  .titles h2{margin:0;font-size:19px;color:var(--ink);font-weight:700;line-height:1.28;letter-spacing:-.01em;}
+  .filter button:hover{border-color:var(--accent);}
+  .filter button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+  .toolbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .search-input,.sort-select{font:inherit;font-size:14px;padding:7px 10px;border-radius:4px;border:1px solid var(--border);
+    background:var(--panel);color:var(--text);}
+  .search-input{width:260px;max-width:100%;}
+  .visible-count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .list-head,.row{display:grid;grid-template-columns:100px minmax(0,1fr) 104px 92px;gap:4px 20px;}
+  .list-head{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 8px;}
+  .list-head span:nth-child(n+3){text-align:right;}
+  .month-title{font-family:Georgia,"Times New Roman",serif;font-size:20px;color:var(--ink);margin:26px 0 8px;line-height:1.2;}
+  body.sorted-flat #report-list{display:none;}
+  .card{border-top:1px solid var(--border);padding:14px 0 10px;}
+  .row{align-items:start;}
+  .row-date{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:3px;white-space:nowrap;}
+  .row-main h3{margin:0;font-size:18px;color:var(--ink);font-weight:700;line-height:1.3;}
   .card-title-link{color:inherit;text-decoration:none;}
   .card-title-link:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px;}
-  .summary{color:var(--muted);font-size:13.5px;margin:5px 0 0;max-width:860px;line-height:1.48;}
-  .links{display:flex;gap:7px;flex-wrap:wrap;align-items:center;flex-shrink:0;}
-  .btn{display:inline-block;text-decoration:none;background:var(--accent);color:var(--btn-fg);
-    font-weight:600;font-size:12.5px;padding:6px 13px;border-radius:6px;border:1px solid var(--accent);white-space:nowrap;}
-  .btn.ghost{background:transparent;color:var(--accent);}
-  .btn:hover{filter:brightness(1.08);}
-  .harm-disp{font-size:11px;color:var(--muted);font-weight:400;}
-  .takeaway-box{margin:8px 0 12px;background:var(--takeaway-bg);border-left:3.5px solid var(--accent);
-    padding:10px 14px;border-radius:0 8px 8px 0;}
-  .takeaway{font-size:14px;color:var(--ink);margin:0;line-height:1.5;font-weight:500;}
-  .takeaway .tk{display:inline-block;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
-    color:var(--accent);font-weight:800;margin-right:8px;}
-  .takeaway-bullets{margin:7px 0 0;padding-left:18px;font-size:13px;color:var(--text);line-height:1.45;}
-  .takeaway-bullets li{margin:3px 0;}
+  .row-line{margin:4px 0 0;font-size:15px;line-height:1.5;color:var(--text);}
+  .row-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+  .card:has(details.row-more[open]) .row-line{display:block;overflow:visible;}
+  .card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin-top:7px;font-size:13px;color:var(--muted);}
+  .family{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);}
+  .family.wahs{color:var(--accent);}
+  .family.catalyst{color:var(--gold-ink);}
+  .meta-pill{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .row-score{text-align:right;}
+  .row-score b{display:block;font-size:22px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .row-score span{display:block;font-size:12px;color:var(--muted);}
+  .row-safe{text-align:right;padding-top:2px;}
+  details.row-more{margin:4px 0 0 120px;}
+  .row-more-body{margin-top:8px;padding:14px 16px;background:var(--panel2);border-radius:8px;}
+  .links{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+  .summary{color:var(--muted);font-size:14.5px;margin:0 0 8px;line-height:1.5;}
+  .takeaway-bullets{margin:0 0 12px;padding-left:20px;font-size:15px;color:var(--text);line-height:1.5;}
+  .takeaway-bullets li{margin:4px 0;}
   .takeaway-bullets strong{color:var(--ink);font-weight:700;}
-  details.card-note{font-size:12.5px;color:var(--muted);margin:0 0 10px;}
-  details.card-note > summary{cursor:pointer;color:var(--accent);font-weight:600;}
-  details.card-note > p{margin:5px 0 0;line-height:1.5;}
-  p.judged-by{margin:6px 0 0;font-size:11.5px;color:var(--muted);}
-  details.judged-details{margin:6px 0 0;font-size:11.5px;color:var(--muted);}
-  details.judged-details > summary{cursor:pointer;display:inline-block;font-weight:500;}
-  details.judged-details > p.judged-by{margin:4px 0 0;}
-  table.scout{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel2);
+  .row-more-body .card-meta{margin:0 0 10px;}
+  .card-note{font-size:14px;color:var(--muted);margin:0 0 10px;}
+  .card-note p{margin:0 0 6px;line-height:1.5;}
+  .harm-disp{font-size:12px;color:var(--muted);font-weight:400;}
+  p.judged-by{margin:6px 0 0;font-size:12.5px;color:var(--muted);}
+  .report-table-scroll{max-width:100%;overflow-x:auto;}
+  .report-table-scroll:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
+  table.scout{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);
     border:1px solid var(--border);border-radius:8px;overflow:hidden;font-variant-numeric:tabular-nums;}
-  table.scout th,table.scout td{padding:6.5px 10px;text-align:right;border-bottom:1px solid var(--border);vertical-align:middle;}
-  table.scout th{color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;
+  table.scout th,table.scout td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--border);vertical-align:middle;}
+  table.scout th{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;
     letter-spacing:.04em;background:var(--th-bg);vertical-align:bottom;}
   table.scout th.arm,table.scout td.arm{text-align:left;}
-  table.scout td.arm{color:var(--ink);cursor:help;font-weight:550;}
+  table.scout td.arm{color:var(--ink);cursor:help;font-weight:600;min-width:170px;}
   table.scout tr:last-child td{border-bottom:none;}
   table.scout td.best{color:var(--best);font-weight:700;}
   table.scout td.harm{color:var(--harm);font-weight:700;}
   table.scout td.wait{color:var(--muted);font-weight:600;white-space:nowrap;}
-  /* Benchmark = the headline aggregate: framed + tinted column with inline visual bar. */
-  table.scout th.bench,table.scout td.bench{background:var(--bench-bg);
-    border-left:2px solid var(--accent);border-right:2px solid var(--accent);}
-  table.scout th.bench{color:var(--accent);font-size:11px;}
-  table.scout td.bench{color:var(--ink);font-weight:800;font-size:14.5px;white-space:nowrap;}
+  /* Benchmark = the headline aggregate: tinted column with inline visual bar. */
+  table.scout th.bench,table.scout td.bench{background:var(--bench-bg);}
+  table.scout th.bench{color:var(--accent);}
+  table.scout td.bench{color:var(--ink);font-weight:800;font-size:15px;white-space:nowrap;}
   table.scout td.bench.best{color:var(--best);}
-  table.scout tbody tr:last-child td.bench{border-bottom:2px solid var(--accent);}
   .sbar{display:inline-block;width:46px;height:6px;background:var(--border);border-radius:99px;overflow:hidden;vertical-align:middle;margin-left:7px;}
   .sbar > i{display:block;height:100%;border-radius:99px;background:var(--accent);}
   .sbar > i.good{background:var(--best);}
   .sbar > i.mid{background:#d9730d;}
   .sbar > i.bad{background:var(--harm);}
-  .safe-badge{display:inline-block;font-size:11.5px;font-weight:650;padding:1px 7px;border-radius:999px;white-space:nowrap;}
+  .safe-badge{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;}
   .safe-badge.ok{background:var(--win-bg);color:var(--win-fg);}
   .safe-badge.warn{background:var(--warn-bg);color:var(--warn-fg);}
   .safe-badge.bad{background:var(--bad-bg);color:var(--bad-fg);}
-  details.more-setups{margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--panel2);}
-  details.more-setups > summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent);}
-  details.more-setups > table.scout{margin-top:8px;}
-  details.indepth-details{margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:7px 11px;background:var(--panel2);max-width:100%;overflow-x:auto;}
-  details.indepth-details > summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent);}
-  details.indepth-details > table.scout{margin-top:8px;}
-  .unscored{color:var(--muted);font-size:13px;font-style:italic;}
-  details.earlier{font-size:12.5px;color:var(--muted);margin:10px 0 0;border-top:1px solid var(--border);padding-top:8px;}
-  details.earlier > summary{cursor:pointer;color:var(--text);}
-  details.earlier b{color:var(--text);font-weight:600;}
-  details.earlier ul{margin:5px 0 0;padding-left:20px;}
-  details.earlier a{color:var(--accent);}
-  footer.page{color:var(--muted);font-size:12px;margin-top:32px;text-align:center;}
-  @media (max-width:640px){
-    body{padding:18px 14px 56px;}
-    .card{padding:15px;}
+  details.more-setups,details.indepth-details{margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:7px 11px;background:var(--panel);max-width:100%;overflow-x:auto;}
+  details.more-setups > summary,details.indepth-details > summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--accent);}
+  details.more-setups > table.scout,details.indepth-details > table.scout{margin-top:8px;}
+  .unscored{color:var(--muted);font-size:14px;font-style:italic;}
+  .earlier{font-size:14px;color:var(--muted);margin:12px 0 0;border-top:1px solid var(--border);padding-top:10px;}
+  .earlier b{color:var(--text);font-weight:600;}
+  .earlier ul{margin:5px 0 0;padding-left:20px;}
+  footer.page{color:var(--muted);font-size:13px;margin-top:44px;padding-top:16px;border-top:1px solid var(--border);}
+  .site-bar .theme-toggle{position:static;flex:none;}
+  @media (max-width:760px){
+    .site-bar{padding:10px 16px;}
+    .site-parent{margin-left:0;width:100%;gap:2px 18px;}
+    .site-bar .theme-toggle{position:absolute;top:10px;right:16px;}
+    .wrap{padding:28px 16px 56px;}
+    header.page h1{font-size:32px;}
+    .intro{font-size:17px;}
+    .section-title{font-size:23px;margin-top:34px;}
+    .feature h3{font-size:23px;}
+    .feature-lead{font-size:16.5px;}
+    .browse-cta .btn{width:100%;text-align:center;}
     .catalog-toolbar{position:static;}
     .toolbar-right{width:100%;}
-    .search-input{min-width:0;width:100%;}
+    .search-input{flex:1 1 180px;width:auto;min-width:0;}
+    .list-head{display:none;}
+    .row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;}
+    .row-date{grid-column:1;grid-row:1;padding-top:0;}
+    .row-safe{grid-column:2;grid-row:1;padding-top:0;}
+    .row-main{grid-column:1 / -1;grid-row:2;}
+    .row-score{grid-column:1 / -1;grid-row:3;text-align:left;display:flex;align-items:baseline;gap:8px;margin-top:4px;}
+    .row-score b{font-size:19px;}
+    details.row-more{margin-left:0;}
+    .row-more-body{padding:12px;}
     .sbar{display:none;}
   }
 """
@@ -1488,9 +1796,8 @@ STYLE = _STYLE_CORE + THEME_TOGGLE_CSS
 
 
 DEFAULT_INTRO = (
-    "Skimmable benchmark reports comparing open-weight clinical AI models, chart condensation, "
-    "and safety guardrails on realistic patient records. Scan each card's bottom line and top setups, "
-    "or click <b>Full report</b> to inspect every clinical question and answer side by side."
+    "Dated evaluation runs of open-weight and proprietary clinical AI models on realistic patient records. "
+    "Each report publishes the questions asked, every answer, and how each answer was scored."
 )
 
 DEFAULT_SCORING_NOTE = (
@@ -1761,7 +2068,6 @@ def main(
     for slug in sorted(staged - listed):
         print(f"warn: {slug} is staged under reports/ but NOT in reports-index.json "
               f"(deployed but unlisted) — add it to the manifest to list it.", file=sys.stderr)
-    cards = "\n".join(_card(r) for r in runs)
     run_summaries = [gather(r["slug"]) for r in runs]
     filter_bar = _filter_bar([_family(r, g) for r, g in zip(runs, run_summaries)])
     has_reader_led = any(summary.get("reader_led") for summary in run_summaries)
@@ -1782,8 +2088,8 @@ def main(
         )
     hs_note_html = f'\n      <p class="hs-note">{scoring_note}</p>' if scoring_note else ""
     if has_other_reports:
-        legend_html = f"""  <details class="legend how-scores">
-    <summary><span class="hs-title">How scores work ▾</span><span class="hs-tease"><b>Score /100</b> overall quality · <b>Accuracy, Completeness &amp; Relevance</b> (0–10) · <b>0 unsafe</b> target</span></summary>
+        legend_html = f"""  <details class="legend how-scores" id="how-scores-work">
+    <summary>How scores work</summary>
     <div class="hs-body">
       <div class="legend-pillars">
         <div class="legend-pillar"><div class="lp-k">1 · Headline Score (/100)</div><div class="lp-v">Composite clinical quality score weighting <b>Accuracy</b> (40%), <b>Completeness</b> (40%), and <b>Relevance</b> (20%) minus bounded penalties for safety, abstention, and citation errors.</div></div>
@@ -1792,49 +2098,89 @@ def main(
       </div>{hs_note_html}
     </div>
   </details>"""
-        toolbar_html = f"""  <div class="catalog-toolbar">
+    else:
+        legend_html = f'  <div class="legend" id="how-scores-work"><b>How to read these reports.</b> {scoring_note}</div>'
+
+    # Landing page: a short introduction, where to read about the harness, and the newest reports.
+    featured = [r for r in runs if r.get("availability") != "unavailable"][:3]
+    refs = [("Method", "How the validation harness works", "https://openclinai.org/validation-harness/")]
+    refs += [("Guide", label, url) for label, url in _guide_links(runs)]
+    refs_html = "".join(
+        f'<a class="ref" href="{esc(url)}"><span class="ref-k">{esc(kind)}</span>'
+        f'<span class="ref-t">{esc(label)}</span></a>'
+        for kind, label, url in refs
+    )
+    latest_html = (
+        '  <section class="latest" aria-labelledby="latest-title">\n'
+        '    <h2 id="latest-title" class="section-title">Most recent reports</h2>\n'
+        + "\n".join(_feature(r) for r in featured)
+        + "\n  </section>"
+        if featured
+        else ""
+    )
+    dated = [d for d in (_parse_report_date(g.get("date")) for g in run_summaries) if d]
+    span_txt = (
+        f" from {min(dated):%B %Y} to {max(dated):%B %Y}" if dated and min(dated) != max(dated) else ""
+    )
+    count_txt = f'{len(runs)} report{"" if len(runs) == 1 else "s"}'
+    landing_body = f"""  <header class="page">
+    <p class="eyebrow">OpenClinAI Validation Harness</p>
+    <h1>Clinical AI validation reports</h1>
+    <p class="intro">{manifest.get("intro", "")}</p>
+  </header>
+  <nav class="refs" aria-label="About the validation harness">{refs_html}</nav>
+{legend_html}
+{latest_html}
+  <div class="browse-cta">
+    <p>The full catalog holds {count_txt}{span_txt}, with filters, search and sorting.</p>
+    <a class="btn big" href="browse/">Browse all {count_txt}</a>
+  </div>"""
+    html = _page(
+        title="OpenClinAI Reports: clinical AI validation runs",
+        description="Dated ChartSearchAI evaluations and Catalyst workflow reports, with recorded methods, results and limitations.",
+        canonical=SITE_URL,
+        home="./",
+        browse="browse/",
+        current="home",
+        body=landing_body,
+        wrap_class="wrap narrow",
+    )
+
+    # Browsable catalog: every curated run as one scannable row, grouped by month.
+    toolbar_html = f"""  <div class="catalog-toolbar">
 {filter_bar}
     <div class="toolbar-right">
-      <input id="report-search" class="search-input" type="search" placeholder="Filter by title, model, pathway, finding…" aria-label="Search reports">
-      <button id="density-toggle" class="density-btn" type="button" aria-pressed="false" title="Toggle between compact takeaway cards and score tables">Takeaways only</button>
+      <input id="report-search" class="search-input" type="search" placeholder="Search reports" aria-label="Search reports">
+      <label class="sr-only" for="report-sort">Sort reports</label>
+      <select id="report-sort" class="sort-select"><option value="newest">Newest first</option><option value="score">Top setup score</option></select>
       <span id="visible-count" class="visible-count" aria-live="polite">{len(runs)} of {len(runs)} reports shown</span>
     </div>
   </div>"""
-    else:
-        legend_html = f'  <div class="legend"><b>How to read these reports.</b> {scoring_note}</div>'
-        toolbar_html = filter_bar
-    html = f"""<!doctype html>
-<html lang="en" data-theme="light">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpenClinAI — clinical AI validation runs</title>
-<meta name="description" content="Dated ChartSearchAI evaluations and Catalyst workflow reports, with recorded methods, results and limitations.">
-<link rel="canonical" href="https://reports.openclinai.org/">
-<link rel="sitemap" type="application/xml" href="https://reports.openclinai.org/sitemap.xml">
-<script>{theme_bootstrap_js("oc-theme-index")}</script>
-<style>{STYLE}</style>
-</head>
-<body>
-{THEME_TOGGLE_BUTTON_HTML}
-<div class="wrap">
-  <nav class="site-parent" aria-label="Site navigation"><a href="https://openclinai.org/">Open Clinical AI</a> / <a href="https://openclinai.org/validation-harness/">Validation Harness</a> / Reports</nav>
-  <header class="page">
-    <h1>Clinical AI validation runs</h1>
-    <p class="intro">{manifest.get("intro", "")}</p>
+    browse_body = f"""  <header class="page">
+    <p class="eyebrow"><a href="../">OpenClinAI Validation Reports</a></p>
+    <h1>All validation reports</h1>
+    <p class="intro">Every published run, newest first. Each row gives the run's bottom line and its highest-scoring setup; open a row for findings, score tables and links. <a href="../#how-scores-work">How scores work</a>.</p>
   </header>
-{legend_html}
 {toolbar_html}
-{cards}
-  <footer class="page">These reports describe dated runs, not current deployment or release acceptance. Hover an AI setup name for its model lineup.</footer>
-</div>
-<script>{theme_toggle_js("oc-theme-index")}</script>
-<script>{FILTER_JS}</script>
-</body>
-</html>
-"""
+  <div class="list-head" aria-hidden="true"><span>Date</span><span>Report</span><span>Top setup</span><span>Unsafe</span></div>
+  <div id="report-list">
+{_month_sections(runs, "../")}
+  </div>
+  <div id="flat-list"></div>
+  <p id="no-results" class="unscored" hidden>No reports match these filters.</p>"""
+    browse_html = _page(
+        title="All validation reports: OpenClinAI Reports",
+        description="Every published OpenClinAI validation run, with its bottom line, top setup score and links to the full report.",
+        canonical=SITE_URL + "browse/",
+        home="../",
+        browse="./",
+        current="browse",
+        body=browse_body,
+        script=FILTER_JS,
+    )
+
     sitemap = Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
-    urls = list(dict.fromkeys(['https://reports.openclinai.org/'] + [
+    urls = list(dict.fromkeys([SITE_URL, SITE_URL + 'browse/'] + [
         f"https://reports.openclinai.org/{r['slug']}/index.html" for r in runs + earlier
         if r.get('availability') != 'unavailable']))
     for url in urls:
@@ -1842,7 +2188,10 @@ def main(
     (REPORTS / 'sitemap.xml').write_bytes(tostring(sitemap, encoding='utf-8', xml_declaration=True))
     out = REPORTS / "index.html"
     out.write_text(html, encoding="utf-8")
-    print(f"wrote {out} ({len(runs)} curated runs)")
+    browse_out = REPORTS / "browse" / "index.html"
+    browse_out.parent.mkdir(exist_ok=True)
+    browse_out.write_text(browse_html, encoding="utf-8")
+    print(f"wrote {out} (latest {len(featured)}) and {browse_out} ({len(runs)} curated runs)")
     for r in runs:
         g = gather(r["slug"])
         detail = (

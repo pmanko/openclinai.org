@@ -42,5 +42,7 @@ downstream pipeline and positive `v2` schema contract:
    featured reports deterministically newest-first (`-date`, `-generated_at`,
    `slug`) with no manual `catalog_order` overrides. `publish-report.py stage`
    updates the local checkout; `publish-report.py deploy --slug <slug>` additively
-   syncs `reports/<slug>/`, `reports/assets/`, and `reports/index.html` to
+   syncs `reports/<slug>/`, `reports/assets/`, the landing page
+   `reports/index.html` (introduction, harness references, three newest reports)
+   and the full catalog `reports/browse/index.html` to
    `/srv/openclinai-site/reports/` under explicit operator control.
