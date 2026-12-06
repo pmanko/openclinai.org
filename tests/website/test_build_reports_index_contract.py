@@ -572,7 +572,7 @@ def test_card_surface_is_the_bottom_line_and_top_score_with_detail_behind_one_di
     assert 'class="scout"' not in surface and "Historical run caveat." not in surface
     assert "Historical run caveat." in drill
     assert 'class="scout"' in drill
-    assert '<details class="indepth-details">' in drill
+    assert 'class="indepth-block"' in drill and drill.count("<details") == 0
     assert 'href="prev-run/index.html">Previous run</a> Superseded.' in drill
 
 
@@ -608,11 +608,14 @@ def test_landing_features_the_three_newest_reports_and_the_catalog_lists_every_r
     for slug in ("april", "march", "gone"):
         assert f"Run of {slug}" not in landing
     assert 'href="browse/"' in landing
-    # Each post shows its findings and top-setup ranking up front; the full score table sits behind its disclosure.
+    # Each post shows its headline and top-setup ranking up front; one disclosure holds findings and the full table.
     first_post = landing.split('<article class="feature">')[1].split("</article>")[0]
     surface, drill = first_post.split('<details class="feature-more">')
-    assert 'class="scout tops"' in surface and "only in the drill-down for july" in surface
-    assert "<th>Accuracy</th>" not in surface and "<th>Accuracy</th>" in drill
+    assert "Finding for july." in surface and 'class="scout tops"' in surface
+    assert "only in the drill-down for july" not in surface and "<th>Accuracy</th>" not in surface
+    assert "only in the drill-down for july" in drill and "<th>Accuracy</th>" in drill
+    assert drill.count("<details") == 0
+    assert landing.count('href="browse/"') >= 2
 
     catalog = (reports / "browse" / "index.html").read_text(encoding="utf-8")
     assert catalog.count('<article class="card"') == 6

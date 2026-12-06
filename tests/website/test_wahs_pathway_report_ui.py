@@ -495,10 +495,12 @@ def test_skimmable_catalog_collapses_large_tables_preserving_baseline_and_render
     assert 'class="takeaway-bullets"' in card_html
     assert "<strong>Winner:</strong> Arm 0 led at 88.0/100" in card_html
     assert "2.5s median wait" in card_html
-    assert '<details class="more-setups"><summary>Show all 6 setups (+2 more)</summary>' in card_html
-    visible_table = card_html.split('<details class="more-setups">', 1)[0]
-    assert "Leader Setup" in visible_table
-    assert "Raw FHIR Baseline" in visible_table
+    # The opened row shows every setup in one table, with no second disclosure inside it.
+    drill = card_html.split('<details class="row-more">', 1)[1]
+    assert drill.count("<details") == 0
+    assert card_html.count('<table class="scout">') == 1
+    assert "Leader Setup" in drill
+    assert "Raw FHIR Baseline" in drill
 
 
 def test_curated_archive_titles_and_takeaways_stay_skimmable() -> None:

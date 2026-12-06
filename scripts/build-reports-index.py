@@ -1096,11 +1096,11 @@ def _scout_table(
             rows.append(f'<tr><td class="arm">{esc(name)}</td><td class="bench">{ben}</td>'
                         f'<td>{b["n_background"]}</td><td>{sup}</td><td>{val}</td>'
                         f'<td>{b.get("new_harm_count", 0)}</td><td>{b.get("padded_count", 0)}</td></tr>')
-        table += ('<details class="indepth-details"><summary>In-Depth — scored separately on '
-                  f'its own axes (its own parity Benchmark · {len(bg)} setups)</summary>'
+        table += ('<div class="indepth-block"><p class="table-caption">In-depth answers are scored separately '
+                  f'on their own axes, with their own headline score ({len(bg)} setups).</p>'
                   '<table class="scout"><thead><tr><th class="arm">AI setup</th><th>In-Depth Benchmark</th>'
                   '<th>In-depth answers</th><th>Support</th><th>Added value</th><th>Unsafe</th><th>Padded</th>'
-                  '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></details>')
+                  '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
     return table
 
 
@@ -1242,7 +1242,7 @@ def _statistics_html(entry: dict, g: dict) -> str:
             return f'<div class="unscored">{esc(g["scoreline"])}</div>'
         return '<div class="unscored">Open the report for its recorded methods and results.</div>'
     lats = g.get("latencies") if isinstance(g.get("latencies"), dict) else None
-    table = _scout_table(g["scout"], entry.get("arms"), latencies=lats, max_visible=4)
+    table = _scout_table(g["scout"], entry.get("arms"), latencies=lats)
     html = '<div class="report-table-scroll" role="region" aria-label="Recorded score tables" tabindex="0">' + table + "</div>"
     judging_txt = g.get("judging") or "Judge not recorded for this run."
     return html + '<p class="judged-by">' + esc(judging_txt) + "</p>"
@@ -1374,7 +1374,7 @@ def _card(entry: dict, base: str = "") -> str:
     more_parts.append(_earlier_html(entry, base))
     more_parts = [p for p in more_parts if p]
     more_html = (
-        '<details class="row-more"><summary>Findings, scores and links</summary>'
+        '<details class="row-more"><summary>Full results, key findings and links</summary>'
         f'<div class="row-more-body">{"".join(more_parts)}</div></details>'
         if more_parts
         else ""
@@ -1420,18 +1420,19 @@ def _top_setups_html(entry: dict, g: dict, limit: int = 5) -> str:
             f'<i class="{tier}" style="width:{pct:.0f}%"></i></span></td>'
             f'<td><span class="safe-badge {tone}">{harm} unsafe</span></td></tr>'
         )
-    shown = min(limit, len(scored))
-    caption = (
-        f"Top {shown} of {len(scored)} setups by headline score."
-        if len(scored) > shown
-        else f"All {shown} setups by headline score."
-    )
     return (
         '<table class="scout tops"><thead><tr><th class="rank">#</th><th class="arm">AI setup</th>'
         '<th class="bench">Score /100</th><th>Unsafe</th></tr></thead><tbody>'
         + "".join(rows)
-        + f'</tbody></table><p class="judged-by">{caption}</p>'
+        + "</tbody></table>"
     )
+
+
+def _ranking_title(g: dict, limit: int = 5) -> str:
+    n = sum(1 for s in g["scout"] if isinstance(s.get("benchmark_score"), (int, float)))
+    if n > limit:
+        return f"Top {limit} of {n} setups by headline score"
+    return f"All {n} setup{'' if n == 1 else 's'} by headline score"
 
 
 def _feature(entry: dict) -> str:
@@ -1456,19 +1457,14 @@ def _feature(entry: dict) -> str:
     takeaway = str(entry.get("takeaway") or "").strip()
     scope = str(entry.get("summary") or entry.get("subtitle") or "").strip()
     lead = takeaway or scope
-    prose = f'<p class="feature-lead">{esc(lead)}</p>' if lead else ""
-    if takeaway and scope and scope != takeaway:
-        prose += f'<p class="feature-scope">{esc(scope)}</p>'
-    bullets = _bullets_html(entry)
-    if bullets:
-        prose += '<h4 class="feature-sub">Key findings</h4>' + bullets
+    lead_html = f'<p class="feature-lead">{esc(lead)}</p>' if lead else ""
     ranking = _top_setups_html(entry, g)
     rank_html = (
-        f'<aside class="feature-rank" aria-label="Top setups"><h4 class="feature-sub">Top setups</h4>{ranking}</aside>'
+        f'<div class="feature-rank"><h4 class="feature-sub">{esc(_ranking_title(g))}</h4>{ranking}</div>'
         if ranking
         else ""
     )
-    body_html = f'<div class="feature-body"><div class="feature-prose">{prose}</div>{rank_html}</div>'
+    body_html = f'<div class="feature-body"><div class="feature-prose">{lead_html}</div>{rank_html}</div>'
 
     run_facts = []
     pat_short, _ = _compact_patients_pill(str(g.get("patients") or ""))
@@ -1479,18 +1475,27 @@ def _feature(entry: dict) -> str:
         hw_label = " · ".join(str(x) for x in (hw_meta.get("gpu"), hw_meta.get("serving_engine")) if x)
         if hw_label:
             run_facts.append(f'<span class="meta-pill meta-hw">{esc(hw_label)}</span>')
+    text_parts = []
+    if takeaway and scope and scope != takeaway:
+        text_parts.append(f'<p class="feature-scope">{esc(scope)}</p>')
+    text_parts.append(_bullets_html(entry))
+    text_parts.append(f'<div class="card-meta">{"".join(run_facts)}</div>' if run_facts else "")
+    text_parts.append(_notes_html(entry, scope))
     more_parts = [
-        f'<div class="card-meta">{"".join(run_facts)}</div>' if run_facts else "",
-        _notes_html(entry, scope),
+        f'<div class="feature-text">{"".join(text_parts)}</div>',
         _statistics_html(entry, g) if g["scout"] else "",
         _earlier_html(entry),
     ]
     more = "".join(part for part in more_parts if part)
+    n_setups_all = len(g["scout"] or [])
+    more_label = (
+        f"Full results for all {n_setups_all} setups, with key findings"
+        if n_setups_all > 1
+        else "Full results and key findings"
+    )
     more_html = (
-        '<details class="feature-more"><summary>Every setup and axis, run details and notes</summary>'
+        f'<details class="feature-more"><summary>{esc(more_label)}</summary>'
         f'<div class="feature-more-body">{more}</div></details>'
-        if more
-        else ""
     )
     links = _report_links(entry, family)
     actions = [f'<a class="text-link primary" href="{esc(links[0][1])}">Read the full report</a>']
@@ -1522,6 +1527,13 @@ def _month_sections(runs: list[dict], base: str = "") -> str:
         f'  <section class="month"><h2 class="month-title">{esc(label)}</h2>\n' + "\n".join(cards) + "\n  </section>"
         for label, cards in groups
     )
+
+
+# Reference tiles read as titles, so guide link labels phrased as "How ..." get a direct statement there.
+_REF_TITLES = {
+    "How the answer paths differ": "ChartSearchAI answer paths compared",
+    "How Med Agent Hub works": "Med Agent Hub architecture",
+}
 
 
 def _guide_links(runs: list[dict], limit: int = 2) -> list[tuple[str, str]]:
@@ -1656,6 +1668,11 @@ _STYLE_CORE = """
   .feature-scope{font-size:16px;line-height:1.6;margin:0 0 12px;color:var(--muted);}
   .feature-sub{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;}
   .feature-rank .feature-sub{margin-top:4px;}
+  .feature-text{max-width:760px;margin-bottom:14px;}
+  .page-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;}
+  .top-link{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;padding:7px 0;}
+  .top-link::after{content:" \\2192";}
+  .top-link:hover{color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
   .feature-prose .takeaway-bullets{font-size:16.5px;line-height:1.55;}
   details.feature-more > summary,details.row-more > summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:14px;width:fit-content;padding:7px 0;}
   details.feature-more{margin-top:14px;}
@@ -1756,9 +1773,8 @@ _STYLE_CORE = """
   .safe-badge.ok{background:var(--win-bg);color:var(--win-fg);}
   .safe-badge.warn{background:var(--warn-bg);color:var(--warn-fg);}
   .safe-badge.bad{background:var(--bad-bg);color:var(--bad-fg);}
-  details.more-setups,details.indepth-details{margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:7px 11px;background:var(--panel);max-width:100%;overflow-x:auto;}
-  details.more-setups > summary,details.indepth-details > summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--accent);}
-  details.more-setups > table.scout,details.indepth-details > table.scout{margin-top:8px;}
+  .indepth-block{margin-top:14px;max-width:100%;overflow-x:auto;}
+  .table-caption{font-family:var(--sans);font-size:13px;font-weight:700;color:var(--muted);margin:0 0 6px;}
   .unscored{color:var(--muted);font-size:14px;font-style:italic;}
   .earlier{font-size:14px;color:var(--muted);margin:12px 0 0;border-top:1px solid var(--border);padding-top:10px;}
   .earlier b{color:var(--text);font-weight:600;}
@@ -2092,7 +2108,7 @@ def main(
     hs_note_html = f'\n      <p class="hs-note">{scoring_note}</p>' if scoring_note else ""
     if has_other_reports:
         legend_html = f"""  <details class="legend how-scores" id="how-scores-work">
-    <summary>How scores work</summary>
+    <summary>Scores combine accuracy, completeness and relevance, minus safety and citation penalties</summary>
     <div class="hs-body">
       <div class="legend-pillars">
         <div class="legend-pillar"><div class="lp-k">1 · Headline Score (/100)</div><div class="lp-v">Composite clinical quality score weighting <b>Accuracy</b> (40%), <b>Completeness</b> (40%), and <b>Relevance</b> (20%) minus bounded penalties for safety, abstention, and citation errors.</div></div>
@@ -2106,8 +2122,8 @@ def main(
 
     # Landing page: a short introduction, where to read about the harness, and the newest reports.
     featured = [r for r in runs if r.get("availability") != "unavailable"][:3]
-    refs = [("Method", "How the validation harness works", "https://openclinai.org/validation-harness/")]
-    refs += [("Guide", label, url) for label, url in _guide_links(runs)]
+    refs = [("Method", "Validation harness design and scoring", "https://openclinai.org/validation-harness/")]
+    refs += [("Guide", _REF_TITLES.get(label, label), url) for label, url in _guide_links(runs)]
     refs_html = "".join(
         f'<a class="ref" href="{esc(url)}"><span class="ref-k">{esc(kind)}</span>'
         f'<span class="ref-t">{esc(label)}</span></a>'
@@ -2115,7 +2131,7 @@ def main(
     )
     latest_html = (
         '  <section class="latest" aria-labelledby="latest-title">\n'
-        '    <h2 id="latest-title" class="section-title">Most recent reports</h2>\n'
+        '    <h2 id="latest-title" class="section-title">The three latest validation runs</h2>\n'
         + "\n".join(_feature(r) for r in featured)
         + "\n  </section>"
         if featured
@@ -2127,7 +2143,7 @@ def main(
     )
     count_txt = f'{len(runs)} report{"" if len(runs) == 1 else "s"}'
     landing_body = f"""  <header class="page">
-    <p class="eyebrow">OpenClinAI Validation Harness</p>
+    <div class="page-top"><p class="eyebrow">OpenClinAI Validation Harness</p><a class="top-link" href="browse/">Browse all {count_txt}</a></div>
     <h1>Clinical AI validation reports</h1>
     <p class="intro">{manifest.get("intro", "")}</p>
   </header>
@@ -2162,7 +2178,7 @@ def main(
     browse_body = f"""  <header class="page">
     <p class="eyebrow"><a href="../">OpenClinAI Validation Reports</a></p>
     <h1>All validation reports</h1>
-    <p class="intro">Every published run, newest first. Each row gives the run's bottom line and its highest-scoring setup; open a row for findings, score tables and links. <a href="../#how-scores-work">How scores work</a>.</p>
+    <p class="intro">Every published run, newest first. Each row gives the run's bottom line and its highest-scoring setup; open a row for findings, score tables and links. <a href="../#how-scores-work">Scoring method</a>.</p>
   </header>
 {toolbar_html}
   <div class="list-head" aria-hidden="true"><span>Date</span><span>Report</span><span>Top setup</span><span>Unsafe</span></div>
