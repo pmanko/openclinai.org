@@ -237,7 +237,7 @@ def test_card_includes_gather_facts_and_dashboard_link(tmp_path, monkeypatch):
     assert 'href="fact-run/dashboard.html"' in html
 
 
-def test_index_html_uses_publication_theme_toggle_assets(tmp_path, monkeypatch):
+def test_reports_pages_are_light_only_without_a_theme_toggle(tmp_path, monkeypatch):
     bri = _load()
     reports = tmp_path / "reports"
     reports.mkdir()
@@ -246,14 +246,13 @@ def test_index_html_uses_publication_theme_toggle_assets(tmp_path, monkeypatch):
     monkeypatch.setattr(bri, "REPORTS", reports)
     monkeypatch.setattr(bri, "MANIFEST", manifest)
     bri.main()
-    html = (reports / "index.html").read_text(encoding="utf-8")
-    assert bri.THEME_TOGGLE_BUTTON_HTML in html
-    assert bri.THEME_TOGGLE_CSS in html
-    assert bri.theme_bootstrap_js("oc-theme-index") in html
-    assert bri.theme_toggle_js("oc-theme-index") in html
-    assert "aria-label='Toggle light or dark mode'" in html
-    assert "localStorage.getItem('oc-theme-index')" in html
-    assert "localStorage.setItem('oc-theme-index',n)" in html
+    for page in (reports / "index.html", reports / "browse" / "index.html"):
+        html = page.read_text(encoding="utf-8")
+        assert "color-scheme:light" in html
+        assert "theme-toggle" not in html
+        assert 'data-theme="dark"' not in html
+        assert "prefers-color-scheme" not in html
+        assert "localStorage" not in html
 
 
 def test_card_renders_meta_scoreline_instead_of_unscored_disclaimer(tmp_path, monkeypatch):
@@ -609,8 +608,11 @@ def test_landing_features_the_three_newest_reports_and_the_catalog_lists_every_r
     for slug in ("april", "march", "gone"):
         assert f"Run of {slug}" not in landing
     assert 'href="browse/"' in landing
-    # The landing drill-down lists top setups only; the full score table stays in the catalog.
-    assert "<b>Accuracy</b>" in landing and "<th>Accuracy</th>" not in landing
+    # Each post shows its findings and top-setup ranking up front; the full score table sits behind its disclosure.
+    first_post = landing.split('<article class="feature">')[1].split("</article>")[0]
+    surface, drill = first_post.split('<details class="feature-more">')
+    assert 'class="scout tops"' in surface and "only in the drill-down for july" in surface
+    assert "<th>Accuracy</th>" not in surface and "<th>Accuracy</th>" in drill
 
     catalog = (reports / "browse" / "index.html").read_text(encoding="utf-8")
     assert catalog.count('<article class="card"') == 6

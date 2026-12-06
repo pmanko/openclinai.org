@@ -28,50 +28,6 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 ROOT = Path(__file__).resolve().parent.parent
 from html import escape as esc
 
-# Publication owns this small theme control; it does not import report rendering.
-# Theme toggle (fixed index control).
-
-THEME_TOGGLE_CSS = (
-    ".theme-toggle{position:fixed;top:14px;right:16px;z-index:50;width:34px;height:34px;"
-    "border-radius:8px;border:1px solid var(--border, var(--line));"
-    "background:var(--panel, var(--surface));color:var(--text, var(--fg));"
-    "cursor:pointer;font-size:15px;line-height:1;display:flex;align-items:center;"
-    "justify-content:center;}"
-    ".theme-toggle:hover{border-color:var(--accent);}"
-)
-
-THEME_TOGGLE_BUTTON_HTML = (
-    "<button id='theme-toggle' class='theme-toggle' type='button' "
-    "aria-label='Toggle light or dark mode' title='Toggle light / dark'></button>"
-)
-# Alias used by dashboard/index theme marker tests.
-THEME_TOGGLE_BUTTON = THEME_TOGGLE_BUTTON_HTML
-
-
-def theme_bootstrap_js(storage_key: str) -> str:
-    """Inline script: apply stored light/dark theme before first paint."""
-    return (
-        "(function(){try{var t=localStorage.getItem('"
-        + storage_key
-        + "');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}"
-        "catch(e){}})();"
-    )
-
-
-def theme_toggle_js(storage_key: str) -> str:
-    """Inline script: wire #theme-toggle and persist preference."""
-    return (
-        "(function(){var b=document.getElementById('theme-toggle');if(!b)return;"
-        "function s(){b.textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾';}"
-        "s();b.addEventListener('click',function(){"
-        "var n=document.documentElement.dataset.theme==='dark'?'light':'dark';"
-        "document.documentElement.dataset.theme=n;"
-        "try{localStorage.setItem('"
-        + storage_key
-        + "',n);}catch(e){}s();});})();"
-    )
-
-
 REPORTS = ROOT / "reports"
 MANIFEST = REPORTS / "reports-index.json"
 DATE_FORMAT = "%-d %b %Y"
@@ -1237,14 +1193,6 @@ applyFamily(activeFamily);
 applySort();
 })();"""
 
-# Follow the reader's system colour scheme until they choose one with the toggle.
-SYSTEM_THEME_JS = (
-    "(function(){try{if(!localStorage.getItem('oc-theme-index')&&window.matchMedia"
-    "&&window.matchMedia('(prefers-color-scheme: dark)').matches)"
-    "document.documentElement.dataset.theme='dark';}catch(e){}})();"
-)
-
-
 def _top_setup(scout: list[dict], labels: dict | None = None) -> tuple[dict, str] | None:
     """The highest-scoring setup of one run and its display name, or None for an unscored run."""
     scored = [s for s in scout if isinstance(s.get("benchmark_score"), (int, float))]
@@ -1311,6 +1259,37 @@ def _bullets_html(entry: dict) -> str:
     return '<ul class="takeaway-bullets">' + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
 
 
+def _context_text(entry: dict) -> str:
+    raw = entry.get("context")
+    return str(raw.get("text") or "").strip() if isinstance(raw, dict) else str(raw or "").strip()
+
+
+def _notes_html(entry: dict, scope_txt: str) -> str:
+    """The run's context and editorial note, skipping context already shown as its summary."""
+    ctx_txt = _context_text(entry)
+    notes = []
+    if ctx_txt and ctx_txt != scope_txt:
+        notes.append(f"<p>{esc(ctx_txt)}</p>")
+    if entry.get("note"):
+        notes.append(f'<p>{esc(entry["note"])}</p>')
+    return f'<div class="card-note">{"".join(notes)}</div>' if notes else ""
+
+
+def _earlier_html(entry: dict, base: str = "") -> str:
+    earlier = [e for e in entry.get("earlier") or [] if isinstance(e, dict) and e.get("slug")]
+    if not earlier:
+        return ""
+    return (
+        f'<div class="earlier"><b>Earlier runs of this comparison</b> ({len(earlier)})<ul>'
+        + "".join(
+            f'<li><a href="{esc(base)}{esc(e["slug"])}/index.html">{esc(e.get("label") or e["slug"])}</a>'
+            f'{" " + esc(e["note"]) if e.get("note") else ""}</li>'
+            for e in earlier
+        )
+        + "</ul></div>"
+    )
+
+
 def _card(entry: dict, base: str = "") -> str:
     """One catalog row: date, title, bottom line and top score on the surface; the rest on demand.
 
@@ -1350,12 +1329,7 @@ def _card(entry: dict, base: str = "") -> str:
         if hw_label:
             detail_facts.append(f'<span class="meta-pill meta-hw">{esc(hw_label)}</span>')
 
-    raw_ctx = entry.get("context")
-    ctx_txt = (
-        str(raw_ctx.get("text") or "").strip()
-        if isinstance(raw_ctx, dict)
-        else str(raw_ctx or "").strip()
-    )
+    ctx_txt = _context_text(entry)
     scope_txt = str(entry.get("summary") or entry.get("subtitle") or (ctx_txt if unavailable else "")).strip()
     takeaway_txt = str(entry.get("takeaway") or "").strip()
     line_txt = takeaway_txt or scope_txt
@@ -1394,26 +1368,10 @@ def _card(entry: dict, base: str = "") -> str:
         more_parts.append(_bullets_html(entry))
         if detail_facts:
             more_parts.append(f'<div class="card-meta">{"".join(detail_facts)}</div>')
-    notes = []
-    if ctx_txt and ctx_txt != scope_txt:
-        notes.append(f"<p>{esc(ctx_txt)}</p>")
-    if entry.get("note"):
-        notes.append(f'<p>{esc(entry["note"])}</p>')
-    if notes:
-        more_parts.append(f'<div class="card-note">{"".join(notes)}</div>')
+    more_parts.append(_notes_html(entry, scope_txt))
     if not unavailable:
         more_parts.append(_statistics_html(entry, g))
-    earlier = [e for e in entry.get("earlier") or [] if isinstance(e, dict) and e.get("slug")]
-    if earlier:
-        more_parts.append(
-            f'<div class="earlier"><b>Earlier runs of this comparison</b> ({len(earlier)})<ul>'
-            + "".join(
-                f'<li><a href="{esc(base)}{esc(e["slug"])}/index.html">{esc(e.get("label") or e["slug"])}</a>'
-                f'{" " + esc(e["note"]) if e.get("note") else ""}</li>'
-                for e in earlier
-            )
-            + "</ul></div>"
-        )
+    more_parts.append(_earlier_html(entry, base))
     more_parts = [p for p in more_parts if p]
     more_html = (
         '<details class="row-more"><summary>Findings, scores and links</summary>'
@@ -1437,8 +1395,8 @@ def _card(entry: dict, base: str = "") -> str:
   </article>"""
 
 
-def _top_setups_html(entry: dict, g: dict, limit: int = 3) -> str:
-    """The highest-scoring setups as a three-column list; the full score table stays in the catalog and report."""
+def _top_setups_html(entry: dict, g: dict, limit: int = 5) -> str:
+    """The highest-scoring setups as a short ranking; the full score table sits behind the post's disclosure."""
     scored = sorted(
         (s for s in g["scout"] if isinstance(s.get("benchmark_score"), (int, float))),
         key=lambda s: s["benchmark_score"],
@@ -1448,7 +1406,7 @@ def _top_setups_html(entry: dict, g: dict, limit: int = 3) -> str:
         return "" if g["scout"] else _statistics_html(entry, g)
     labels = _arm_labels(entry.get("arms"))
     rows = []
-    for s in scored[:limit]:
+    for rank, s in enumerate(scored[:limit], 1):
         backend = str(s.get("backend") or "")
         name = labels.get(backend) or human_arm(backend)[0]
         score = float(s["benchmark_score"])
@@ -1457,19 +1415,19 @@ def _top_setups_html(entry: dict, g: dict, limit: int = 3) -> str:
         harm = int(s.get("harm_count") or 0)
         tone = "bad" if harm else ("warn" if s.get("harm_disputed_count") else "ok")
         rows.append(
-            f'<tr><td class="arm">{esc(name)}</td>'
+            f'<tr><td class="rank">{rank}</td><td class="arm">{esc(name)}</td>'
             f'<td class="bench">{score:.1f}<span class="sbar" aria-hidden="true">'
             f'<i class="{tier}" style="width:{pct:.0f}%"></i></span></td>'
             f'<td><span class="safe-badge {tone}">{harm} unsafe</span></td></tr>'
         )
     shown = min(limit, len(scored))
     caption = (
-        f"Top {shown} of {len(scored)} setups by score. The full report has every setup and axis."
+        f"Top {shown} of {len(scored)} setups by headline score."
         if len(scored) > shown
-        else "The full report has every axis and answer."
+        else f"All {shown} setups by headline score."
     )
     return (
-        '<table class="scout tops"><thead><tr><th class="arm">AI setup</th>'
+        '<table class="scout tops"><thead><tr><th class="rank">#</th><th class="arm">AI setup</th>'
         '<th class="bench">Score /100</th><th>Unsafe</th></tr></thead><tbody>'
         + "".join(rows)
         + f'</tbody></table><p class="judged-by">{caption}</p>'
@@ -1495,12 +1453,44 @@ def _feature(entry: dict) -> str:
         meta.append(f'<span>{n_setups} setup{"s" if n_setups != 1 else ""}</span>')
     if g.get("cells") is not None:
         meta.append(f'<span>{g["cells"]} {_unit_for(str(g.get("family") or ""), modality)}</span>')
-    lead = str(entry.get("takeaway") or entry.get("summary") or entry.get("subtitle") or "").strip()
-    lead_html = f'<p class="feature-lead">{esc(lead)}</p>' if lead else ""
-    more = _bullets_html(entry) + _top_setups_html(entry, g)
+    takeaway = str(entry.get("takeaway") or "").strip()
+    scope = str(entry.get("summary") or entry.get("subtitle") or "").strip()
+    lead = takeaway or scope
+    prose = f'<p class="feature-lead">{esc(lead)}</p>' if lead else ""
+    if takeaway and scope and scope != takeaway:
+        prose += f'<p class="feature-scope">{esc(scope)}</p>'
+    bullets = _bullets_html(entry)
+    if bullets:
+        prose += '<h4 class="feature-sub">Key findings</h4>' + bullets
+    ranking = _top_setups_html(entry, g)
+    rank_html = (
+        f'<aside class="feature-rank" aria-label="Top setups"><h4 class="feature-sub">Top setups</h4>{ranking}</aside>'
+        if ranking
+        else ""
+    )
+    body_html = f'<div class="feature-body"><div class="feature-prose">{prose}</div>{rank_html}</div>'
+
+    run_facts = []
+    pat_short, _ = _compact_patients_pill(str(g.get("patients") or ""))
+    if pat_short:
+        run_facts.append(f'<span class="meta-pill">{esc(pat_short)}</span>')
+    hw_meta = entry.get("hardware") if isinstance(entry.get("hardware"), dict) else g.get("hardware")
+    if isinstance(hw_meta, dict):
+        hw_label = " · ".join(str(x) for x in (hw_meta.get("gpu"), hw_meta.get("serving_engine")) if x)
+        if hw_label:
+            run_facts.append(f'<span class="meta-pill meta-hw">{esc(hw_label)}</span>')
+    more_parts = [
+        f'<div class="card-meta">{"".join(run_facts)}</div>' if run_facts else "",
+        _notes_html(entry, scope),
+        _statistics_html(entry, g) if g["scout"] else "",
+        _earlier_html(entry),
+    ]
+    more = "".join(part for part in more_parts if part)
     more_html = (
-        '<details class="feature-more"><summary>Key findings and top setups</summary>'
+        '<details class="feature-more"><summary>Every setup and axis, run details and notes</summary>'
         f'<div class="feature-more-body">{more}</div></details>'
+        if more
+        else ""
     )
     links = _report_links(entry, family)
     actions = [f'<a class="text-link primary" href="{esc(links[0][1])}">Read the full report</a>']
@@ -1512,7 +1502,7 @@ def _feature(entry: dict) -> str:
     return f"""    <article class="feature">
       <div class="feature-meta">{"".join(meta)}</div>
       <h3><a href="{esc(slug)}/index.html">{esc(entry["title"])}</a></h3>
-      {lead_html}
+      {body_html}
       {more_html}
       <div class="feature-actions">{"".join(actions)}</div>
     </article>"""
@@ -1561,7 +1551,7 @@ def _page(*, title: str, description: str, canonical: str, home: str, browse: st
         return f'<a href="{href}"{cur}>{label}</a>'
 
     return f"""<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1575,8 +1565,6 @@ def _page(*, title: str, description: str, canonical: str, home: str, browse: st
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}">
 <meta property="og:url" content="{canonical}">
-<script>{theme_bootstrap_js("oc-theme-index")}</script>
-<script>{SYSTEM_THEME_JS}</script>
 <style>{STYLE}</style>
 </head>
 <body>
@@ -1585,13 +1573,11 @@ def _page(*, title: str, description: str, canonical: str, home: str, browse: st
   <a class="brand" href="https://openclinai.org/" aria-label="OpenClinAI home"><span class="brand-mark" aria-hidden="true"><span></span></span><span class="brand-text">OpenClinAI</span></a>
   <a class="brand-section" href="{home}">Reports</a>
   <nav class="site-parent" aria-label="Site navigation">{nav("Latest", home, "home")}{nav("All reports", browse, "browse")}<a href="https://openclinai.org/validation-harness/">Validation Harness</a></nav>
-  {THEME_TOGGLE_BUTTON_HTML}
 </header>
 <main id="main" class="{wrap_class}">
 {body}
   <footer class="page">{SITE_FOOTER}</footer>
 </main>
-<script>{theme_toggle_js("oc-theme-index")}</script>
 {f"<script>{script}</script>" if script else ""}
 </body>
 </html>
@@ -1599,21 +1585,22 @@ def _page(*, title: str, description: str, canonical: str, home: str, browse: st
 
 
 _STYLE_CORE = """
-  /* Palette and type follow openclinai.org (purple ink, gold mark, serif headings); teal is the reports accent. */
-  html[data-theme="light"]{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#f5f4f7;--text:#202124;--muted:#5f6368;
+  /* Palette follows openclinai.org (purple ink, gold mark); teal is the reports accent.
+     Type is the reports' own: a book serif for reading, a system sans for controls and figures. */
+  :root{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#f5f4f7;--text:#202124;--muted:#5f6368;
     --accent:#006b6b;--accent-strong:#004f50;--brand:#4b2e83;--ink:#24133f;--gold:#f2c75c;--gold-ink:#8b6410;
     --border:#d9d6df;--harm:#b3261e;--best:#1a7f37;--btn-fg:#ffffff;--th-bg:#f5f4f7;
     --bench-bg:rgba(0,107,107,.07);--takeaway-bg:rgba(0,107,107,.06);
-    --win-bg:#dff5e3;--win-fg:#116329;--warn-bg:#fff4c7;--warn-fg:#6f4a00;--bad-bg:#fde8e6;--bad-fg:#9a1c13;}
-  html[data-theme="dark"]{color-scheme:dark;--bg:#15111d;--panel:#1d1828;--panel2:#251f33;--text:#e4e0ec;--muted:#a8a2b7;
-    --accent:#5fd0cc;--accent-strong:#8fe3df;--brand:#b9a3e6;--ink:#f4f0fa;--gold:#f2c75c;--gold-ink:#f2c75c;
-    --border:#3a3249;--harm:#ff7b72;--best:#56d364;--btn-fg:#0f1a1a;--th-bg:rgba(255,255,255,.04);
-    --bench-bg:rgba(95,208,204,.10);--takeaway-bg:rgba(95,208,204,.07);
-    --win-bg:rgba(46,160,67,.18);--win-fg:#56d364;--warn-bg:rgba(187,128,9,.18);--warn-fg:#e3b341;--bad-bg:rgba(248,81,73,.18);--bad-fg:#ff7b72;}
+    --win-bg:#dff5e3;--win-fg:#116329;--warn-bg:#fff4c7;--warn-fg:#6f4a00;--bad-bg:#fde8e6;--bad-fg:#9a1c13;
+    --serif:Charter,"Bitstream Charter","Sitka Text",Cambria,"Iowan Old Style","Source Serif Pro",serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
   *{box-sizing:border-box;}
   [hidden]{display:none !important;}
   body{margin:0;background:var(--bg);color:var(--text);
-    font:16px/1.55 "Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;}
+    font:17px/1.6 var(--serif);-webkit-text-size-adjust:100%;}
+  .site-bar,.eyebrow,.ref-k,.feature-meta,.feature-sub,.card-meta,.btn,.text-link,.filter button,.search-input,.sort-select,
+  .visible-count,.list-head,.row-date,.row-score,.safe-badge,table.scout,p.judged-by,.legend-pillar .lp-k,
+  details > summary,.browse-all-sub,.month-count,footer.page{font-family:var(--sans);}
   a{color:var(--accent);}
   a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
   .skip-link{position:absolute;left:-9999px;top:0;background:var(--panel);color:var(--accent);padding:8px 12px;z-index:60;}
@@ -1634,12 +1621,11 @@ _STYLE_CORE = """
   .site-parent a:hover{color:var(--accent);}
   .site-parent a[aria-current="page"]{border-bottom-color:var(--gold);}
 
-  .wrap{max-width:1040px;margin:0 auto;padding:44px 24px 72px;}
-  .wrap.narrow{max-width:800px;}
+  .wrap{max-width:1240px;margin:0 auto;padding:48px 32px 80px;}
   .eyebrow{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);}
   .eyebrow a{color:inherit;text-decoration:none;}
-  header.page h1{font-family:Georgia,"Times New Roman",serif;font-size:42px;line-height:1.1;margin:0 0 14px;color:var(--ink);font-weight:700;letter-spacing:-.02em;}
-  .intro{color:var(--text);font-size:18px;margin:0 0 22px;max-width:680px;line-height:1.55;}
+  header.page h1{font-family:var(--serif);font-size:46px;line-height:1.1;margin:0 0 14px;color:var(--ink);font-weight:700;letter-spacing:-.02em;}
+  .intro{color:var(--text);font-size:19px;margin:0 0 24px;max-width:760px;line-height:1.6;}
   .intro b{color:var(--ink);}
 
   .refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 12px;}
@@ -1658,23 +1644,37 @@ _STYLE_CORE = """
   .legend-pillar .lp-k{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:3px;}
   .legend-pillar .lp-v{font-size:14px;color:var(--text);line-height:1.45;}
 
-  .section-title{font-family:Georgia,"Times New Roman",serif;font-size:26px;color:var(--ink);margin:44px 0 6px;line-height:1.2;}
-  .feature{padding:26px 0 28px;border-top:1px solid var(--border);}
+  .section-title{font-family:var(--serif);font-size:26px;color:var(--ink);margin:44px 0 6px;line-height:1.2;}
+  .feature{padding:30px 0 34px;border-top:1px solid var(--border);}
   .feature-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:13px;color:var(--muted);margin-bottom:8px;font-variant-numeric:tabular-nums;}
-  .feature h3{font-family:Georgia,"Times New Roman",serif;font-size:27px;line-height:1.2;margin:0 0 10px;color:var(--ink);letter-spacing:-.01em;font-weight:700;}
+  .feature h3{font-family:var(--serif);font-size:31px;line-height:1.18;margin:0 0 14px;color:var(--ink);letter-spacing:-.01em;font-weight:700;max-width:900px;}
   .feature h3 a{color:inherit;text-decoration:none;}
   .feature h3 a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
-  .feature-lead{font-size:17.5px;line-height:1.6;margin:0 0 14px;color:var(--text);}
+  .feature-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(400px,1fr);gap:8px 48px;align-items:start;}
+  .feature-prose{max-width:720px;}
+  .feature-lead{font-size:19px;line-height:1.6;margin:0 0 12px;color:var(--text);}
+  .feature-scope{font-size:16px;line-height:1.6;margin:0 0 12px;color:var(--muted);}
+  .feature-sub{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;}
+  .feature-rank .feature-sub{margin-top:4px;}
+  .feature-prose .takeaway-bullets{font-size:16.5px;line-height:1.55;}
   details.feature-more > summary,details.row-more > summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:14px;width:fit-content;padding:7px 0;}
-  .feature-more-body{margin-top:8px;}
-  .feature-actions{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:14px;}
+  details.feature-more{margin-top:14px;}
+  .feature-more-body{margin-top:8px;padding:16px 18px;background:var(--panel2);border-radius:8px;}
+  .feature-more-body .card-meta{margin:0 0 10px;}
+  .feature-actions{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:10px;}
   .text-link{color:var(--accent);font-weight:700;font-size:15px;text-decoration:none;padding:7px 0;}
   .text-link:hover{text-decoration:underline;text-underline-offset:4px;}
   .text-link.primary::after{content:" \\2192";}
   .text-link:not(.primary){font-weight:600;color:var(--muted);}
-  .browse-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;
-    border-top:1px solid var(--border);padding-top:26px;}
-  .browse-cta p{margin:0;color:var(--muted);font-size:15px;}
+  table.scout.tops td.arm{min-width:0;}
+  table.scout.tops td.rank,table.scout.tops th.rank{text-align:left;width:34px;padding-right:0;color:var(--muted);font-weight:700;}
+  .browse-all{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;width:100%;margin-top:8px;
+    padding:24px 30px;background:var(--accent);color:var(--btn-fg);text-decoration:none;border-radius:8px;}
+  .browse-all:hover{background:var(--accent-strong);}
+  .browse-all:focus-visible{outline-offset:3px;}
+  .browse-all-title{display:block;font-family:var(--serif);font-size:25px;font-weight:700;line-height:1.2;}
+  .browse-all-sub{display:block;font-size:14.5px;opacity:.92;margin-top:4px;}
+  .browse-all-arrow{font-family:var(--sans);font-size:28px;line-height:1;flex:none;}
 
   .btn{display:inline-block;text-decoration:none;background:var(--accent);color:var(--btn-fg);
     font-weight:700;font-size:14px;padding:8px 14px;border-radius:4px;border:1px solid var(--accent);}
@@ -1685,19 +1685,19 @@ _STYLE_CORE = """
   .catalog-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 14px;margin:0 0 4px;
     position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--border);}
   .filter{display:flex;gap:6px;flex-wrap:wrap;margin:0;}
-  .filter button{font:inherit;font-size:14px;font-weight:600;padding:7px 12px;border-radius:4px;
+  .filter button{font:inherit;font-family:var(--sans);font-size:14px;font-weight:600;padding:7px 12px;border-radius:4px;
     border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;}
   .filter button:hover{border-color:var(--accent);}
   .filter button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);}
   .toolbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-  .search-input,.sort-select{font:inherit;font-size:14px;padding:7px 10px;border-radius:4px;border:1px solid var(--border);
+  .search-input,.sort-select{font:inherit;font-family:var(--sans);font-size:14px;padding:7px 10px;border-radius:4px;border:1px solid var(--border);
     background:var(--panel);color:var(--text);}
   .search-input{width:260px;max-width:100%;}
   .visible-count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;}
   .list-head,.row{display:grid;grid-template-columns:100px minmax(0,1fr) 104px 92px;gap:4px 20px;}
   .list-head{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 0 8px;}
   .list-head span:nth-child(n+3){text-align:right;}
-  .month-title{font-family:Georgia,"Times New Roman",serif;font-size:20px;color:var(--ink);margin:26px 0 8px;line-height:1.2;}
+  .month-title{font-family:var(--serif);font-size:20px;color:var(--ink);margin:26px 0 8px;line-height:1.2;}
   body.sorted-flat #report-list{display:none;}
   .card{border-top:1px solid var(--border);padding:14px 0 10px;}
   .row{align-items:start;}
@@ -1764,18 +1764,21 @@ _STYLE_CORE = """
   .earlier b{color:var(--text);font-weight:600;}
   .earlier ul{margin:5px 0 0;padding-left:20px;}
   footer.page{color:var(--muted);font-size:13px;margin-top:44px;padding-top:16px;border-top:1px solid var(--border);}
-  .site-bar .theme-toggle{position:static;flex:none;}
+  @media (max-width:980px){
+    .feature-body{grid-template-columns:minmax(0,1fr);}
+    .feature-rank{max-width:560px;}
+  }
   @media (max-width:760px){
     .site-bar{padding:10px 16px;}
     .site-parent{margin-left:0;width:100%;gap:2px 18px;}
-    .site-bar .theme-toggle{position:absolute;top:10px;right:16px;}
     .wrap{padding:28px 16px 56px;}
     header.page h1{font-size:32px;}
     .intro{font-size:17px;}
     .section-title{font-size:23px;margin-top:34px;}
-    .feature h3{font-size:23px;}
-    .feature-lead{font-size:16.5px;}
-    .browse-cta .btn{width:100%;text-align:center;}
+    .feature h3{font-size:24px;}
+    .feature-lead{font-size:17.5px;}
+    .browse-all{padding:18px 20px;}
+    .browse-all-title{font-size:21px;}
     .catalog-toolbar{position:static;}
     .toolbar-right{width:100%;}
     .search-input{flex:1 1 180px;width:auto;min-width:0;}
@@ -1792,7 +1795,7 @@ _STYLE_CORE = """
   }
 """
 
-STYLE = _STYLE_CORE + THEME_TOGGLE_CSS
+STYLE = _STYLE_CORE
 
 
 DEFAULT_INTRO = (
@@ -2131,10 +2134,11 @@ def main(
   <nav class="refs" aria-label="About the validation harness">{refs_html}</nav>
 {legend_html}
 {latest_html}
-  <div class="browse-cta">
-    <p>The full catalog holds {count_txt}{span_txt}, with filters, search and sorting.</p>
-    <a class="btn big" href="browse/">Browse all {count_txt}</a>
-  </div>"""
+  <a class="browse-all" href="browse/">
+    <span><span class="browse-all-title">Browse all {count_txt}</span>
+    <span class="browse-all-sub">The full catalog{span_txt}, with filters, search and sorting.</span></span>
+    <span class="browse-all-arrow" aria-hidden="true">&#8594;</span>
+  </a>"""
     html = _page(
         title="OpenClinAI Reports: clinical AI validation runs",
         description="Dated ChartSearchAI evaluations and Catalyst workflow reports, with recorded methods, results and limitations.",
@@ -2143,7 +2147,6 @@ def main(
         browse="browse/",
         current="home",
         body=landing_body,
-        wrap_class="wrap narrow",
     )
 
     # Browsable catalog: every curated run as one scannable row, grouped by month.
