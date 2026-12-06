@@ -191,9 +191,10 @@ def test_index_lists_newest_first_by_recorded_date_and_keeps_undated_entries_in_
     monkeypatch.setattr(bri, "REPORTS", reports)
     monkeypatch.setattr(bri, "MANIFEST", manifest)
     bri.main()
-    html = (reports / "index.html").read_text(encoding="utf-8")
-    titles = sorted(("October", "August", "Undated", "June"), key=html.index)
-    assert titles == ["October", "August", "Undated", "June"]
+    html = (reports / "browse" / "index.html").read_text(encoding="utf-8")
+    rows = html.split('id="report-list"', 1)[1]
+    titles = sorted(("October</a>", "August</a>", "Undated</a>", "June</a>"), key=rows.index)
+    assert titles == ["October</a>", "August</a>", "Undated</a>", "June</a>"]
 
 
 def test_index_offers_a_family_filter_when_both_families_are_listed(tmp_path, monkeypatch):
@@ -208,7 +209,7 @@ def test_index_offers_a_family_filter_when_both_families_are_listed(tmp_path, mo
     monkeypatch.setattr(bri, "REPORTS", reports)
     monkeypatch.setattr(bri, "MANIFEST", manifest)
     bri.main()
-    html = (reports / "index.html").read_text(encoding="utf-8")
+    html = (reports / "browse" / "index.html").read_text(encoding="utf-8")
     assert 'data-family="all" aria-pressed="true">All reports (3)' in html
     assert 'data-family="chartsearchai" aria-pressed="false">ChartSearchAI (2)' in html
     assert 'data-family="catalyst" aria-pressed="false">Catalyst SQL (1)' in html
@@ -217,7 +218,7 @@ def test_index_offers_a_family_filter_when_both_families_are_listed(tmp_path, mo
     # One family alone needs no filter.
     manifest.write_text(json.dumps({"runs": [{"slug": "chart-a", "title": "A"}]}), encoding="utf-8")
     bri.main()
-    assert '<div class="filter"' not in (reports / "index.html").read_text(encoding="utf-8")
+    assert '<div class="filter"' not in (reports / "browse" / "index.html").read_text(encoding="utf-8")
 
 
 def test_card_includes_gather_facts_and_dashboard_link(tmp_path, monkeypatch):
@@ -236,7 +237,7 @@ def test_card_includes_gather_facts_and_dashboard_link(tmp_path, monkeypatch):
     assert 'href="fact-run/dashboard.html"' in html
 
 
-def test_index_html_uses_publication_theme_toggle_assets(tmp_path, monkeypatch):
+def test_reports_pages_are_light_only_without_a_theme_toggle(tmp_path, monkeypatch):
     bri = _load()
     reports = tmp_path / "reports"
     reports.mkdir()
@@ -245,14 +246,13 @@ def test_index_html_uses_publication_theme_toggle_assets(tmp_path, monkeypatch):
     monkeypatch.setattr(bri, "REPORTS", reports)
     monkeypatch.setattr(bri, "MANIFEST", manifest)
     bri.main()
-    html = (reports / "index.html").read_text(encoding="utf-8")
-    assert bri.THEME_TOGGLE_BUTTON_HTML in html
-    assert bri.THEME_TOGGLE_CSS in html
-    assert bri.theme_bootstrap_js("oc-theme-index") in html
-    assert bri.theme_toggle_js("oc-theme-index") in html
-    assert "aria-label='Toggle light or dark mode'" in html
-    assert "localStorage.getItem('oc-theme-index')" in html
-    assert "localStorage.setItem('oc-theme-index',n)" in html
+    for page in (reports / "index.html", reports / "browse" / "index.html"):
+        html = page.read_text(encoding="utf-8")
+        assert "color-scheme:light" in html
+        assert "theme-toggle" not in html
+        assert 'data-theme="dark"' not in html
+        assert "prefers-color-scheme" not in html
+        assert "localStorage" not in html
 
 
 def test_card_renders_meta_scoreline_instead_of_unscored_disclaimer(tmp_path, monkeypatch):
@@ -462,9 +462,11 @@ def test_explicitly_unavailable_report_stays_unlinked_even_if_staged(tmp_path, s
         {"slug": "unavailable", "title": "History", "availability": "unavailable"},
     ]}))
     bri.main(["--reports-root", str(reports), "--manifest", str(manifest)])
-    assert "History" in (reports / "index.html").read_text()
-    assert "Report unavailable" in (reports / "index.html").read_text()
-    assert 'href="unavailable/index.html"' not in (reports / "index.html").read_text()
+    catalog = (reports / "browse" / "index.html").read_text()
+    assert "History" in catalog
+    assert "Report unavailable" in catalog
+    assert "unavailable/index.html" not in catalog
+    assert "unavailable/index.html" not in (reports / "index.html").read_text()
     assert "/unavailable/index.html" not in (reports / "sitemap.xml").read_text()
 
 
@@ -538,9 +540,9 @@ def test_gather_names_the_judge_under_the_score_table(tmp_path, monkeypatch):
     assert "Judge not recorded for this run." in bri._card({"slug": "older-run", "title": "Older"})
 
 
-def test_card_renders_takeaway_first_without_redundant_highlight_strip_and_collapses_disclosures(tmp_path, monkeypatch):
-    """Cards lead with takeaway + highlights before the score table without repeating winner/harm/wait pills,
-    and fold In-Depth metrics, study notes, and earlier runs into collapsible details."""
+def test_card_surface_is_the_bottom_line_and_top_score_with_detail_behind_one_disclosure(tmp_path, monkeypatch):
+    """A catalog row shows the bottom line and the top setup's score; score tables, In-Depth metrics,
+    study notes and earlier runs appear only inside the row's disclosure."""
     bri = _load()
     reports = tmp_path / "reports"
     packet = _packet(reports, "lead-run")
@@ -564,12 +566,66 @@ def test_card_renders_takeaway_first_without_redundant_highlight_strip_and_colla
     assert 'class="card-highlights"' not in html
     assert "hl-pill" not in html
     assert 'class="report-context"' not in html
-    # Takeaway appears before the score table
-    assert html.index('class="takeaway"') < html.index('class="scout"')
-    # Context/notes, In-Depth, and earlier runs are rendered inside collapsible <details>
-    assert '<details class="card-note">' in html
-    assert '<details class="indepth-details">' in html
-    assert '<details class="earlier">' in html
+    surface, drill = html.split('<details class="row-more">', 1)
+    assert "Leader wins by +23.4 points with zero harm." in surface
+    assert 'data-score="88.4"' in surface and "<b>88.4</b>" in surface
+    assert 'class="scout"' not in surface and "Historical run caveat." not in surface
+    assert "Historical run caveat." in drill
+    assert 'class="scout"' in drill
+    assert 'class="indepth-block"' in drill and drill.count("<details") == 0
+    assert 'href="prev-run/index.html">Previous run</a> Superseded.' in drill
+
+
+def test_landing_features_the_three_newest_reports_and_the_catalog_lists_every_run(tmp_path, monkeypatch):
+    """index.html is the landing page for the three newest available reports and links to browse/,
+    which lists every curated run with links that resolve from its subfolder."""
+    bri = _load()
+    reports = tmp_path / "reports"
+    months = (("march", "Mar"), ("april", "Apr"), ("may", "May"), ("june", "Jun"), ("july", "Jul"))
+    for slug, month in months:
+        packet = _packet(reports, slug)
+        (packet / "meta.json").write_text(json.dumps({
+            "date": f"7 {month} 2026",
+            "scout": [{"backend": "arm-a", "n": 4, "benchmark_score": 70.0, "accuracy_mean": 7.0},
+                      {"backend": "arm-b", "n": 4, "benchmark_score": 81.5, "accuracy_mean": 8.0}],
+        }), encoding="utf-8")
+    manifest = tmp_path / "reports-index.json"
+    manifest.write_text(json.dumps({"intro": "About these runs.", "runs": [
+        {"slug": slug, "title": f"Run of {slug}", "takeaway": f"Finding for {slug}.",
+         "highlights": [f"**Detail:** only in the drill-down for {slug}."]}
+        for slug, _ in months
+    ] + [{"slug": "gone", "title": "Run of gone", "availability": "unavailable", "date": "2026-08-01"}]}),
+        encoding="utf-8")
+    monkeypatch.setattr(bri, "REPORTS", reports)
+    monkeypatch.setattr(bri, "MANIFEST", manifest)
+    bri.main()
+
+    landing = (reports / "index.html").read_text(encoding="utf-8")
+    assert "About these runs." in landing
+    assert landing.count('<article class="feature">') == 3
+    for slug in ("july", "june", "may"):
+        assert f'href="{slug}/index.html"' in landing and f"Finding for {slug}." in landing
+    for slug in ("april", "march", "gone"):
+        assert f"Run of {slug}" not in landing
+    assert 'href="browse/"' in landing
+    # Each post shows its headline and top-setup ranking up front; one disclosure holds findings and the full table.
+    first_post = landing.split('<article class="feature">')[1].split("</article>")[0]
+    surface, drill = first_post.split('<details class="feature-more">')
+    assert "Finding for july." in surface and 'class="scout tops"' in surface
+    assert "only in the drill-down for july" not in surface and "<th>Accuracy</th>" not in surface
+    assert "only in the drill-down for july" in drill and "<th>Accuracy</th>" in drill
+    assert drill.count("<details") == 0
+    assert landing.count('href="browse/"') >= 2
+
+    catalog = (reports / "browse" / "index.html").read_text(encoding="utf-8")
+    assert catalog.count('<article class="card"') == 6
+    for slug, _ in months:
+        assert f'class="card-title-link" href="../{slug}/index.html"' in catalog
+    assert "gone/index.html" not in catalog
+    assert catalog.index("July 2026</h2>") < catalog.index("June 2026</h2>") < catalog.index("March 2026</h2>")
+    assert 'rel="canonical" href="https://reports.openclinai.org/browse/"' in catalog
+    assert "<th>Accuracy</th>" in catalog
+    assert "https://reports.openclinai.org/browse/" in (reports / "sitemap.xml").read_text(encoding="utf-8")
 
 
 def test_validate_archive_rejects_placeholder_titles_jargon_missing_takeaway_and_missing_viewport(tmp_path):

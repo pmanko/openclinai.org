@@ -215,6 +215,7 @@ if [[ "${DEPLOY_TRANSPORT}" == "tar" ]]; then
     CATALOG_NAMES=("index.html" "reports-index.json")
     [[ -f "${REPORTS_ROOT}/sitemap.xml" ]] && CATALOG_NAMES+=("sitemap.xml")
     [[ -d "${REPORTS_ROOT}/assets" ]] && CATALOG_NAMES+=("assets")
+    [[ -d "${REPORTS_ROOT}/browse" ]] && CATALOG_NAMES+=("browse")
     COPYFILE_DISABLE=1 tar ${_tar_create_args[@]+"${_tar_create_args[@]}"} -C "${REPORTS_ROOT}" \
       --exclude='.DS_Store' --exclude='._*' \
       -czf "${TMP_TAR_DIR}/catalog.tar.gz" "${CATALOG_NAMES[@]}"
@@ -235,6 +236,7 @@ elif [[ -n "${SLUG}" ]]; then
   CATALOG_ITEMS=("${REPORTS_ROOT}/index.html" "${REPORTS_ROOT}/reports-index.json")
   [[ -f "${REPORTS_ROOT}/sitemap.xml" ]] && CATALOG_ITEMS+=("${REPORTS_ROOT}/sitemap.xml")
   [[ -d "${REPORTS_ROOT}/assets" ]] && CATALOG_ITEMS+=("${REPORTS_ROOT}/assets")
+  [[ -d "${REPORTS_ROOT}/browse" ]] && CATALOG_ITEMS+=("${REPORTS_ROOT}/browse")
   rsync -az --exclude='.DS_Store' \
     -e "ssh -i ${GCP_SSH_KEY} -o StrictHostKeyChecking=accept-new" \
     "${CATALOG_ITEMS[@]}" \

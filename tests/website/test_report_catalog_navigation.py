@@ -36,13 +36,16 @@ def test_catalog_generation_keeps_entries_and_adds_parent_links(tmp_path, monkey
     html = (reports / 'index.html').read_text()
     assert 'https://openclinai.org/' in html
     assert 'https://openclinai.org/validation-harness/' in html
-    assert 'Old recorded result' in html and 'Available result' in html
+    catalog_html = (reports / 'browse/index.html').read_text()
+    assert 'Old recorded result' in catalog_html and 'Available result' in catalog_html
+    assert 'Old recorded result' not in html and 'Available result' in html
     assert 'rel="canonical" href="https://reports.openclinai.org/"' in html
     xml = (reports / 'sitemap.xml').read_text()
     assert 'available-run/index.html' in xml
     assert 'old-run' not in xml
     assert 'available-run/index.html' in html
-    assert 'old-run/index.html' not in html
+    assert '../available-run/index.html' in catalog_html
+    assert 'old-run/index.html' not in html + catalog_html
 
 
 def test_landing_sitemap_uses_canonical_urls_and_excludes_other_origins(tmp_path):
