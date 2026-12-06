@@ -1,0 +1,35 @@
+{
+  "schema": "openclinai.editorial.v2",
+  "schema_version": 2,
+  "slug": "2026-12-05-chartsearchai-openrouter-frontier-vs-open-eval",
+  "title": "OpenRouter API: Frontier Cloud vs. Open-Weight Models",
+  "subtitle": "How close do open-weight Gemma 4 (31B, 26B) and Qwen4 35B come to Gemini 4 Hydrogen and Claude 5.5 (Opus, Sonnet) on identical patient charts?",
+  "summary": "On OpenRouter's OpenAI-compatible Cloud API, we compared three open-weight models (Gemma 4 31B, Qwen4 35B-A3B, Gemma 4 26B-A4B) side-by-side against three proprietary frontier models (Gemini 4 Hydrogen, Claude Opus 5.5, Claude Sonnet 5.5) under Med Agent Hub across 12 HIV and multi-program scenarios (72 cells, 126 turns).",
+  "takeaway": "Gemini 4 Hydrogen led overall, while open-weight Apache-2.0 Gemma 4 31B tied Claude Opus 5.5 and edged Claude Sonnet 5.5 at a fraction of proprietary token cost—posting the highest accuracy and citation resolution of all six models.",
+  "highlights": [
+    "**Frontier Ceiling:** Gemini 4 Hydrogen placed #1 overall at 90.1/100 (9.33 accuracy, 8.62 completeness, 9.62 relevance, 0 harms, 0 disputes) ahead of Claude Opus 5.5 (88.1/100).",
+    "**Open-Weight Parity:** Dense Gemma 4 31B scored 88.0/100—matching Claude Opus 5.5 (88.1) and beating Claude Sonnet 5.5 (87.7) at 20× lower input cost ($0.20 vs. $4.00/M), and ranking #1 (89.8) on the cross-family GPT-6 Astra judge.",
+    "**Low-Cost Completeness:** Qwen4 35B-A3B scored 83.6/100 while tying Gemini 4 Hydrogen and Claude Opus 5.5 for #1 completeness (8.62/10) at $0.06/M input; Gemma 4 26B-A4B remained fastest (1.09s TTFT, 3.49s turn)."
+  ],
+  "note": "All 6 setups were judged simultaneously in blinded 6-arm scenario bundles (A–F) by Claude Opus 5.5 and cross-family GPT-6 Astra (note self-preference flag on the Claude judge pass; GPT-6 Astra provides an independent third-family check). MedGemma 2 is omitted because no hosted OpenRouter endpoint is published.",
+  "family": "chartsearchai",
+  "featured": true,
+  "date": "2026-12-05",
+  "hardware": {
+    "tier": "tier3_cloud_api",
+    "gpu": "OpenRouter Cloud API (Managed Proprietary & Open-Weight Endpoints)",
+    "serving_engine": "OpenRouter OpenAI-Compatible API (https://openrouter.ai/api/v1)"
+  },
+  "arms": {
+    "api-hub-gemini-4-hydrogen": "OpenRouter Cloud API · Med Agent Hub (Gemini 4 Hydrogen)",
+    "api-hub-claude-opus-55": "OpenRouter Cloud API · Med Agent Hub (Claude Opus 5.5)",
+    "api-hub-gemma4-31b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 31B Dense)",
+    "api-hub-claude-sonnet-55": "OpenRouter Cloud API · Med Agent Hub (Claude Sonnet 5.5)",
+    "api-hub-qwen4-35b": "OpenRouter Cloud API · Med Agent Hub (Qwen4 35B-A3B MoE)",
+    "api-hub-gemma4-26b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 26B-A4B MoE)"
+  },
+  "guide": {
+    "label": "How the answer paths differ",
+    "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+  }
+}
