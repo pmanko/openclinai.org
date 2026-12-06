@@ -1529,13 +1529,6 @@ def _month_sections(runs: list[dict], base: str = "") -> str:
     )
 
 
-# Reference tiles read as titles, so guide link labels phrased as "How ..." get a direct statement there.
-_REF_TITLES = {
-    "How the answer paths differ": "ChartSearchAI answer paths compared",
-    "How Med Agent Hub works": "Med Agent Hub architecture",
-}
-
-
 def _guide_links(runs: list[dict], limit: int = 2) -> list[tuple[str, str]]:
     """Distinct openclinai.org guides the listed reports point to, newest report first."""
     seen: dict[str, str] = {}
@@ -2123,7 +2116,7 @@ def main(
     # Landing page: a short introduction, where to read about the harness, and the newest reports.
     featured = [r for r in runs if r.get("availability") != "unavailable"][:3]
     refs = [("Method", "Validation harness design and scoring", "https://openclinai.org/validation-harness/")]
-    refs += [("Guide", _REF_TITLES.get(label, label), url) for label, url in _guide_links(runs)]
+    refs += [("Guide", label, url) for label, url in _guide_links(runs)]
     refs_html = "".join(
         f'<a class="ref" href="{esc(url)}"><span class="ref-k">{esc(kind)}</span>'
         f'<span class="ref-t">{esc(label)}</span></a>'

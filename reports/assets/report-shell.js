@@ -2216,7 +2216,7 @@ function renderSpeedVisual(run){
         + body + '</div>';
     }
     concHtml = '<div class="ov-block">'
-      + '<div class="ov-sec-head"><div><h3 class="ov-sec-title">What Happens When Multiple Clinicians Use It at Once?</h3>'
+      + '<div class="ov-sec-head"><div><h3 class="ov-sec-title">Response Time as Concurrent Clinicians Increase</h3>'
       + '<div class="ov-sec-sub">Tested on ' + htmlEsc((run.hardware && run.hardware.gpu) || 'the shared GPU server') + ' (' + htmlEsc((run.hardware && run.hardware.serving_engine) || 'parallel slots') + '). Fast-response goal (SLO Goodput): 1st word ≤ 3.0s, Full answer ≤ 10.0s, Streaming ≤ 50ms/tok.</div></div></div>'
       + '<div class="speed-conc-grid">'
       +   renderNCard(1, '1 Solo Clinician (N = 1)', 'Baseline speed when one clinician has the GPU server to themselves.', false)
@@ -2231,7 +2231,7 @@ function renderSpeedVisual(run){
     + '</div>';
 
   var speedTitle = hasStreamTtft
-    ? 'Where Does the Wait Time Go? (Single-Turn Pipeline Breakdown)'
+    ? 'Wait Time by Pipeline Stage (Single-Turn Breakdown)'
     : 'Response Latency Across All ' + summaries.length + ' Arms (Model × Pathway × Budget)';
   var speedSub = hasStreamTtft
     ? 'Blue = waiting for the first word to appear (TTFT) · Green = streaming the clinical answer text · Slate = deterministic date &amp; citation verification.'
@@ -3466,7 +3466,7 @@ function renderRun(runId){
     subEl.hidden = !t.subtitle;
   }
   if (t.hasCatalogTitle && typeof document !== 'undefined') {
-    document.title = t.title + ' — OpenClinAI';
+    document.title = t.title + ': OpenClinAI Reports';
   }
   const sub = t.hasCatalogTitle
     ? [t.shape, t.date].filter(Boolean).join('  ·  ')
@@ -3856,6 +3856,9 @@ function loadRunSwitcher(){
 function syncTopbarHeight(){
   var tb = document.querySelector('.topbar');
   if (tb) document.documentElement.style.setProperty('--topbar-h', tb.getBoundingClientRect().height + 'px');
+  // Only the tab row stays pinned while scrolling; the title block scrolls away above it.
+  var toc = document.getElementById('toc');
+  if (toc) document.documentElement.style.setProperty('--toc-h', toc.getBoundingClientRect().height + 'px');
 }
 function initWithData(d){
   DATA = d || { runs: [] };
@@ -3893,4 +3896,3 @@ function boot(){
     .catch(function(){ initWithData({ runs: [] }); });
 }
 boot();
-(function(){var b=document.getElementById('theme-toggle');if(!b)return;function s(){b.textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾';}s();b.addEventListener('click',function(){var n=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('oc-theme-report',n);}catch(e){}s();});})();

@@ -1,6 +1,5 @@
 
-html[data-theme="light"] { color-scheme:light; --fg:#1a1a1a; --mut:#666; --line:#e2e2e2; --bg:#fafafa; --surface:#fff; --surface2:#f3f3f3; --accent:#2748a0; --accent-bg:#eef3ff; --accent-bd:#c7d6f5; --accent-hover:#dce6fb; --banner-bg:#f0f6ff; --note-bg:#f6f8fa; --arrow-bg:rgba(255,255,255,.9); --bp-fill:rgba(39,72,160,.14); --bp-grid:#eef0f3; --err:#a01; }
-html[data-theme="dark"] { color-scheme:dark; --fg:#c9d1d9; --mut:#8b949e; --line:#30363d; --bg:#0d1117; --surface:#161b22; --surface2:#1c2230; --accent:#79c0ff; --accent-bg:rgba(56,139,253,.13); --accent-bd:#30466b; --accent-hover:rgba(56,139,253,.22); --banner-bg:#11233f; --note-bg:#1c2230; --arrow-bg:rgba(22,27,34,.9); --bp-fill:rgba(121,192,255,.18); --bp-grid:#21262d; --err:#f85149; }
+:root { color-scheme:light; --fg:#202124; --mut:#5f6368; --line:#d9d6df; --bg:#f7f6f9; --surface:#fff; --surface2:#f2f0f5; --accent:#006b6b; --accent-bg:rgba(0,107,107,.07); --accent-bd:#b5d5d4; --accent-hover:rgba(0,107,107,.13); --banner-bg:#eef6f6; --note-bg:#f5f4f7; --arrow-bg:rgba(255,255,255,.9); --bp-fill:rgba(0,107,107,.14); --bp-grid:#eeecf1; --err:#b3261e; --ink:#24133f; --brand:#4b2e83; --gold:#f2c75c; --serif:Charter,"Bitstream Charter","Sitka Text",Cambria,"Iowan Old Style","Source Serif Pro",serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
 * { box-sizing: border-box; }
 html, body { max-width: 100%; overflow-x: clip; }
 body { font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--fg); margin: 0; background: var(--bg); }
@@ -633,3 +632,66 @@ html { scroll-behavior: smooth; }
   .ans { max-height: none !important; overflow: visible !important; }
   body { background: #fff; }
 }
+
+/* Reports design, shared with the reports landing page and catalog: purple ink and gold mark from
+   openclinai.org, teal accent, a book serif for titles and narrative, a system sans with tabular
+   figures for data and controls, monospace only for code and identifiers. */
+body { font: 14.5px/1.55 var(--sans); }
+a { color: var(--accent); }
+.skip-link:focus { z-index: 60; }
+.site-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 12px 32px; background: var(--surface); border-bottom: 1px solid var(--line); font-family: var(--sans); }
+.site-bar .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); font-weight: 750; font-size: 17px; }
+.site-bar .brand-mark { position: relative; display: block; width: 24px; height: 24px; border: 5px solid var(--brand); border-radius: 50%; flex: none; margin: 4px; }
+.site-bar .brand-mark::before, .site-bar .brand-mark::after, .site-bar .brand-mark span::before, .site-bar .brand-mark span::after { position: absolute; width: 7px; height: 7px; content: ""; background: var(--gold); }
+.site-bar .brand-mark::before { top: -7px; left: 3.5px; } .site-bar .brand-mark::after { right: -7px; top: 3.5px; }
+.site-bar .brand-mark span::before { bottom: -7px; left: 3.5px; } .site-bar .brand-mark span::after { left: -7px; top: 3.5px; }
+.site-bar .brand-section { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; color: var(--accent); border-left: 1px solid var(--line); padding: 7px 0 7px 14px; }
+.site-bar .site-parent { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-left: auto; font-size: 14px; }
+.site-bar .site-parent a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 7px 0; border-bottom: 2px solid transparent; }
+.site-bar .site-parent a:hover { color: var(--accent); }
+
+.topbar { padding: 22px 32px 0; top: calc(var(--toc-h, 0px) - var(--topbar-h, 0px)); }
+.answers-filters { top: var(--toc-h, 52px); }
+.topbar > * { max-width: 1256px; margin-left: auto; margin-right: auto; }
+main#report { max-width: 1320px; margin-left: auto; margin-right: auto; padding: 20px 32px 120px; }
+.topbar h1 { font-family: var(--serif); font-size: 32px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; line-height: 1.18; }
+.report-subtitle { font-family: var(--serif); font-size: 17.5px; color: var(--mut); line-height: 1.5; margin-top: 8px; max-width: 82ch; }
+.meta, .topbar #run-meta { font-family: var(--sans); font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.btn-ghost { border-radius: 4px; font-family: var(--sans); }
+#toc { border-top: 0; margin-top: 16px; padding-top: 0; }
+.report-tabs { border-bottom: 1px solid var(--line); gap: 4px 6px; }
+.rtab { font-family: var(--sans); font-size: 14px; color: var(--ink); background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 12px 9px; box-shadow: none; }
+.rtab:hover { color: var(--accent); background: transparent; border-color: transparent; border-bottom-color: var(--line); }
+.rtab.active { color: var(--ink); background: transparent; border-color: transparent; border-bottom-color: var(--gold); box-shadow: none; }
+.rtab-badge { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+.rtab.active .rtab-badge { background: var(--ink); border-color: var(--ink); }
+
+#report > section.rsec > h2 { font-family: var(--serif); font-size: 23px; color: var(--ink); }
+#report > section.rsec > h2 .sec-h::before { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
+#report > section.rsec > h2 .sec-note { font-family: var(--sans); }
+.ov-sec-title, .exec-summary h3 { font-family: var(--serif); color: var(--ink); }
+.ov-sec-title { font-size: 20px; }
+.ov-kicker { font-family: var(--sans); }
+.ov-bottom-line { font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--ink); line-height: 1.5; letter-spacing: 0; max-width: 82ch; }
+.ov-highlights { font-family: var(--serif); font-size: 15.5px; line-height: 1.55; }
+.ov-tested-p, .skim-details-body p { font-family: var(--serif); font-size: 15px; line-height: 1.6; }
+
+/* Figures read in the sans with tabular numerals; monospace stays for code and identifiers. */
+.ov-score-num, .ov-wait-main, .ov-wait-sub, .ov-wait-cell, .ov-cat-val, .ov-delta-pill, .ov-dim-val, .ov-sid-muted,
+.qe-axes-sub, .qe-score-badge, .qe-delta, .speed-seg-check, .speed-seg-stream, .speed-seg-ttft, .setup-count,
+.summary td.b, .jheat th.jh-scen, .scenario-h, .qhead .n, .tile-head .label, .cal .kap, .source-head b, .patient-banner .pt-id,
+td small, .model { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+table td, table th { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .site-bar { padding: 10px 16px; }
+  .site-bar .site-parent { margin-left: 0; width: 100%; gap: 2px 18px; }
+  .topbar { padding: 16px 16px 0; }
+  main#report { padding: 16px 16px 96px; }
+  .topbar h1 { font-size: 24px; }
+  .report-subtitle { font-size: 16px; }
+  .ov-bottom-line { font-size: 17.5px; }
+  .report-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .rtab { flex: none; white-space: nowrap; }
+}
+@media print { .site-bar { display: none !important; } }
