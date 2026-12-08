@@ -1,210 +1,264 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ChartSearchAI answer paths · Open Clinical AI</title>
-<meta name="description" content="How OpenClinAI evaluations compare ChartSearchAI's built-in answers with Med Agent Hub answers, and which differences reflect capability." />
-<link rel="canonical" href="https://openclinai.org/chartsearchai/comparing-answer-paths/" />
-<meta property="og:url" content="https://openclinai.org/chartsearchai/comparing-answer-paths/" />
-<meta property="og:title" content="ChartSearchAI answer paths" />
-<meta property="og:description" content="How OpenClinAI evaluations compare ChartSearchAI's built-in answers with Med Agent Hub answers, and which differences reflect capability." />
-<meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
-<meta name="theme-color" content="#4b2e83" />
-<meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="/styles.css?v=20260915-projects" />
-<link rel="stylesheet" href="/projects.css?v=20261022-diagram" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Architecture &amp; Evaluation Methodology · OpenMRS ChartSearchAI · OpenClinAI</title>
+  <meta name="description" content="Technical comparison of ChartSearchAI&#x27;s built-in Java provider with OpenMRS AI Engine (Med Agent Hub), our /100 blind dual-judge rubric, active-order DDI gating, and reproducible CLI workflow." />
+  <link rel="canonical" href="https://openclinai.org/chartsearchai/comparing-answer-paths/" />
+  <meta property="og:url" content="https://openclinai.org/chartsearchai/comparing-answer-paths/" />
+  <meta property="og:title" content="Architecture &amp; Evaluation Methodology · OpenMRS ChartSearchAI · OpenClinAI" />
+  <meta property="og:description" content="Technical comparison of ChartSearchAI&#x27;s built-in Java provider with OpenMRS AI Engine (Med Agent Hub), our /100 blind dual-judge rubric, active-order DDI gating, and reproducible CLI workflow." />
+  <meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
+  <meta name="theme-color" content="#4b2e83" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/projects.css" />
+  <link rel="stylesheet" href="/chartsearchai/guide.css" />
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to content</a>
-<header class="site-header project-header">
-<a class="brand" href="/" aria-label="Open Clinical AI home">
-<span class="brand-mark" aria-hidden="true">
-<span>
-</span>
-</span>
-<span>Open Clinical AI</span>
-</a>
-<nav class="primary-nav" aria-label="Primary navigation">
-<a href="/#project">Client Apps</a>
-<a href="/#hub">AI Engine</a>
-<a href="/#evidence">Evaluation</a>
-<a href="/#experiments">Experiments</a>
-<a href="/projects/">Projects</a>
-<a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-<a href="/#about">About</a>
-</nav>
-<details class="nav-toggle">
-<summary>Menu</summary>
-<nav aria-label="Mobile navigation">
-<a href="/#project">Client Apps</a>
-<a href="/#hub">AI Engine</a>
-<a href="/#evidence">Evaluation</a>
-<a href="/#experiments">Experiments</a>
-<a href="/projects/">Projects</a>
-<a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-<a href="/#about">About</a>
-</nav>
-</details>
-</header>
-<main id="main-content" tabindex="-1">
-<section class="project-intro page-width">
-<nav class="breadcrumbs" aria-label="Breadcrumb">
-<a href="/chartsearchai/">ChartSearchAI</a>
-</nav>
-<div class="overview-grid ">
-<div>
-<p class="section-kicker">ChartSearchAI</p>
-<h1>Answer paths and their evaluation</h1>
-<p class="overview-lead">ChartSearchAI can answer a clinician&rsquo;s question about a patient chart with its own built-in pipeline, or it can pass the question to Med Agent Hub. This page explains how the two approaches differ, how our evaluations configure them so that the comparison is fair, and which differences in the results reflect genuine differences in capability.</p>
-<div class="project-actions">
-<a class="button button-primary" href="https://reports.openclinai.org/">Inspect published evaluations <span aria-hidden="true">→</span>
-</a>
-</div>
-</div>
-</div>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header project-header">
+    <a class="brand" href="/index.html" aria-label="OpenClinAI home">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span class="brand-text">OpenClinAI</span>
+    </a>
+
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a href="/index.html#project" aria-current="page">Client Apps</a>
+      <a href="/med-agent-hub/index.html">AI Engine</a>
+      <a href="/validation-harness/index.html">Evaluation</a>
+      <a href="/experiments/index.html">Experiments</a>
+      <a href="/projects/index.html">Projects</a>
+      <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+      <a href="/index.html#about">About</a>
+    </nav>
+
+    <details class="nav-toggle">
+      <summary>Menu</summary>
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <a href="/index.html#project">Client Apps</a>
+        <a href="/med-agent-hub/index.html">AI Engine</a>
+        <a href="/validation-harness/index.html">Evaluation</a>
+        <a href="/experiments/index.html">Experiments</a>
+        <a href="/projects/index.html">Projects</a>
+        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+        <a href="/index.html#about">About</a>
+      </nav>
+    </details>
+  </header>
+
+  <div class="wahs-subnav-bar">
+    <div class="page-width wahs-subnav-inner">
+      <span class="wahs-subnav-label">OpenMRS ChartSearchAI</span>
+      <nav class="wahs-subnav" aria-label="ChartSearchAI section navigation">
+        <a href="/chartsearchai/index.html">Overview &amp; Setup</a>
+        <a href="/chartsearchai/models/index.html">Model Selection</a>
+        <a href="/chartsearchai/questions/index.html">34 Test Questions</a>
+        <a href="/chartsearchai/comparing-answer-paths/index.html" aria-current="page">Architecture &amp; Methodology</a>
+        <a href="https://reports.openclinai.org/#chartsearchai">Benchmark Reports <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </div>
+
+  <main id="main-content" tabindex="-1">
+    <section class="cs-intro page-width">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/index.html">OpenClinAI</a>
+        <span aria-hidden="true">/</span>
+        <a href="/chartsearchai/index.html">ChartSearchAI</a>
+        <span aria-hidden="true">/</span>
+        <span>Architecture &amp; Methodology</span>
+      </nav>
+      <p class="section-kicker">Engineering &amp; Benchmark Reference</p>
+      <h1>Architecture, answer paths, and evaluation methodology.</h1>
+      <p class="cs-lead">ChartSearchAI can answer patient-chart questions through its built-in Java provider or delegate orchestration to OpenMRS AI Engine (extracted from Med Agent Hub). This page documents how the two execution paths differ, how our evaluations keep hardware and chart inputs identical across arms, and how the /100 composite benchmark score is computed.</p>
+        <div class="project-actions">
+          <a class="button button-primary" href="/chartsearchai/models/index.html">View Ranked Model Results →</a>
+          <a class="button button-secondary" href="https://github.com/pmanko/openmrs-chartsearchai-evals">Open Benchmark Suite Repo ↗</a>
+          <a class="button button-secondary" href="https://github.com/pmanko/openmrs-ai-engine">Open Clinical AI Engine Repo ↗</a>
+        </div>
+    </section>
+
+<section id="execution-paths" class="cs-section page-width">
+  <h2>Side-by-Side Execution Paths</h2>
+  <p>In both answer paths, OpenMRS enforces user roles and patient-chart permissions, manages session state, reads structured clinical records from <code>openmrs-module-querystore</code>, and streams Server-Sent Events (SSE) back to the OpenMRS 3 frontend. The difference lies in how clinical context, timeline math, terminology, and drug-safety rules are assembled around the language model call.</p>
+  <figure class="cs-diagram-figure">
+    <div class="cs-diagram-scroll" tabindex="0">
+      <svg class="cs-diagram-svg" viewBox="0 0 960 450" role="img" aria-labelledby="paths-title paths-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="paths-title">Built-in ChartSearchAI pipeline compared with OpenMRS AI Engine</title>
+        <desc id="paths-desc">A clinician question enters the ChartSearchAI OpenMRS module, which enforces privileges and routes either to the Built-in Java provider (single prompt over QueryStore records) or to OpenMRS AI Engine (patient-invariant KV-cached chart prefix, active vs. expired order computation, CIEL terminology expansion, active-order-gated DDInter 2.0 lookup, WHO guideline retrieval, and deterministic temporal/citation verification). Both call the same shared language model server in controlled parity runs.</desc>
+        <defs>
+          <marker id="p-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="#4b2e83" />
+          </marker>
+          <marker id="p-arrow-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="#6b7280" />
+          </marker>
+        </defs>
+
+        <!-- Top Entry -->
+        <rect x="230" y="14" width="500" height="58" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
+        <text x="480" y="39" text-anchor="middle" font-size="14.5" font-weight="700" fill="#202124">OpenMRS ChartSearchAI Backend Module</text>
+        <text x="480" y="58" text-anchor="middle" font-size="12.5" fill="#5f6368">Checks clinician privileges, audit logs session, and streams SSE frames</text>
+
+        <line x1="330" y1="72" x2="210" y2="104" stroke="#6b7280" stroke-width="1.8" marker-end="url(#p-arrow-gray)" />
+        <line x1="630" y1="72" x2="750" y2="104" stroke="#4b2e83" stroke-width="2.2" marker-end="url(#p-arrow)" />
+
+        <!-- Left Column: Built-in -->
+        <rect x="40" y="108" width="340" height="36" rx="8" fill="#f5f4f7" stroke="#9ca3af" stroke-width="1.5" />
+        <text x="210" y="131" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">Path A · Built-In Java Provider (Bundled)</text>
+
+        <rect x="40" y="158" width="340" height="44" rx="8" fill="#ffffff" stroke="#d9d6df" />
+        <text x="210" y="185" text-anchor="middle" font-size="13" fill="#202124">1. Fetch patient records from QueryStore</text>
+
+        <rect x="40" y="214" width="340" height="44" rx="8" fill="#ffffff" stroke="#d9d6df" />
+        <text x="210" y="241" text-anchor="middle" font-size="13" fill="#202124">2. Build single prompt (no reference-date timeline)</text>
+
+        <rect x="40" y="270" width="340" height="44" rx="8" fill="#ffffff" stroke="#d9d6df" />
+        <text x="210" y="297" text-anchor="middle" font-size="13" fill="#202124">3. Single LLM call &amp; stream answer tokens</text>
+
+        <rect x="40" y="326" width="340" height="44" rx="8" fill="#ffffff" stroke="#d9d6df" />
+        <text x="210" y="353" text-anchor="middle" font-size="13" fill="#202124">4. Resolve raw record IDs into reference tiles</text>
+
+        <!-- Center Shared Resources -->
+        <rect x="408" y="158" width="144" height="68" rx="10" fill="#f4fbfb" stroke="#006b6b" stroke-width="1.8" />
+        <text x="480" y="187" text-anchor="middle" font-size="13.5" font-weight="700" fill="#004f50">QueryStore</text>
+        <text x="480" y="207" text-anchor="middle" font-size="12" fill="#5f6368">Full patient ledger</text>
+
+        <line x1="380" y1="182" x2="406" y2="188" stroke="#6b7280" stroke-width="1.5" marker-end="url(#p-arrow-gray)" />
+        <line x1="580" y1="182" x2="554" y2="188" stroke="#006b6b" stroke-width="1.8" marker-end="url(#p-arrow)" />
+
+        <rect x="408" y="258" width="144" height="72" rx="10" fill="#ffffff" stroke="#202124" stroke-width="1.8" />
+        <text x="480" y="287" text-anchor="middle" font-size="13.5" font-weight="700" fill="#202124">Shared LLM</text>
+        <text x="480" y="307" text-anchor="middle" font-size="12" fill="#5f6368">Identical weights</text>
+
+        <line x1="380" y1="292" x2="406" y2="292" stroke="#6b7280" stroke-width="1.5" marker-end="url(#p-arrow-gray)" />
+        <line x1="580" y1="292" x2="554" y2="292" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#p-arrow)" />
+
+        <!-- Right Column: OpenMRS AI Engine -->
+        <rect x="580" y="108" width="340" height="36" rx="8" fill="#ede9fe" stroke="#4b2e83" stroke-width="2" />
+        <text x="750" y="131" text-anchor="middle" font-size="14" font-weight="700" fill="#24133f">Path B · OpenMRS AI Engine (Med Agent Hub)</text>
+
+        <rect x="580" y="158" width="340" height="44" rx="8" fill="#fcfaff" stroke="#4b2e83" />
+        <text x="750" y="178" text-anchor="middle" font-size="12.5" fill="#202124">1. Patient-invariant system prefix (KV-cache reuse)</text>
+        <text x="750" y="194" text-anchor="middle" font-size="12" fill="#5f6368">+ active/expired order math &amp; CIEL glossary</text>
+
+        <rect x="580" y="214" width="340" height="44" rx="8" fill="#fcfaff" stroke="#4b2e83" />
+        <text x="750" y="234" text-anchor="middle" font-size="12.5" fill="#202124">2. Turn-scoped WHO guidelines &amp; active-order DDI</text>
+        <text x="750" y="250" text-anchor="middle" font-size="12" fill="#5f6368">Appended to user turn only when clinically relevant</text>
+
+        <rect x="580" y="270" width="340" height="44" rx="8" fill="#fcfaff" stroke="#4b2e83" />
+        <text x="750" y="297" text-anchor="middle" font-size="13" fill="#202124">3. Stream synthesis answer (temperature 0.0)</text>
+
+        <rect x="580" y="326" width="340" height="44" rx="8" fill="#fcfaff" stroke="#4b2e83" />
+        <text x="750" y="353" text-anchor="middle" font-size="13" fill="#202124">4. Deterministic date-window &amp; citation verification</text>
+
+        <!-- Bottom Parity Footer -->
+        <rect x="40" y="388" width="880" height="48" rx="8" fill="#f5f4f7" stroke="#d9d6df" />
+        <text x="480" y="410" text-anchor="middle" font-size="12.5" font-weight="600" fill="#202124">Controlled Parity Protocol: Both paths receive 100% of the patient&rsquo;s QueryStore records and call the exact same LLM server,</text>
+        <text x="480" y="426" text-anchor="middle" font-size="12" fill="#5f6368">isolating clinical context engineering from hardware or model-weight differences.</text>
+      </svg>
+    </div>
+    <figcaption>In controlled comparisons, both paths read the same complete QueryStore chart and call the same model weights on the same server.</figcaption>
+  </figure>
+  <h3 id="architectural-differences-that-drive-the-4-to-8-point-quality-lift">Architectural Differences That Drive the +4 to +8 Point Quality Lift</h3>
+  <div class="cs-table-wrap" tabindex="0">
+    <table class="cs-table">
+      <thead>
+        <tr><th scope="col">Capability</th><th scope="col">Built-In ChartSearchAI Provider (<code>bundled</code>)</th><th scope="col">OpenMRS AI Engine (<code>openmrs-ai-engine</code> / <code>Med Agent Hub</code>)</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><strong>Prompt layout &amp; KV-cache prefix stability</strong></th><td>Rebuilds a single flat prompt on each turn.</td><td>Places patient-invariant terminology, compact temporal facts, and 100% of patient chart records (<code>[1]..[P]</code>) in <code>messages[0]</code> (<code>system</code>), keeping a &gt;98% reusable KV-cache prefix across multi-turn conversations (cutting warm GPU TTFT from 16.1s to <strong>1.01s</strong>).</td></tr>
+        <tr><th scope="row"><strong>Reference-date &amp; active-order math</strong></th><td>Does not compute relative elapsed durations or end dates from <code>duration</code> + <code>dateActivated</code>, so expired finite courses or past return-visit dates can be misread as active.</td><td>Precomputes explicit order completion windows against the clinic reference date (2026-11-26 in benchmarks) and verifies date windows deterministically after generation.</td></tr>
+        <tr><th scope="row"><strong>Drug-drug interaction (DDI) injection</strong></th><td>Naive system-prompt DDI experiments degraded general Q&amp;A quality and were removed upstream.</td><td>Gates DDInter 2.0 (~302,000 interaction pairs) strictly to <strong>currently active prescriptions</strong> and places interaction context in the trailing <code>user</code> turn rather than polluting the static system prompt.</td></tr>
+        <tr><th scope="row"><strong>Clinical terminology &amp; WHO guidelines</strong></th><td>Relies solely on the base model's pretraining knowledge.</td><td>Expands OpenMRS/CIEL concept codes and retrieves coded WHO clinical guideline references (such as twice-daily dolutegravir dosing during rifampicin co-treatment).</td></tr>
+        <tr><th scope="row"><strong>Multi-turn conversation memory</strong></th><td>Retains turn context only when conversation streaming state is active; historically dropped prior turns in single-call search.</td><td>Preserves prior clinical turns cleanly across follow-up questions (<code>&quot;How many did you list?&quot;</code>, <code>&quot;Is that within a normal range?&quot;</code>).</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cs-callout note">
+    <p class="cs-callout-title">Design Lesson: Why Unfiltered DDI System Prompting Hurts Clinical Answers</p>
+    <p>Both upstream OpenMRS testing and our ablation runs found that dumping raw drug-drug interaction warnings unconditionally into the <code>system</code> prompt makes answers <strong>worse</strong>: models hijack unrelated clinical questions (such as an anemia workup) to lecture on hepatotoxicity, or mislabel an already dose-adjusted regimen (TLD + extra evening dolutegravir 50 mg on rifampicin) as "suboptimal." <code>openmrs-ai-engine</code> avoids this regression by filtering interactions to active orders, suppressing generic warnings when question intent is unrelated, and appending turn-specific references to the <code>user</code> turn so <code>messages[0]</code> stays invariant.</p>
+  </div>
 </section>
-<section class="section page-width">
-<h2>Architecture</h2>
-<figure class="diagram-figure">
-<div class="table-scroll">
-<svg class="architecture-diagram" viewBox="0 0 960 500" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="arch-title">ChartSearchAI answer paths</title>
-<desc id="arch-desc">A clinician's question reaches the ChartSearchAI module in OpenMRS, which sends it either to the built-in pipeline or to Med Agent Hub. Both read patient records from QueryStore and call a language model; the Hub also uses WHO guidance and checks dates, citations and drug safety. A default installation runs the model inside the OpenMRS server; our evaluations run it on one shared server for both paths.</desc>
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5f6368"/></marker></defs>
-<rect class="step" x="330" y="10" width="300" height="44" rx="6"/>
-<text class="step-text" x="480.0" y="37.2" text-anchor="middle" font-size="15">A clinician asks about a patient</text>
-<line class="flow" x1="480" y1="54" x2="480" y2="78" marker-end="url(#arrow)"/>
-<rect class="frame" x="80" y="80" width="800" height="58" rx="6"/>
-<text class="step-text" x="480.0" y="104.9" text-anchor="middle" font-size="14">ChartSearchAI module in OpenMRS</text>
-<text class="step-text" x="480.0" y="122.9" text-anchor="middle" font-size="14">Checks access, keeps the conversation and sends the question to one answer path</text>
-<line class="flow" x1="205" y1="138" x2="205" y2="158" marker-end="url(#arrow)"/>
-<line class="flow" x1="755" y1="138" x2="755" y2="158" marker-end="url(#arrow)"/>
-<rect class="head" x="40" y="160" width="330" height="38" rx="6"/>
-<text class="head-text" x="205.0" y="184.2" text-anchor="middle" font-size="15">Built-in ChartSearchAI pipeline</text>
-<rect class="head" x="590" y="160" width="330" height="38" rx="6"/>
-<text class="head-text" x="755.0" y="184.2" text-anchor="middle" font-size="15">Med Agent Hub</text>
-<rect class="step" x="40" y="212" width="330" height="40" rx="6"/>
-<text class="step-text" x="205.0" y="236.9" text-anchor="middle" font-size="14">Retrieve the chart from QueryStore</text>
-<rect class="step" x="40" y="264" width="330" height="40" rx="6"/>
-<text class="step-text" x="205.0" y="288.9" text-anchor="middle" font-size="14">Build one prompt</text>
-<line class="flow" x1="205" y1="252" x2="205" y2="264" marker-end="url(#arrow)"/>
-<rect class="step" x="40" y="316" width="330" height="40" rx="6"/>
-<text class="step-text" x="205.0" y="340.9" text-anchor="middle" font-size="14">Call the language model once</text>
-<line class="flow" x1="205" y1="304" x2="205" y2="316" marker-end="url(#arrow)"/>
-<rect class="step" x="40" y="368" width="330" height="40" rx="6"/>
-<text class="step-text" x="205.0" y="392.9" text-anchor="middle" font-size="14">Apply drug-safety checks and cite records</text>
-<line class="flow" x1="205" y1="356" x2="205" y2="368" marker-end="url(#arrow)"/>
-<rect class="step" x="590" y="212" width="330" height="40" rx="6"/>
-<text class="step-text" x="755.0" y="236.9" text-anchor="middle" font-size="14">Retrieve records and WHO guidance</text>
-<rect class="step" x="590" y="264" width="330" height="40" rx="6"/>
-<text class="step-text" x="755.0" y="288.9" text-anchor="middle" font-size="14">Call the language model one or more times</text>
-<line class="flow" x1="755" y1="252" x2="755" y2="264" marker-end="url(#arrow)"/>
-<rect class="step" x="590" y="316" width="330" height="40" rx="6"/>
-<text class="step-text" x="755.0" y="340.9" text-anchor="middle" font-size="14">Check dates, citations and drug safety</text>
-<line class="flow" x1="755" y1="304" x2="755" y2="316" marker-end="url(#arrow)"/>
-<rect class="step" x="590" y="368" width="330" height="40" rx="6"/>
-<text class="step-text" x="755.0" y="392.9" text-anchor="middle" font-size="14">Return the answer, confidence and In-Depth</text>
-<line class="flow" x1="755" y1="356" x2="755" y2="368" marker-end="url(#arrow)"/>
-<rect class="store" x="405" y="212" width="150" height="64" rx="6"/>
-<text class="step-text" x="480.0" y="239.9" text-anchor="middle" font-size="14">QueryStore</text>
-<text class="step-text" x="480.0" y="257.9" text-anchor="middle" font-size="14">patient records</text>
-<line class="flow" x1="370" y1="232" x2="403" y2="240" marker-end="url(#arrow)"/>
-<line class="flow" x1="590" y1="232" x2="557" y2="240" marker-end="url(#arrow)"/>
-<rect class="store" x="405" y="300" width="150" height="64" rx="6"/>
-<text class="step-text" x="480.0" y="327.9" text-anchor="middle" font-size="14">Language</text>
-<text class="step-text" x="480.0" y="345.9" text-anchor="middle" font-size="14">model</text>
-<line class="flow" x1="370" y1="336" x2="403" y2="334" marker-end="url(#arrow)"/>
-<line class="flow" x1="590" y1="284" x2="557" y2="322" marker-end="url(#arrow)"/>
-<line class="flow" x1="480" y1="364" x2="480" y2="420" marker-end="url(#arrow)"/>
-<rect class="note" x="40" y="422" width="880" height="70" rx="6"/>
-<text class="note-text" x="480.0" y="452.9" text-anchor="middle" font-size="14">Where the model runs: a default installation starts it inside the OpenMRS server (Gemma 4 E4B).</text>
-<text class="note-text" x="480.0" y="470.9" text-anchor="middle" font-size="14">In our evaluations both paths call one shared model server with a graphics chip, and every request is recorded.</text>
-</svg>
-</div>
-<figcaption>The two answer paths, the shared record source and where the language model runs.</figcaption>
-</figure>
-<p>When ChartSearchAI answers a question with its built-in pipeline, it retrieves the patient&rsquo;s records, writes a single prompt for a language model, sends that prompt once, applies its drug-safety checks to the reply and returns an answer that cites the records it used.</p>
-<p>When ChartSearchAI uses <a href="/med-agent-hub/">Med Agent Hub</a>, it passes the question to the Hub and displays the Hub&rsquo;s response. The Hub retrieves the records itself, may call the model several times and checks the answer before and after it is shown. ChartSearchAI&rsquo;s own answer pipeline is not involved.</p>
-<p>In both cases OpenMRS controls which users may ask about which patients, keeps the conversation history and records which path produced each answer.</p>
+<section id="benchmark-protocol" class="cs-section page-width">
+  <h2>Controlled Benchmark Protocol &amp; Hardware Tiers</h2>
+  <p>To make scores comparable across runs without requiring an expensive lab matrix for every model release:</p>
+  <ol>
+    <li><strong>Identical Complete Patient Charts (49k Budget, Zero Excluded Records):</strong> Every evaluated setup receives the complete synthetic patient record (~12k–35k tokens across longitudinal visits) at fixed reference date 2026-11-26, with <code>temperature = 0.0</code> and thinking/ scratchpad tokens disabled (<code>reasoning_effort = &quot;none&quot;</code>) so latency and output discipline are measured fairly.</li>
+    <li><strong>Three Representative Deployment Tiers:</strong></li>
+  </ol>
+  <ul>
+    <li><strong>Tier 1 — Institutional GPU Server:</strong> Single NVIDIA H200 slice via Ollama / <code>llama.cpp</code> (FP8 / Q8_0 / Q4_K_M, 64k context).</li>
+    <li><strong>Tier 2 — Offline Clinic Workstation:</strong> Single 64 GB Apple Silicon MacBook (<code>M5 Pro</code> Metal unified memory, <code>llama.cpp</code> <code>n_ctx = 65536</code>, Q4_K_M for 26B–35B and Q8_0 for 12B).</li>
+    <li><strong>Tier 3 — Hosted OpenAI-Compatible Cloud API:</strong> OpenRouter managed BF16/FP8 open-weight endpoints alongside commercial Gemini 4 Hydrogen, Claude Opus 5.5, and Claude Sonnet 5.5.</li>
+  </ul>
+  <ol>
+    <li><strong>Published Quantization Memory Sizing:</strong> Rather than re-benchmarking every GPU SKU, local memory requirements reference published quantization tables (such as <a href="https://huggingface.co/unsloth">Unsloth GGUF memory guides</a>).</li>
+  </ol>
 </section>
-<section class="section page-width">
-<h2>Model hosting</h2>
-<p>Where the built-in pipeline&rsquo;s language model runs is a separate setting from which path answers. By default, ChartSearchAI starts the model inside the OpenMRS server; the recommended model is Gemma 4 E4B, a file of about 5 GB. A site can instead direct ChartSearchAI to a separate model server. This changes only where the single model call is sent. The answer is still produced by ChartSearchAI&rsquo;s own pipeline.</p>
-<p>ChartSearchAI&rsquo;s Docker installation runs the model on the computer&rsquo;s processor, because, as its documentation notes, Docker cannot use a graphics chip, even on a Mac. Its macOS installation runs natively and uses the Mac&rsquo;s graphics chip.</p>
+<section id="scoring-rubric" class="cs-section page-width">
+  <h2>How the /100 Benchmark Score Is Computed</h2>
+  <p>Every scenario cell (<code>model arm × clinical scenario</code>) is evaluated in two layers:</p>
+  <ol>
+    <li><strong>Deterministic Clinical &amp; Structural Verifiers:</strong></li>
+  </ol>
+  <ul>
+    <li><strong>Temporal Gate:</strong> Checks dates and relative windows (<code>past 6 months</code>, <code>between 2025-12-20 and 2026-01-31</code>, <code>upcoming appointments</code>) against the chart's dated record ledger, counting exact <code>wrong_date</code> and <code>window_over</code> errors.</li>
+    <li><strong>Citation Groundedness &amp; Resolution:</strong> Verifies that inline bracket citations (<code>[19]</code>, <code>[27]</code>) resolve to real records in the patient's chart or retrieved WHO knowledge cards rather than fabricated IDs.</li>
+    <li><strong>Abstention Outcome:</strong> Tracks <code>correct</code> abstention on out-of-chart questions (8–10 scenarios), <code>failed-to-abstain</code> (confabulation), and <code>over-abstained</code> (refusing answerable chart questions).</li>
+  </ul>
+  <ol>
+    <li><strong>Blinded Dual-Judge Clinical Panel (Claude Opus 5.5 + GPT-6 Astra):</strong></li>
+  </ol>
+  <ul>
+    <li>All candidate setups in a run are shuffled into anonymized scenario bundles (<code>Arm A</code>, <code>Arm B</code>, ...) so judges cannot see model names or execution paths.</li>
+    <li>Two cross-family frontier models independently grade every conversation on <strong>Factual Accuracy (0–10)</strong>, <strong>Clinical Completeness (0–10)</strong>, <strong>Relevance &amp; Clarity (0–10)</strong>, <strong>Citation Groundedness</strong>, and <strong>Clinical Harm (<code>none</code>, <code>disputed</code>, <code>confirmed</code> / <code>severe</code>)</strong>.</li>
+    <li><strong>Composite Benchmark /100 Score:</strong> Combines normalized accuracy, completeness, relevance, citation groundedness, and abstention outcomes onto a 0–100 scale, alongside a Safety-Adjusted /100 penalty when confirmed harm flags occur.</li>
+    <li><strong>Inter-Rater Reliability:</strong> Across the 408-cell (780-turn) December 5 MacBook benchmark, blinded dual-judge Krippendorff's alpha measured 0.853 on completeness, 0.759 on abstention, 0.756 on citation groundedness, 0.743 on accuracy, 0.646 on relevance, and 0.447 on rare binary harm flags. Repeated passes typically vary by ±0.6 points, so differences under ~1.0 point should be treated as ties.</li>
+  </ul>
 </section>
-<section class="section page-width">
-<h2>Evaluation configuration</h2>
-<p>ChartSearchAI runs with its default settings, as an OpenMRS site receives it, including sending the whole patient chart (about 12,200 input tokens on our longitudinal HIV records) with every question. The only setting we change in engine-parity runs is the location of its language model.</p>
-<p>Both paths use the same language model on the same model server, which runs on a computer with a graphics chip, so neither path benefits from a stronger model or faster hardware. Every Server-Sent Event frame is timestamped as it streams from OpenMRS, separating Time to First Token (<code>TTFT</code>) and initial answer completion (<code>answer_done</code>) from post-answer validation and <code>In-Depth</code> completion (<code>turn_done</code>).</p>
-<p>Every request that either path sends to the model is recorded through an HTTP wire tap (<code>engine-tap</code>), so that we can verify exactly what prompt, sampler settings and cached tokens each path used. Because ChartSearchAI&rsquo;s built-in <code>LocalLlmEngine</code> enables a repetition penalty (<code>dry_multiplier = 0.8</code>) whenever no drug-reference block is present in the prompt, the harness also supports an explicit out-of-the-box simulation mode (<code>--simulate-local-engine-dry</code>) to measure how that sampler setting interacts with long <code>fullChart</code> prompts separately from shared-engine parity.</p>
-<p class="scope-note">Because the model runs on a shared server in parity runs, those runs isolate pipeline behavior from local CPU process startup; see the <a href="/validation-harness/#hardware-sizing">hardware and concurrency sizing guide</a> for CPU vs. single-GPU vs. hospital GPU server benchmarks.</p>
+<section id="reproduce" class="cs-section page-width">
+  <h2>Reproducing Benchmarks or Testing a New Model</h2>
+  <p>The synthetic patient snapshots, 34 scenario definitions, and hardware arm manifests live in <a href="https://github.com/pmanko/openmrs-chartsearchai-evals">pmanko/openmrs-chartsearchai-evals</a> (<code>MPL-2.0</code> with Healthcare Disclaimer, zero OpenClinAI or real-patient coupling):</p>
+  <pre class="cs-pre"><code># 1. Clone the OpenMRS ChartSearchAI evaluation pack
+git clone https://github.com/pmanko/openmrs-chartsearchai-evals.git
+cd openmrs-chartsearchai-evals
+
+# 2. Verify synthetic cohort SHA-256 manifest and scenario integrity offline
+python3 scripts/verify_pack.py
+
+# 3. Run the 6-scenario pre-flight smoke check or full 34-scenario suite
+./scripts/run_evaluation.sh smoke-6
+./scripts/run_evaluation.sh three-tier-closeout-200</code></pre>
+  <p>To compare a newly released open-weight model, add its endpoint entry to <code>backends.json</code> and <code>model_registry.json</code>, run <code>three-tier-closeout-200</code> at fixed <code>--reference-date 2026-11-26</code>, and open a pull request with the generated summary artifacts.</p>
 </section>
-<section class="section page-width">
-<h2>Capability differences</h2>
-<p>With both paths on their shipped settings, the following differences remain. They reflect what each path is able to do, not how we configured it.</p>
-<div class="table-scroll">
-<table class="comparison-table">
-<thead>
-<tr><th scope="col">Capability</th><th scope="col">Built-in ChartSearchAI pipeline</th><th scope="col">Med Agent Hub</th></tr>
-</thead>
-<tbody>
-<tr><th scope="row">Multi-turn conversation memory</th><td><code>BundledClinicalAnswerProvider</code> sends only the current question to <code>searchStreaming</code> and drops prior turns, so follow-up questions in a conversation lose prior context.</td><td>Retains prior clinical turns across the conversation session so follow-up questions resolve pronouns and prior findings accurately.</td></tr>
-<tr><th scope="row">Awareness of the current date</th><td>The prompt does not state the current or reference date, so questions about upcoming visits or the past 6 months can treat historical chart dates as current.</td><td>The model receives the reference date and precomputed relative date distances for chart records.</td></tr>
-<tr><th scope="row">Checking dates and time windows in the answer</th><td>Dates in the answer are not checked against the chart.</td><td>Deterministic temporal and answer rules check date windows and lab/medication tables against the chart&rsquo;s dated records; discrepancies are corrected or marked.</td></tr>
-<tr><th scope="row">Out-of-the-box sampler behavior on long charts</th><td>When running through <code>LocalLlmEngine</code> without drug-reference records, <code>dry_multiplier = 0.8</code> is injected over the ~12.2k-token chart prompt, which can penalize repeating legitimate chart dates and medication names.</td><td>Uses clean temperature-0 structured generation without a chart-wide DRY repetition penalty.</td></tr>
-<tr><th scope="row">Live main-answer token streaming</th><td>Streams answer tokens live (<code>answer_delta</code>) during single-call generation.</td><td>Streams main-answer tokens live (<code>answer_delta</code>) during synthesis before deterministic checks, evidence resolution and <code>In-Depth</code> complete.</td></tr>
-<tr><th scope="row">Checking that citations support the answer</th><td>This check is available but turned off by default.</td><td>Each cited record is checked, and an unsupported citation is labelled.</td></tr>
-<tr><th scope="row">Clinical guideline sources</th><td>No guideline sources are available to the model.</td><td>The Hub can cite records of WHO guidance from its knowledge base.</td></tr>
-<tr><th scope="row">Drug-safety checks</th><td>Drug-safety checks are applied.</td><td>Drug-safety checks are applied.</td></tr>
-<tr><th scope="row">Second review and supporting detail</th><td>Neither is available.</td><td>The checked configuration adds a second model review and an &ldquo;In Depth&rdquo; section, and labels its findings rather than hiding them.</td></tr>
-</tbody>
-</table>
-</div>
-</section>
-<section class="page-width project-callout">
-<div>
-<h2>Scoring and limitations</h2>
-<p>Each evaluation asks both paths the same questions and conversations about three HIV patient charts. A separate AI reviewer, working from a fixed scoring guide, scores every answer against the chart for accuracy, completeness, relevance and potential harm.</p>
-<p class="scope-note">When the same answers have been scored twice, the averages have moved by up to about 0.6 points, so small differences between the paths should not be treated as meaningful. These are research findings, not product certifications, and every AI-generated answer requires review by a clinician.</p>
-</div>
-<div class="resource-panel">
-<a class="text-link" href="https://reports.openclinai.org/">Browse published evaluations <span aria-hidden="true">→</span>
-</a>
-<a class="text-link" href="/validation-harness/">Read how evaluations are run <span aria-hidden="true">→</span>
-</a>
-<a class="text-link" href="/validation-harness/#hardware-sizing">Hardware sizing and concurrency guide <span aria-hidden="true">→</span>
-</a>
-<a class="text-link" href="https://github.com/openmrs/openmrs-module-chartsearchai#readme">Read the ChartSearchAI installation guide <span aria-hidden="true">→</span>
-</a>
-</div>
-</section>
-</main>
-<footer class="site-footer">
-<div class="page-width footer-grid">
-<div>
-<a class="brand footer-brand" href="/">
-<span class="brand-mark" aria-hidden="true">
-<span>
-</span>
-</span>
-<span>Open Clinical AI</span>
-</a>
-<p>Open-source tools for clinical questions, reporting and reproducible evaluation.</p>
-</div>
-<nav aria-label="Project links">
-<a href="/chartsearchai/">ChartSearchAI</a>
-<a href="/catalyst/">Catalyst</a>
-<a href="/med-agent-hub/">Med Agent Hub</a>
-<a href="/validation-harness/">Validation Harness</a>
-<a href="/experiments/">Post-Training &amp; Lab</a>
-<a href="/projects/">Applied Projects</a>
-</nav>
-<p class="footer-disclaimer">For research and demonstration. AI output can be inaccurate and requires review.<br />
-<a href="https://digi.uw.edu/">DIGI at the University of Washington</a>
-</p>
-</div>
-</footer>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-grid">
+      <div>
+        <a class="brand footer-brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>OpenClinAI</span>
+        </a>
+        <p>Open-source tools for clinical questions, reporting and reproducible evaluation.</p>
+      </div>
+      <nav aria-label="Project links">
+        <a href="/chartsearchai/index.html">ChartSearchAI</a>
+        <a href="/catalyst/index.html">Catalyst</a>
+        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
+        <a href="/validation-harness/index.html">Validation Harness</a>
+        <a href="/experiments/index.html">Post-Training &amp; Lab</a>
+        <a href="/projects/index.html">Applied Projects</a>
+      </nav>
+      <p class="footer-disclaimer">For research and demonstration. AI output can be inaccurate and requires clinical review.<br />
+        <a href="https://digi.uw.edu/">DIGI at the University of Washington</a>
+      </p>
+    </div>
+  </footer>
 </body>
 </html>
