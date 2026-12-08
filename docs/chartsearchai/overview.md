@@ -1,11 +1,11 @@
 ---
 title: Plain-language clinical chart answers inside OpenMRS 3, backed by open benchmarks.
-meta_title: OpenMRS ChartSearchAI · OpenMRS AI (ai.openmrs.org Preview)
-description: OpenMRS ChartSearchAI lets clinicians ask plain-language questions inside a patient's chart and verify every answer against linked OpenMRS records, running on local clinic hardware or cloud services.
+meta_title: OpenMRS ChartSearchAI · OpenMRS AI
+description: OpenMRS ChartSearchAI lets clinicians ask plain-language questions inside a patient's chart and inspect linked OpenMRS records, running on local clinic hardware or cloud APIs.
 canonical: https://openclinai.org/chartsearchai/
 nav_key: overview
 kicker: OpenMRS AI · Point-of-Care EHR Assistant & Evaluation Hub
-lead: ChartSearchAI lets clinicians ask direct questions inside an OpenMRS 3 patient chart and open the exact visit, lab result, prescription, or note behind every claim—while giving implementers transparent, model-by-model benchmarks across offline clinic hardware, hospital GPU servers, and cloud services.
+lead: ChartSearchAI lets clinicians ask plain-language questions inside an OpenMRS 3 patient chart and inspect linked source records. This hub shares open model benchmarks and clinical test questions across clinic hardware, hospital servers, and cloud APIs.
 actions:
   - label: Choose a Model & View Rankings →
     href: models.md
@@ -18,7 +18,7 @@ actions:
 
 ## What Clinicians Can Ask in OpenMRS 3 {#what-clinicians-can-ask}
 
-ChartSearchAI runs directly inside the OpenMRS 3 patient chart panel and from the `/ask` bar. Instead of clicking through years of encounters and free-text notes during a brief visit, clinicians ask plain-language questions and verify each cited record in one click.
+ChartSearchAI runs inside the OpenMRS 3 patient chart panel and the `/ask` bar. Clinicians can ask direct questions during a visit and open cited records in one click.
 
 <!-- html:start -->
   <div class="cs-grid-3">
@@ -32,7 +32,7 @@ ChartSearchAI runs directly inside the OpenMRS 3 patient chart panel and from th
       <span class="cs-badge teal">Medication Timelines</span>
       <h3>Current Orders &amp; Drug Interactions</h3>
       <p><em>&ldquo;Which medications is this patient still taking today, and how is the rifampicin interaction being managed?&rdquo;</em></p>
-      <p>Separates finished short courses from ongoing prescriptions, translates OpenMRS and CIEL terms, and adds drug-interaction checks (DDInter 2.0) and WHO guidelines.</p>
+      <p>Separates finished short courses from ongoing prescriptions, maps OpenMRS and CIEL terms, and adds drug-interaction checks and WHO guidelines.</p>
     </article>
     <article class="cs-card">
       <span class="cs-badge amber">Evaluated Goal</span>
@@ -63,7 +63,7 @@ ChartSearchAI runs directly inside the OpenMRS 3 patient chart panel and from th
         <h3>Chart conversation with linked source records</h3>
         <p>Shows a clinician asking follow-up questions inside an OpenMRS patient chart, streaming answers live, and inspecting the cited chart entries behind each statement.</p>
         <details class="transcript">
-          <summary>Transcript (silent recording)</summary>
+          <summary>Transcript — silent recording</summary>
           <ol>
             <li>A clinician opens ChartSearchAI inside an OpenMRS patient chart and asks an initial clinical question.</li>
             <li>The answer streams live into the panel, followed by clickable reference tiles pointing to the source OpenMRS records.</li>
@@ -91,26 +91,26 @@ ChartSearchAI runs directly inside the OpenMRS 3 patient chart panel and from th
 
 ## What Our Community Benchmarks Show at a Glance {#benchmark-highlights}
 
-Because new AI models arrive every month, this hub tests free downloadable ("open-weight") models and commercial cloud models against the same [34 clinical scenarios](questions.md) on eight computer-generated OpenMRS demo patients (no real patient data).
+Because new AI models arrive every month, this hub evaluates free open-weight models and commercial cloud APIs against the same [34 clinical scenarios](questions.md) on eight synthetic OpenMRS demo patients.
 
 <!-- html:start -->
   <div class="cs-grid-3">
     <article class="cs-card featured">
-      <span class="cs-badge">100% On-Site Privacy</span>
+      <span class="cs-badge">On-Site Privacy</span>
       <h3>Offline Clinic Hardware Works</h3>
-      <p>Running free open-weight <strong>Qwen4 35B</strong> (88.1/100) or <strong>Gemma 4 26B</strong> (84.6/100) on a single 64 GB clinic Mac produced <strong>0 safety flags</strong> across all 34 scenarios in 7–8 seconds per answer—keeping patient records completely on site.</p>
+      <p>Free open-weight models like <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B</strong> run locally on a 64 GB clinic workstation, keeping patient records on site while handling multi-year histories and drug-interaction checks.</p>
       <p><a href="/chartsearchai/models/index.html#local-models">Compare local &amp; hospital GPU models →</a></p>
     </article>
     <article class="cs-card featured">
       <span class="cs-badge teal">Open-Weight vs. Commercial</span>
       <h3>Open Models Rival Cloud Leaders</h3>
-      <p>On a 12-question cloud comparison, open-weight <strong>Gemma 4 31B</strong> (88.0/100) scored within a point of commercial <strong>Claude Opus 5.5</strong> (88.1/100) at roughly one-twentieth of the token cost (~USD 4 vs. ~USD 80 per 1,000 chart questions).</p>
-      <p><a href="/chartsearchai/models/index.html#cloud-models">See cloud &amp; frontier scores →</a></p>
+      <p>Open-weight <strong>Gemma 4 31B</strong> matched leading commercial cloud models closely on clinical chart questions at roughly one-twentieth of the API cost.</p>
+      <p><a href="/chartsearchai/models/index.html#cloud-models">See cloud &amp; frontier rankings →</a></p>
     </article>
     <article class="cs-card">
       <span class="cs-badge amber">Clinical Preparation Matters</span>
       <h3>Context Beats Narrow Specialization</h3>
-      <p>Preparing the chart with active-prescription timelines and drug-interaction rules lifted local model scores by 4 to 8 points—and helped general models (<strong>Gemma 4 26B</strong>, 84.6) outperform medical-specialty <strong>MedGemma 2 26B</strong> (78.2).</p>
+      <p>Preparing the chart with active-prescription timelines and drug-interaction rules lifted answer quality across every tier&mdash;helping general models outperform medical-specialty <strong>MedGemma</strong> models.</p>
       <p><a href="/chartsearchai/models/index.html#real-examples">Read 3 side-by-side answer examples →</a></p>
     </article>
   </div>
@@ -125,7 +125,7 @@ OpenMRS keeps control of user permissions, audit logs, and patient record indexi
     <div class="cs-diagram-scroll" tabindex="0">
       <svg class="cs-diagram-svg" viewBox="0 0 960 300" role="img" aria-labelledby="cs-arch-title cs-arch-desc" xmlns="http://www.w3.org/2000/svg">
         <title id="cs-arch-title">OpenMRS ChartSearchAI modular architecture</title>
-        <desc id="cs-arch-desc">A clinician asks a question in the OpenMRS 3 frontend, which passes through the ChartSearchAI backend module for permissions and audit logging. Patient records come from the QueryStore index. Questions are answered either through the recommended OpenMRS AI Engine (adding timeline, terminology, WHO guideline, and drug-interaction checks) or the simpler built-in option, calling a language model on an offline clinic computer, hospital GPU server, or cloud API.</desc>
+        <desc id="cs-arch-desc">A clinician asks a question in the OpenMRS 3 frontend, which passes through the ChartSearchAI backend module for permissions and audit logging. Patient records come from the QueryStore index. Questions are answered either through the recommended OpenMRS AI Engine or the simpler built-in mode, calling a language model on an offline clinic computer, hospital GPU server, or cloud API.</desc>
         <defs>
           <marker id="cs-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M0,1 L9,5 L0,9 z" fill="#4b2e83" />
@@ -171,7 +171,7 @@ OpenMRS keeps control of user permissions, audit logs, and patient record indexi
 
         <rect x="512" y="172" width="224" height="78" rx="10" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5" />
         <text x="624" y="195" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6368">SIMPLER FALLBACK</text>
-        <text x="624" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">Built-In Option</text>
+        <text x="624" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">Built-In Mode</text>
         <text x="624" y="235" text-anchor="middle" font-size="12.5" fill="#5f6368">Single-prompt call inside OpenMRS</text>
 
         <line x1="736" y1="94" x2="774" y2="112" stroke="#4b2e83" stroke-width="2" marker-end="url(#cs-arrow)" />
@@ -179,8 +179,8 @@ OpenMRS keeps control of user permissions, audit logs, and patient record indexi
 
         <rect x="778" y="42" width="166" height="196" rx="12" fill="#ffffff" stroke="#202124" stroke-width="1.8" />
         <text x="861" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6368">MODEL HOSTING</text>
-        <text x="861" y="96" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">1. Offline Clinic PC</text>
-        <text x="861" y="114" text-anchor="middle" font-size="12" fill="#5f6368">64 GB Mac / workstation</text>
+        <text x="861" y="96" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">1. Local Workstation</text>
+        <text x="861" y="114" text-anchor="middle" font-size="12" fill="#5f6368">16–64 GB Mac / desktop</text>
         <line x1="798" y1="128" x2="924" y2="128" stroke="#e5e7eb" />
         <text x="861" y="150" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">2. Hospital Server</text>
         <text x="861" y="168" text-anchor="middle" font-size="12" fill="#5f6368">Local 16–24 GB+ GPU</text>
@@ -195,14 +195,14 @@ OpenMRS keeps control of user permissions, audit logs, and patient record indexi
 
 ## Deploy ChartSearchAI or Explore the Data {#deploy-and-explore}
 
-Step-by-step installation, Docker quickstart instructions, and OpenMRS repository links live on the **OpenMRS Wiki**, while this hub maintains the living model benchmarks, clinical test scenarios, and scoring methodology:
+Installation steps, Docker Compose quickstart commands, and repository links live on the **OpenMRS Wiki**, while this hub maintains the model benchmarks, clinical test scenarios, and scoring methodology.
 
 <!-- html:start -->
   <div class="cs-grid-2">
     <article class="cs-card featured">
       <span class="cs-badge">Implementation &amp; Setup</span>
       <h3>OpenMRS Wiki Guide</h3>
-      <p>Deployment options, three-step Docker Compose quickstart (<code>emr-3-ai-hub</code>), configuration settings, and links to all OpenMRS frontend, backend, and index repositories.</p>
+      <p>Deployment options, three-step Docker Compose quickstart, configuration settings, and links to all OpenMRS frontend, backend, and index repositories.</p>
       <p><a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Open the OpenMRS Wiki Implementation Guide ↗</a></p>
     </article>
     <article class="cs-card">
