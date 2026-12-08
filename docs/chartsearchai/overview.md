@@ -174,7 +174,7 @@ ChartSearchAI separates patient permissions and record indexing inside OpenMRS f
 <!-- html:end -->
 
 1. **Patient Chart Index (`openmrs-module-querystore`):** Keeps a fast, read-only summary of each patient's visits, lab observations, medication orders, allergies, and clinical notes ready to query without slowing down the live OpenMRS database.
-2. **Clinical Context & Safety (`openmrs-ai-engine`):** Before calling a language model, this companion service places events on an explicit date timeline, separates active prescriptions from finished courses, translates OpenMRS and CIEL concept names, and checks DDInter 2.0 drug interactions and WHO clinical guidelines. *(OpenMRS also includes a built-in Java option for basic setups, though adding the AI Engine raised clinical quality scores by 4 to 8 points across local models.)*
+2. **Clinical Context & Safety (`openmrs-ai-engine`):** Before calling a language model, this companion service places events on an explicit date timeline, separates active prescriptions from finished courses, translates OpenMRS and CIEL concept names, and adds drug-interaction checks (from the DDInter 2.0 database) and WHO clinical guidelines. *(OpenMRS also includes a built-in Java option for basic setups, though adding the AI Engine raised clinical quality scores by 4 to 8 points across local models.)*
 3. **Direct Links Back to the Chart:** Every clinical statement carries numbered links back to the exact OpenMRS record so clinicians can double-check facts immediately.
 4. **Fast Follow-Up Turns:** Reuses the patient's chart context across a conversation session so follow-up questions respond much faster than the initial turn.
 
@@ -189,7 +189,7 @@ Implementers can choose where the language model runs based on local privacy rul
 | **Cloud AI Service** | No local GPU hardware required | Requires cloud data agreement and policy approval | Open-weight **Gemma 4 31B** or **Qwen4 35B**, or commercial frontier models (**Gemini 4 Hydrogen**, **Claude Opus 5.5**) |
 
 > [!WARNING] Important Default Configuration Note (`4B` vs. `12B+` Models)
-> The standalone Java fallback in `openmrs-module-chartsearchai` currently lists `gemma-4-E4B` (a compact 4-billion-parameter model) as its default file path in `config.xml`. In our 34-scenario clinical tests, 4B models scored 59–63/100 and missed active medication interactions and dates. For multi-medication patient charts, configure **12B or larger open-weight models** with `openmrs-ai-engine`—see the [Model Selection & Ranked Benchmark Guide](models.md) for side-by-side examples and memory requirements.
+> The standalone Java fallback in `openmrs-module-chartsearchai` currently lists `gemma-4-E4B` (a compact 4-billion-parameter model) as its default file path in `config.xml`. In our 34-scenario clinical tests, Gemma 4 E4B scored 59–76/100 depending on setup and often missed the patient's own prescriptions and dates. For multi-medication patient charts, configure **12B or larger open-weight models** with `openmrs-ai-engine`—see the [Model Selection & Ranked Benchmark Guide](models.md) for side-by-side examples and memory requirements.
 
 ## Try It Locally with Docker {#quickstart}
 
@@ -213,4 +213,4 @@ docker compose up -d
 | **Patient Chart Index** | [openmrs/openmrs-module-querystore](https://github.com/openmrs/openmrs-module-querystore) | Read-only per-patient clinical record summary and search index |
 | **Docker Compose Stack** | [openmrs/openmrs-contrib-ansible-docker-compose (PR #81)](https://github.com/openmrs/openmrs-contrib-ansible-docker-compose/pull/81) | Ready-to-run OpenMRS 3 + ChartSearchAI + QueryStore + AI Engine environment |
 | **Clinical AI Engine** | [pmanko/openmrs-ai-engine](https://github.com/pmanko/openmrs-ai-engine) *(extracted from [med-agent-hub](https://github.com/pmanko/med-agent-hub))* | Companion Python service for active medication timelines, OpenMRS/CIEL terminology, WHO guidelines, and DDInter 2.0 drug-interaction checks |
-| **Clinical Benchmark Suite** | [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals) · [34 Test Questions](questions.md) | 34 synthetic clinical scenarios across 8 zero-PHI OpenMRS demo patients and reproducible model evaluation configs |
+| **Clinical Benchmark Suite** | [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals) · [34 Test Questions](questions.md) | 34 synthetic clinical scenarios across 8 synthetic OpenMRS demo patients (no real patient data) and reproducible model evaluation configs |

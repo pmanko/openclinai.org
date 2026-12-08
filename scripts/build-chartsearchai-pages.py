@@ -74,7 +74,7 @@ def render_inline(text: str) -> str:
     def repl_score(match: re.Match[str]) -> str:
         val_str = match.group(1)
         val = float(val_str)
-        band = "high" if val >= 84.5 else ("mid" if val >= 70.0 else "low")
+        band = "high" if val >= 84.5 else ("mid" if val >= 75.0 else "low")
         return stash(f'<span class="cs-score-pill {band}">{html.escape(val_str)} / 100</span>')
 
     text = re.sub(r"\*\*(\d+(?:\.\d+)?)\s*/\s*100\*\*", repl_score, text)

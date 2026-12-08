@@ -228,7 +228,7 @@
   </figure>
   <ol>
     <li><strong>Patient Chart Index (<code>openmrs-module-querystore</code>):</strong> Keeps a fast, read-only summary of each patient's visits, lab observations, medication orders, allergies, and clinical notes ready to query without slowing down the live OpenMRS database.</li>
-    <li><strong>Clinical Context &amp; Safety (<code>openmrs-ai-engine</code>):</strong> Before calling a language model, this companion service places events on an explicit date timeline, separates active prescriptions from finished courses, translates OpenMRS and CIEL concept names, and checks DDInter 2.0 drug interactions and WHO clinical guidelines. <em>(OpenMRS also includes a built-in Java option for basic setups, though adding the AI Engine raised clinical quality scores by 4 to 8 points across local models.)</em></li>
+    <li><strong>Clinical Context &amp; Safety (<code>openmrs-ai-engine</code>):</strong> Before calling a language model, this companion service places events on an explicit date timeline, separates active prescriptions from finished courses, translates OpenMRS and CIEL concept names, and adds drug-interaction checks (from the DDInter 2.0 database) and WHO clinical guidelines. <em>(OpenMRS also includes a built-in Java option for basic setups, though adding the AI Engine raised clinical quality scores by 4 to 8 points across local models.)</em></li>
     <li><strong>Direct Links Back to the Chart:</strong> Every clinical statement carries numbered links back to the exact OpenMRS record so clinicians can double-check facts immediately.</li>
     <li><strong>Fast Follow-Up Turns:</strong> Reuses the patient's chart context across a conversation session so follow-up questions respond much faster than the initial turn.</li>
   </ol>
@@ -250,7 +250,7 @@
   </div>
   <div class="cs-callout warning">
     <p class="cs-callout-title">Important Default Configuration Note (<code>4B</code> vs. <code>12B+</code> Models)</p>
-    <p>The standalone Java fallback in <code>openmrs-module-chartsearchai</code> currently lists <code>gemma-4-E4B</code> (a compact 4-billion-parameter model) as its default file path in <code>config.xml</code>. In our 34-scenario clinical tests, 4B models scored 59–63/100 and missed active medication interactions and dates. For multi-medication patient charts, configure <strong>12B or larger open-weight models</strong> with <code>openmrs-ai-engine</code>—see the <a href="/chartsearchai/models/index.html">Model Selection &amp; Ranked Benchmark Guide</a> for side-by-side examples and memory requirements.</p>
+    <p>The standalone Java fallback in <code>openmrs-module-chartsearchai</code> currently lists <code>gemma-4-E4B</code> (a compact 4-billion-parameter model) as its default file path in <code>config.xml</code>. In our 34-scenario clinical tests, Gemma 4 E4B scored 59–76/100 depending on setup and often missed the patient's own prescriptions and dates. For multi-medication patient charts, configure <strong>12B or larger open-weight models</strong> with <code>openmrs-ai-engine</code>—see the <a href="/chartsearchai/models/index.html">Model Selection &amp; Ranked Benchmark Guide</a> for side-by-side examples and memory requirements.</p>
   </div>
 </section>
 <section id="quickstart" class="cs-section page-width">
@@ -278,7 +278,7 @@
         <tr><th scope="row"><strong>Patient Chart Index</strong></th><td><a href="https://github.com/openmrs/openmrs-module-querystore">openmrs/openmrs-module-querystore</a></td><td>Read-only per-patient clinical record summary and search index</td></tr>
         <tr><th scope="row"><strong>Docker Compose Stack</strong></th><td><a href="https://github.com/openmrs/openmrs-contrib-ansible-docker-compose/pull/81">openmrs/openmrs-contrib-ansible-docker-compose (PR #81)</a></td><td>Ready-to-run OpenMRS 3 + ChartSearchAI + QueryStore + AI Engine environment</td></tr>
         <tr><th scope="row"><strong>Clinical AI Engine</strong></th><td><a href="https://github.com/pmanko/openmrs-ai-engine">pmanko/openmrs-ai-engine</a> <em>(extracted from <a href="https://github.com/pmanko/med-agent-hub">med-agent-hub</a>)</em></td><td>Companion Python service for active medication timelines, OpenMRS/CIEL terminology, WHO guidelines, and DDInter 2.0 drug-interaction checks</td></tr>
-        <tr><th scope="row"><strong>Clinical Benchmark Suite</strong></th><td><a href="https://github.com/pmanko/openmrs-chartsearchai-evals">pmanko/openmrs-chartsearchai-evals</a> · <a href="/chartsearchai/questions/index.html">34 Test Questions</a></td><td>34 synthetic clinical scenarios across 8 zero-PHI OpenMRS demo patients and reproducible model evaluation configs</td></tr>
+        <tr><th scope="row"><strong>Clinical Benchmark Suite</strong></th><td><a href="https://github.com/pmanko/openmrs-chartsearchai-evals">pmanko/openmrs-chartsearchai-evals</a> · <a href="/chartsearchai/questions/index.html">34 Test Questions</a></td><td>34 synthetic clinical scenarios across 8 synthetic OpenMRS demo patients (no real patient data) and reproducible model evaluation configs</td></tr>
       </tbody>
     </table>
   </div>

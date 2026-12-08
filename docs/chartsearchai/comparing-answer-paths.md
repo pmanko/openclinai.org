@@ -143,6 +143,9 @@ Every scenario cell (`model arm × clinical scenario`) is evaluated in two layer
 
 ## Reproducing Benchmarks or Testing a New Model {#reproduce}
 
+> [!WARNING] Packaging in progress
+> `openmrs-chartsearchai-evals` currently depends on `clinical-ai-validation-harness`, which is not yet published to PyPI, so the commands below only work on a machine that already has the harness installed. Contact the team to add a model until standalone packaging lands.
+
 The synthetic patient snapshots, 34 scenario definitions, and hardware arm manifests live in [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals) (`MPL-2.0` with Healthcare Disclaimer, zero OpenClinAI or real-patient coupling):
 
 ```bash
