@@ -35,10 +35,10 @@ ChartSearchAI runs directly inside the OpenMRS 3 patient chart panel and from th
       <p>Separates finished short courses from ongoing prescriptions, translates OpenMRS and CIEL terms, and adds drug-interaction checks (DDInter 2.0) and WHO guidelines.</p>
     </article>
     <article class="cs-card">
-      <span class="cs-badge amber">Missing Data Honesty</span>
-      <h3>Says &ldquo;Not Recorded&rdquo; Instead of Guessing</h3>
-      <p><em>&ldquo;What is this patient&rsquo;s blood type, and are potassium labs documented?&rdquo;</em></p>
-      <p>When tests, allergies, or history are absent from OpenMRS, ChartSearchAI states clearly what is not recorded rather than inventing values.</p>
+      <span class="cs-badge amber">Evaluated Goal</span>
+      <h3>Accurate Info or Safe Abstention</h3>
+      <p><em>&ldquo;Summarize recent visits, documented allergies, and overdue labs.&rdquo;</em></p>
+      <p>Aims to return cited facts when documented and abstain when records are missing&mdash;a goal we evaluate across models rather than assume.</p>
     </article>
   </div>
 <!-- html:end -->
