@@ -1,6 +1,6 @@
 ---
 title: The 34 synthetic clinical scenarios behind our benchmarks.
-meta_title: 34 Clinical Test Questions & Synthetic Cohort · OpenMRS ChartSearchAI · OpenClinAI
+meta_title: 34 Clinical Test Questions · OpenMRS AI (ai.openmrs.org Preview)
 description: Complete plain-English catalog of the 34 synthetic clinical test scenarios (65 clinician questions) and 8 synthetic OpenMRS demo patients used to evaluate ChartSearchAI.
 canonical: https://openclinai.org/chartsearchai/questions/
 nav_key: questions

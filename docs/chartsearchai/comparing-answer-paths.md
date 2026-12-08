@@ -1,6 +1,6 @@
 ---
 title: Architecture, answer paths, and evaluation methodology.
-meta_title: Architecture & Evaluation Methodology · OpenMRS ChartSearchAI · OpenClinAI
+meta_title: Architecture & Scoring Methodology · OpenMRS AI (ai.openmrs.org Preview)
 description: Technical comparison of ChartSearchAI's built-in Java provider with OpenMRS AI Engine (Med Agent Hub), our /100 blind dual-judge rubric, active-order DDI gating, and reproducible CLI workflow.
 canonical: https://openclinai.org/chartsearchai/comparing-answer-paths/
 nav_key: methodology

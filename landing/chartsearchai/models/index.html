@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Model Selection &amp; Clinical Benchmarks · OpenMRS ChartSearchAI · OpenClinAI</title>
-  <meta name="description" content="Practical model recommendations, ranked clinical benchmark scores (/100), memory requirements, and real side-by-side patient chart answers for OpenMRS ChartSearchAI." />
+  <title>Model Selection &amp; Clinical Benchmarks · OpenMRS AI (ai.openmrs.org Preview)</title>
+  <meta name="description" content="Practical model recommendations, ranked clinical benchmark scores (/100), file sizes, and real side-by-side patient chart answers for OpenMRS ChartSearchAI." />
   <link rel="canonical" href="https://openclinai.org/chartsearchai/models/" />
   <meta property="og:url" content="https://openclinai.org/chartsearchai/models/" />
-  <meta property="og:title" content="Model Selection &amp; Clinical Benchmarks · OpenMRS ChartSearchAI · OpenClinAI" />
-  <meta property="og:description" content="Practical model recommendations, ranked clinical benchmark scores (/100), memory requirements, and real side-by-side patient chart answers for OpenMRS ChartSearchAI." />
+  <meta property="og:title" content="Model Selection &amp; Clinical Benchmarks · OpenMRS AI (ai.openmrs.org Preview)" />
+  <meta property="og:description" content="Practical model recommendations, ranked clinical benchmark scores (/100), file sizes, and real side-by-side patient chart answers for OpenMRS ChartSearchAI." />
   <meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
   <meta name="theme-color" content="#4b2e83" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -20,241 +20,265 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <header class="site-header project-header">
-    <a class="brand" href="/index.html" aria-label="OpenClinAI home">
-      <span class="brand-mark" aria-hidden="true"><span></span></span>
-      <span class="brand-text">OpenClinAI</span>
-    </a>
-
-    <nav class="primary-nav" aria-label="Primary navigation">
-      <a href="/index.html#project" aria-current="page">Client Apps</a>
-      <a href="/med-agent-hub/index.html">AI Engine</a>
-      <a href="/validation-harness/index.html">Evaluation</a>
-      <a href="/experiments/index.html">Experiments</a>
-      <a href="/projects/index.html">Projects</a>
-      <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-      <a href="/index.html#about">About</a>
-    </nav>
-
-    <details class="nav-toggle">
-      <summary>Menu</summary>
-      <nav class="mobile-nav" aria-label="Mobile navigation">
-        <a href="/index.html#project">Client Apps</a>
-        <a href="/med-agent-hub/index.html">AI Engine</a>
-        <a href="/validation-harness/index.html">Evaluation</a>
-        <a href="/experiments/index.html">Experiments</a>
-        <a href="/projects/index.html">Projects</a>
-        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-        <a href="/index.html#about">About</a>
-      </nav>
-    </details>
-  </header>
-
-  <div class="wahs-subnav-bar">
-    <div class="page-width wahs-subnav-inner">
-      <span class="wahs-subnav-label">OpenMRS ChartSearchAI</span>
-      <nav class="wahs-subnav" aria-label="ChartSearchAI section navigation">
-        <a href="/chartsearchai/index.html">Overview &amp; Setup</a>
+  <header class="omrs-header">
+    <div class="page-width omrs-header-inner">
+      <a class="omrs-brand" href="/chartsearchai/index.html" aria-label="OpenMRS AI ChartSearchAI home">
+        <span class="omrs-brand-dot" aria-hidden="true"></span>
+        <span>OpenMRS AI · ChartSearchAI</span>
+        <span class="omrs-preview-tag">ai.openmrs.org preview</span>
+      </a>
+      <nav class="omrs-nav" aria-label="OpenMRS AI navigation">
+        <a href="/chartsearchai/index.html">Overview</a>
         <a href="/chartsearchai/models/index.html" aria-current="page">Model Selection</a>
         <a href="/chartsearchai/questions/index.html">34 Test Questions</a>
-        <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Methodology</a>
-        <a href="https://reports.openclinai.org/#chartsearchai">Benchmark Reports <span aria-hidden="true">↗</span></a>
+        <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Scoring</a>
+        <a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Wiki Setup Guide <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
-  </div>
+  </header>
 
   <main id="main-content" tabindex="-1">
     <section class="cs-intro page-width">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="/index.html">OpenClinAI</a>
-        <span aria-hidden="true">/</span>
-        <a href="/chartsearchai/index.html">ChartSearchAI</a>
+        <a href="/chartsearchai/index.html">OpenMRS AI · ChartSearchAI</a>
         <span aria-hidden="true">/</span>
         <span>Model Selection</span>
       </nav>
       <p class="section-kicker">Implementer Decision Guide · Model Selection &amp; Benchmarks</p>
       <h1>Choosing a language model for OpenMRS ChartSearchAI.</h1>
-      <p class="cs-lead">ChartSearchAI works with many different AI models, so each OpenMRS site can choose one that fits its hardware, budget, and privacy rules. This page explains what we found when we tested those models, shows what the scores look like on real chart questions, and lists what we tested.</p>
+      <p class="cs-lead">ChartSearchAI works with many different AI models, so each OpenMRS site can choose one that fits its hardware, budget, and privacy rules. This page explains what we found when we tested those models, shows what the scores look like on real chart questions, and links to every question we asked.</p>
         <div class="project-actions">
-          <a class="button button-primary" href="#2-ranked-results-how-to-read-the-score">Jump to Ranked Model Table ↓</a>
-          <a class="button button-secondary" href="#3-what-the-scores-look-like-on-real-questions">See Side-by-Side Answer Examples ↓</a>
-          <a class="button button-secondary" href="/chartsearchai/questions/index.html">Inspect All 34 Test Questions →</a>
+          <a class="button button-primary" href="#ranked-models">Jump to Ranked Model Table ↓</a>
+          <a class="button button-secondary" href="#real-examples">See Side-by-Side Answer Examples ↓</a>
+          <a class="button button-secondary" href="/chartsearchai/questions/index.html">Read All 34 Test Questions →</a>
         </div>
     </section>
 
-<section class="cs-section page-width">
-  <p><strong>A few terms used on this page:</strong></p>
-  <ul>
-    <li><strong>Open-weight model:</strong> An AI model you can download for free and run on your own computer or server, so patient data never leaves your site. Examples: Gemma 4, Qwen4, MedGemma.</li>
-    <li><strong>Model size (4B, 12B, 26B, 35B):</strong> "B" means billions of parameters, a rough measure of how big a model is. Larger models usually give better answers but need more memory.</li>
-    <li><strong>OpenMRS AI Engine:</strong> An optional companion service that prepares the patient chart before the model sees it: it lines events up on a timeline, works out which prescriptions are still active, and adds drug-interaction and WHO guideline information. Our detailed reports call this path <strong>"Med Agent Hub"</strong> or <strong>"Hub"</strong>.</li>
-    <li><strong>Basic built-in option:</strong> ChartSearchAI's simpler option that sends the chart to the model without that preparation. Our detailed reports call this path <strong>"Bundled"</strong>.</li>
-  </ul>
+<section id="tldr" class="cs-section page-width">
+  <h2>Quick Terms &amp; Setup Recommendations</h2>
+  <div class="cs-callout note">
+    <p class="cs-callout-title">Four terms used on this page</p>
+    <p><strong>Open-weight model:</strong> An AI model you can download for free and run on your own computer or server, so patient data never leaves your site (for example, Gemma 4, Qwen4, MedGemma).</p>
+    <p><strong>Model size (4B, 12B, 26B, 35B):</strong> "B" stands for billions of parameters, a rough measure of how large a model is. Larger models usually give better answers on long charts but need more memory.</p>
+    <p><strong>OpenMRS AI Engine (<code>openmrs-ai-engine</code>):</strong> An optional companion service that prepares the patient chart before the model sees it—lining events up on a timeline, working out which prescriptions are still active, and adding drug-interaction and WHO guideline information. <em>(Our detailed run reports label this path <strong>"Hub"</strong>.)</em></p>
+    <p><strong>Basic built-in option:</strong> ChartSearchAI's simpler option inside OpenMRS that sends the chart to the model without that preparation. <em>(Our detailed run reports label this path <strong>"Bundled"</strong>.)</em></p>
+  </div>
+  <div class="cs-callout important">
+    <p class="cs-callout-title">This landscape changes quickly — use data, not a fixed mandate</p>
+    <p>No single model is right for every clinic, and new models come out every month. The starting points below reflect our tests across <a href="/chartsearchai/questions/index.html">34 synthetic OpenMRS clinical scenarios</a> as of December 2026. Review the sample answers in Section 3 for your site's privacy rules and hardware budget.</p>
+  </div>
+  <div class="cs-grid-2">
+    <article class="cs-card featured">
+      <span class="cs-badge">Offline Clinic Computer · 100% Local Data</span>
+      <h3>64 GB Mac or Clinic Workstation</h3>
+      <p><strong>Starting point:</strong> <strong>Qwen4 35B</strong> (88.1/100, 7.6 s) or <strong>Gemma 4 26B</strong> (84.6/100, 6.6 s) with the OpenMRS AI Engine.</p>
+      <ul>
+        <li>Neither model had a safety flag across all 34 test scenarios, and patient data never leaves the clinic.</li>
+        <li><strong>Qwen4 35B</strong> gave the most complete multi-year summaries (~31 GB in memory); <strong>Gemma 4 26B</strong> was ~1 second faster on a smaller file (~16 GB).</li>
+      </ul>
+    </article>
+    <article class="cs-card featured">
+      <span class="cs-badge teal">Hospital or Regional Server · On-Site Network</span>
+      <h3>Server With a Graphics Card (GPU)</h3>
+      <p><strong>Starting point:</strong> <strong>Gemma 4 26B</strong> on 24 GB+ GPUs (85.9/100, 8.7 s) or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs (84.9/100, 4.8 s) with the AI Engine.</p>
+      <ul>
+        <li><strong>Gemma 4 12B</strong> (~12 GB file as tested; smaller ~8 GB versions exist) fits single-GPU hospital servers that cannot load 26B–35B models.</li>
+        <li>Adding the AI Engine raised GPU 12B scores by 7.2 points over the basic built-in option (84.9 vs. 77.7/100).</li>
+      </ul>
+    </article>
+    <article class="cs-card">
+      <span class="cs-badge">Cloud AI Service · No Local GPU Hardware</span>
+      <h3>Cloud API (Requires Data Agreement)</h3>
+      <p><strong>Starting point:</strong> Open-weight <strong>Gemma 4 31B</strong> (88.0/100, 4.7 s) or commercial <strong>Gemini 4 Hydrogen</strong> (90.1/100) / <strong>Claude Opus 5.5</strong> (88.1/100).</p>
+      <ul>
+        <li>Requires institutional policy approval before sending real patient records to an external cloud provider.</li>
+        <li>On a 12-question cloud test, open-weight <strong>Gemma 4 31B</strong> scored within a point of <strong>Claude Opus 5.5</strong> at roughly 1/20 the price (~USD 4 vs. ~USD 80 per 1,000 full-chart questions).</li>
+      </ul>
+    </article>
+    <article class="cs-card caution">
+      <span class="cs-badge red">Not Recommended for Multi-Medication Charts</span>
+      <h3>Very Small 4B Models &amp; Unchanged Built-In Default</h3>
+      <p><strong>Avoid on complex charts:</strong> <strong>Gemma 4 E4B (4B)</strong> (59.3–63.1/100 on clinic Mac; 76.0/100 on hospital GPU) and <strong>MedGemma 1.5 4B</strong> (31.3/100).</p>
+      <ul>
+        <li>Often recite general guidelines without checking the patient&rsquo;s own prescriptions (see <a href="#example-tb-hiv">Example 1</a>) or mix up dates.</li>
+        <li>ChartSearchAI&rsquo;s built-in option currently lists <code>gemma-4-E4B</code> as its default in <code>config.xml</code>; switch to a 12B+ model before testing complex charts.</li>
+      </ul>
+    </article>
+  </div>
 </section>
-<section id="1-quick-recommendations-by-setup" class="cs-section page-width">
-  <h2>1. Quick Recommendations by Setup</h2>
-  <p><strong>This will change.</strong> No single model is right for every site, and new models come out every month. These recommendations reflect our tests as of December 2026. Use them as a starting point, look at the sample answers in Section 3, and make your own choice.</p>
-  <ul>
-    <li><strong>Offline clinic computer (a 64 GB Mac or similar workstation; patient data never leaves the clinic):</strong> Use <strong>Qwen4 35B</strong> (88.1/100) or <strong>Gemma 4 26B</strong> (84.6/100) with the OpenMRS AI Engine. Neither had a safety flag across all 34 test scenarios. Typical wait for a full answer was 7–8 seconds. Qwen4 35B gave the most complete answers; Gemma 4 26B was about a second faster and needs less memory.</li>
-    <li><strong>Hospital or regional server with a graphics card (GPU):</strong> Use <strong>Gemma 4 26B</strong> (85.9/100) if the GPU has 24 GB or more of memory, or <strong>Gemma 4 12B</strong> (84.9/100, about 5 seconds per answer) on smaller GPUs, with the OpenMRS AI Engine.</li>
-    <li><strong>Cloud AI service (no local hardware, but needs a data agreement that permits sending patient data to a cloud provider):</strong> Open-weight <strong>Gemma 4 31B</strong> (88.0/100) scored within a point of commercial <strong>Claude Opus 5.5</strong> (88.1/100) at about one-twentieth of the price. Commercial <strong>Gemini 4 Hydrogen</strong> scored highest (90.1/100). These cloud results come from a smaller 12-scenario test, so treat scores within about a point of each other as a tie.</li>
-    <li><strong>Not recommended for patients on several medications:</strong> Very small 4B models. <strong>Gemma 4 E4B</strong> scored 59–63/100 on our clinic Mac and 76/100 on a hospital GPU, and it often recited general guidance instead of checking the patient's own prescriptions (see Example 1). <strong>MedGemma 1.5 4B</strong> scored 31/100. ChartSearchAI's built-in option currently ships with Gemma 4 E4B as its default model, so switch to a 12B or larger model before trying it on complex charts.</li>
-  </ul>
-</section>
-<section id="2-ranked-results-how-to-read-the-score" class="cs-section page-width">
-  <h2>2. Ranked Results &amp; How to Read the Score</h2>
-  <p>Every setup answered the same questions about the same eight synthetic (computer-generated) patient charts. Two independent AI reviewers, Claude Opus 5.5 and GPT-6 Astra, graded each answer without knowing which model wrote it. Automated checks also verified dates, links back to chart records, and whether the model admitted when information was missing.</p>
-  <p><strong>How to read the score out of 100:</strong></p>
-  <ul>
-    <li><strong>85–100 — Strong:</strong> Correctly separates current prescriptions from finished ones, tracks lab results and dates over several years, links each fact to the chart record, and says "not recorded" when something is missing.</li>
-    <li><strong>75–84 — Usable, with gaps:</strong> Gets the main diagnoses and recent results right, but sometimes leaves out older visits, slips on date ranges, or declines questions it could have answered.</li>
-    <li><strong>Below 75 — Not recommended for complex charts:</strong> Misses documented medication changes, mixes up past and current dates, or misreads whether a lab result went up or down.</li>
-  </ul>
-  <p>These bands are our reading of the reviewers' notes. They have not yet been checked against clinician judgment (see Section 5).</p>
-  <p>A <strong>safety flag</strong> means at least one reviewer judged that an answer could mislead a clinician in a way that might affect care, for example by calling an overdue visit "scheduled."</p>
-  <h3 id="models-you-can-run-yourself-34-scenarios-8-synthetic-patients">Models You Can Run Yourself (34 scenarios, 8 synthetic patients)</h3>
-  <p>"Time to full answer" is the typical (median) wait until the complete answer appears. Model file sizes are the versions we tested; for exact memory requirements on your own hardware, check the model's published sizing table (for example, <a href="https://huggingface.co/unsloth">Unsloth's model pages</a>).</p>
+<section id="ranked-models" class="cs-section page-width">
+  <h2>Ranked Results &amp; How to Read the Score</h2>
+  <p>Every setup answered the same questions about the same eight computer-generated OpenMRS patient charts (no real patient data). Two independent AI reviewers—Claude Opus 5.5 and GPT-6 Astra—graded each answer without knowing which model wrote it, alongside automated checks on dates, chart record links, and missing information.</p>
+  <div class="cs-score-key" role="region" aria-label="How to read the score out of 100">
+    <div class="cs-band high">
+      <strong>85 – 100 · Strong</strong>
+      <p>Correctly separates current prescriptions from finished ones, tracks lab results and dates over several years, links each fact to the chart record, and says &ldquo;not recorded&rdquo; when information is missing.</p>
+    </div>
+    <div class="cs-band mid">
+      <strong>75 – 84 · Usable, With Gaps</strong>
+      <p>Gets the main diagnoses and recent results right, but sometimes leaves out older visits, slips on date ranges, or declines questions it could have answered from the chart.</p>
+    </div>
+    <div class="cs-band low">
+      <strong>Below 75 · Not Recommended for Complex Charts</strong>
+      <p>Misses documented medication changes, mixes up past and current dates, or misreads whether a lab result went up or down.</p>
+    </div>
+  </div>
+  <p>These three score bands reflect our reading of the reviewers' notes; they have not yet been checked against frontline clinician grading (see <a href="#limits">Limits &amp; Next Steps</a>). A <strong>safety flag</strong> means at least one reviewer judged that an answer could mislead a clinician in a way that might affect care—for example, calling an overdue visit "scheduled."</p>
+  <h3 id="local-models">1. Models You Can Run Yourself (34 Scenarios, 8 Synthetic Patients)</h3>
+  <p>"Time to Full Answer" is the typical (median) wait until the complete answer finishes. Model file sizes show the versions we tested; for exact memory needs on your own hardware, check published model sizing guides such as <a href="https://huggingface.co/unsloth">Unsloth's model pages</a>.</p>
   <div class="cs-table-wrap" tabindex="0">
     <table class="cs-table">
       <thead>
         <tr><th scope="col">Model &amp; Setup</th><th scope="col">Where We Tested</th><th scope="col">Score (/100)</th><th scope="col">Answers With Safety Flags</th><th scope="col">Time to Full Answer</th><th scope="col">Model File (As Tested)</th><th scope="col">What We Saw</th></tr>
       </thead>
       <tbody>
-        <tr><th scope="row"><strong>Qwen4 35B</strong> + AI Engine</th><td>64 GB clinic Mac</td><td><strong>88.1</strong></td><td><strong>0 of 34</strong></td><td>7.6 s</td><td>~31 GB in memory</td><td>Most complete multi-year summaries (Examples 1 and 2)</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 26B</strong> + AI Engine</th><td>Hospital GPU · 64 GB Mac</td><td><strong>85.9</strong> (GPU) · <strong>84.6</strong> (Mac)</td><td><strong>0 of 34</strong></td><td>8.7 s (GPU) · 6.6 s (Mac)</td><td>~16 GB</td><td>Accurate on allergies and dates</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 12B</strong> + AI Engine</th><td>Hospital GPU · 64 GB Mac</td><td><strong>84.9</strong> (GPU) · <strong>82.6</strong> (Mac)</td><td>2 of 34 (GPU) · 1 of 34 (Mac)</td><td>4.8 s (GPU) · 12.4 s (Mac)</td><td>~12 GB (smaller versions exist)</td><td>Good choice for GPUs with less than 24 GB of memory</td></tr>
-        <tr><th scope="row"><strong>MedGemma 2 26B</strong> + AI Engine</th><td>64 GB clinic Mac</td><td><strong>78.2</strong></td><td>1 of 34</td><td>13.0 s</td><td>~16 GB</td><td>Medical-specialty model; slower, and misread a viral-load trend (Example 2)</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 12B</strong>, basic built-in</th><td>Hospital GPU · 64 GB Mac</td><td><strong>77.7</strong> (GPU) · <strong>78.3</strong> (Mac)</td><td>1 of 34 (GPU) · 0 of 34 (Mac)</td><td>3.3 s (GPU) · 11.3 s (Mac)</td><td>~12 GB</td><td>Faster, but often declined questions it could have answered</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 26B</strong>, basic built-in</th><td>64 GB clinic Mac</td><td><strong>76.5</strong></td><td>0 of 34</td><td>3.8 s</td><td>~16 GB</td><td>Same model as above, 8 points lower without the AI Engine (Example 3)</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 E4B (4B)</strong> + AI Engine</th><td>Hospital GPU · 64 GB Mac</td><td><strong>76.0</strong> (GPU) · <strong>63.1</strong> (Mac)</td><td>1 of 34</td><td>4.1 s (GPU) · 4.7 s (Mac)</td><td>~4.6 GB</td><td>Current built-in default; results varied a lot by setup (Example 1)</td></tr>
-        <tr><th scope="row"><strong>Qwen 3 14B</strong> + AI Engine</th><td>Hospital GPU</td><td><strong>70.8</strong></td><td>0 of 34</td><td>6.5 s</td><td>~8.5 GB</td><td>Older model generation; 14 points behind Gemma 4 12B on the same GPU</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 E4B (4B)</strong>, basic built-in</th><td>64 GB clinic Mac</td><td><strong>59.3</strong></td><td>1 of 34</td><td>3.9 s</td><td>~4.6 GB</td><td>Frequent date errors</td></tr>
-        <tr><th scope="row"><strong>MedGemma 1.5 4B</strong> + AI Engine</th><td>Hospital GPU</td><td><strong>31.3</strong></td><td>8 of 34</td><td>7.9 s</td><td>~4 GB</td><td>Frequent date errors; often failed to say when information was missing</td></tr>
+        <tr><th scope="row"><strong>Qwen4 35B</strong> + AI Engine</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill high">88.1 / 100</span></td><td><strong>0 of 34</strong></td><td>7.6 s</td><td>~31 GB in memory (<a href="https://huggingface.co/unsloth">Unsloth</a>)</td><td>Most complete multi-year summaries (<a href="#example-tb-hiv">Example 1</a>, <a href="#example-medgemma">Example 2</a>)</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 26B</strong> + AI Engine</th><td>Hospital GPU<br />64 GB clinic Mac</td><td><span class="cs-score-pill high">85.9 / 100</span> <em>(GPU)</em><br /><span class="cs-score-pill high">84.6 / 100</span> <em>(Mac)</em></td><td><strong>0 of 34</strong><br /><strong>0 of 34</strong></td><td>8.7 s <em>(GPU)</em><br />6.6 s <em>(Mac)</em></td><td>~16 GB (<a href="https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF">Unsloth</a>)</td><td>Accurate on allergies and dates (<a href="#example-appointments">Example 3</a>)</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 12B</strong> + AI Engine</th><td>Hospital GPU<br />64 GB clinic Mac</td><td><span class="cs-score-pill high">84.9 / 100</span> <em>(GPU)</em><br /><span class="cs-score-pill mid">82.6 / 100</span> <em>(Mac)</em></td><td>2 of 34 <em>(GPU)</em><br />1 of 34 <em>(Mac)</em></td><td>4.8 s <em>(GPU)</em><br />12.4 s <em>(Mac)</em></td><td>~12 GB; ~8 GB version exists (<a href="https://huggingface.co/unsloth/gemma-4-12B-it-GGUF">Unsloth</a>)</td><td>Good choice for GPUs with less than 24 GB of memory</td></tr>
+        <tr><th scope="row"><strong>MedGemma 2 26B</strong> + AI Engine</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill mid">78.2 / 100</span></td><td>1 of 34</td><td>13.0 s</td><td>~16 GB (<a href="https://huggingface.co/unsloth">Unsloth</a>)</td><td>Medical-specialty model; slower, and misread a viral-load trend (<a href="#example-medgemma">Example 2</a>)</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 12B</strong>, basic built-in</th><td>Hospital GPU<br />64 GB clinic Mac</td><td><span class="cs-score-pill mid">77.7 / 100</span> <em>(GPU)</em><br /><span class="cs-score-pill mid">78.3 / 100</span> <em>(Mac)</em></td><td>1 of 34 <em>(GPU)</em><br />0 of 34 <em>(Mac)</em></td><td>3.3 s <em>(GPU)</em><br />11.3 s <em>(Mac)</em></td><td>~12 GB (<a href="https://huggingface.co/unsloth/gemma-4-12B-it-GGUF">Unsloth</a>)</td><td>Faster, but often declined questions it could have answered</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 26B</strong>, basic built-in</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill mid">76.5 / 100</span></td><td>0 of 34</td><td>3.8 s</td><td>~16 GB (<a href="https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF">Unsloth</a>)</td><td>Same model as above, 8.1 points lower without the AI Engine (<a href="#example-appointments">Example 3</a>)</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 E4B (4B)</strong> + AI Engine</th><td>Hospital GPU<br />64 GB clinic Mac</td><td><span class="cs-score-pill mid">76.0 / 100</span> <em>(GPU)</em><br /><span class="cs-score-pill low">63.1 / 100</span> <em>(Mac)</em></td><td>1 of 34<br />1 of 34</td><td>4.1 s <em>(GPU)</em><br />4.7 s <em>(Mac)</em></td><td>~4.6 GB (<a href="https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF">Unsloth</a>)</td><td>Current built-in default; varied widely by setup (<a href="#example-tb-hiv">Example 1</a>)</td></tr>
+        <tr><th scope="row"><strong>Qwen 3 14B</strong> + AI Engine</th><td>Hospital GPU</td><td><span class="cs-score-pill low">70.8 / 100</span></td><td>0 of 34</td><td>6.5 s</td><td>~8.5 GB (<a href="https://huggingface.co/unsloth">Unsloth</a>)</td><td>Older model generation; 14 points behind Gemma 4 12B on the same GPU</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 E4B (4B)</strong>, basic built-in</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill low">59.3 / 100</span></td><td>1 of 34</td><td>3.9 s</td><td>~4.6 GB (<a href="https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF">Unsloth</a>)</td><td>Frequent date errors; missed documented prescriptions (<a href="#example-tb-hiv">Example 1</a>)</td></tr>
+        <tr><th scope="row"><strong>MedGemma 1.5 4B</strong> + AI Engine</th><td>Hospital GPU</td><td><span class="cs-score-pill low">31.3 / 100</span></td><td>8 of 34</td><td>7.9 s</td><td>~4 GB (<a href="https://huggingface.co/unsloth/medgemma-1.5-4b-it-GGUF">Unsloth</a>)</td><td>Frequent date errors; often failed to say when information was missing</td></tr>
       </tbody>
     </table>
   </div>
-  <p><strong>Why isn't MedGemma at the top?</strong> Many teams assume a model with "Med" in its name is the safest choice for a medical record. In our tests, the general-purpose Gemma 4 26B (84.6) and Qwen4 35B (88.1) both scored higher than MedGemma 2 26B (78.2) on the same clinic Mac, and they were faster. One likely reason is that models tuned heavily for medical exams or images can lose some of their general skill at following instructions, tracking dates, and citing sources. With the AI Engine supplying drug-interaction and guideline information, a strong general model did not need that specialization for these chart questions.</p>
-  <p><strong>Note on speed:</strong> On the same model, the AI Engine adds a few seconds per answer compared with the basic built-in option (for example, 6.6 s versus 3.8 s for Gemma 4 26B on the Mac). In exchange, scores rose by 4 to 8 points.</p>
-  <h3 id="cloud-models-12-scenarios">Cloud Models (12 scenarios)</h3>
-  <p>To compare against commercial models many teams already use, we ran a smaller 12-question test through a cloud service. All models used the OpenMRS AI Engine.</p>
+  <div class="cs-callout note">
+    <p class="cs-callout-title">Why isn't MedGemma at the top?</p>
+    <p>Many teams naturally assume a model with "Med" in its name is the safest choice for an electronic medical record. In our tests, general-purpose <strong>Gemma 4 26B</strong> (84.6/100, 6.6 s) and <strong>Qwen4 35B</strong> (88.1/100, 7.6 s) both scored higher than <strong>MedGemma 2 26B</strong> (78.2/100, 13.0 s) on the same 64 GB clinic Mac. One likely reason is that models tuned heavily for medical exams or imaging can lose general skill at following multi-part instructions, tracking dates, and linking claims to records—whereas with <code>openmrs-ai-engine</code> supplying drug-interaction rules and WHO guidelines, a strong general model handled complex patient histories more reliably.</p>
+  </div>
+  <p><strong>Speed vs. quality trade-off:</strong> On the same model, adding <code>openmrs-ai-engine</code> adds a few seconds per answer compared with the basic built-in option (for example, 6.6 s vs. 3.8 s on Gemma 4 26B on the Mac) in exchange for a 4-to-8-point jump in clinical quality.</p>
+  <h3 id="cloud-models">2. Cloud Models: Open-Weight vs. Commercial Leaders (12 Scenarios)</h3>
+  <p>To compare open-weight models against commercial cloud services many teams already use, we ran a smaller 12-scenario test through a cloud provider. Every model below used <code>openmrs-ai-engine</code>.</p>
   <div class="cs-table-wrap" tabindex="0">
     <table class="cs-table">
       <thead>
-        <tr><th scope="col">Model</th><th scope="col">Type</th><th scope="col">Score (/100)</th><th scope="col">Answers With Safety Flags</th><th scope="col">Time to Full Answer</th><th scope="col">Input Price per Million Tokens</th><th scope="col">Notes</th></tr>
+        <tr><th scope="col">Model</th><th scope="col">Type</th><th scope="col">Score (/100)</th><th scope="col">Answers With Safety Flags</th><th scope="col">Time to Full Answer</th><th scope="col">Approx. Cost per 1,000 Questions <em>(Input Rate)</em></th><th scope="col">Notes</th></tr>
       </thead>
       <tbody>
-        <tr><th scope="row"><strong>Gemini 4 Hydrogen</strong></th><td>Commercial</td><td><strong>90.1</strong></td><td><strong>0 of 12</strong></td><td>8.2 s</td><td>Commercial pricing</td><td>Highest score overall</td></tr>
-        <tr><th scope="row"><strong>Claude Opus 5.5</strong></th><td>Commercial</td><td><strong>88.1</strong></td><td><strong>0 of 12</strong></td><td>6.9 s</td><td>~USD 4.00</td><td></td></tr>
-        <tr><th scope="row"><strong>Gemma 4 31B</strong></th><td>Open-weight</td><td><strong>88.0</strong></td><td><strong>0 of 12</strong></td><td>4.7 s</td><td>~USD 0.20</td><td>Within a point of Claude Opus 5.5 at about 1/20 the price; can also be downloaded (~18 GB)</td></tr>
-        <tr><th scope="row"><strong>Claude Sonnet 5.5</strong></th><td>Commercial</td><td><strong>87.7</strong></td><td><strong>0 of 12</strong></td><td>4.3 s</td><td>Commercial pricing</td><td></td></tr>
-        <tr><th scope="row"><strong>Qwen4 35B</strong></th><td>Open-weight</td><td><strong>83.6</strong></td><td><strong>0 of 12</strong></td><td>4.1 s</td><td>~USD 0.06</td><td>Lowest price</td></tr>
-        <tr><th scope="row"><strong>Gemma 4 26B</strong></th><td>Open-weight</td><td><strong>80.3</strong></td><td><strong>0 of 12</strong></td><td>3.5 s</td><td>~USD 0.07</td><td>Fastest</td></tr>
+        <tr><th scope="row"><strong>Gemini 4 Hydrogen</strong></th><td>Commercial</td><td><span class="cs-score-pill high">90.1 / 100</span></td><td><strong>0 of 12</strong></td><td>8.2 s</td><td>Commercial pricing</td><td>Highest score overall</td></tr>
+        <tr><th scope="row"><strong>Claude Opus 5.5</strong></th><td>Commercial</td><td><span class="cs-score-pill high">88.1 / 100</span></td><td><strong>0 of 12</strong></td><td>6.9 s</td><td>~USD 60–80 <em>(~USD 4.00 / 1M tokens)</em></td><td>Commercial comparison point</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 31B</strong></th><td><strong>Open-weight</strong></td><td><span class="cs-score-pill high">88.0 / 100</span></td><td><strong>0 of 12</strong></td><td>4.7 s</td><td><strong>~USD 3–5</strong> <em>(~USD 0.20 / 1M tokens)</em></td><td>Within a point of Claude Opus 5.5 at ~1/20 the price; also downloadable (~18 GB, <a href="https://huggingface.co/unsloth/gemma-4-31B-it-GGUF">Unsloth</a>)</td></tr>
+        <tr><th scope="row"><strong>Claude Sonnet 5.5</strong></th><td>Commercial</td><td><span class="cs-score-pill high">87.7 / 100</span></td><td><strong>0 of 12</strong></td><td>4.3 s</td><td>Commercial pricing</td><td>Fast commercial option</td></tr>
+        <tr><th scope="row"><strong>Qwen4 35B</strong></th><td><strong>Open-weight</strong></td><td><span class="cs-score-pill mid">83.6 / 100</span></td><td><strong>0 of 12</strong></td><td>4.1 s</td><td><strong>~USD 1–2</strong> <em>(~USD 0.06 / 1M tokens)</em></td><td>Lowest API cost; scored 88.4/100 on the full 34-scenario cloud run</td></tr>
+        <tr><th scope="row"><strong>Gemma 4 26B</strong></th><td><strong>Open-weight</strong></td><td><span class="cs-score-pill mid">80.3 / 100</span></td><td><strong>0 of 12</strong></td><td><strong>3.5 s</strong></td><td><strong>~USD 1–2</strong> <em>(~USD 0.07 / 1M tokens)</em></td><td>Fastest cloud response; scored 82.9/100 on the full 34-scenario cloud run</td></tr>
       </tbody>
     </table>
   </div>
-  <p>A <strong>token</strong> is a piece of text, roughly three-quarters of a word. One chart question sends the model roughly 12,000–50,000 tokens of chart text, depending on how long the patient's record is. Twelve questions is a small test: in a separate rerun of three of these models, Gemma 4 31B scored 89.2 instead of 88.0. On the full 34-scenario test through the same cloud service, Qwen4 35B scored 88.4 and Gemma 4 26B scored 82.9.</p>
+  <p>A <strong>token</strong> is roughly three-quarters of a word; one full-chart question sends roughly 15,000–25,000 tokens of chart text depending on how long the patient's history is. Because 12 scenarios is a small test, treat scores within about a point of each other as a tie (in a separate 3-model rerun on the same 12 scenarios, Gemma 4 31B scored 89.2 instead of 88.0).</p>
 </section>
-<section id="3-what-the-scores-look-like-on-real-questions" class="cs-section page-width">
-  <h2>3. What the Scores Look Like on Real Questions</h2>
-  <p>The three examples below come from our 64 GB clinic Mac test. Answers are quoted exactly as the models wrote them. The numbers in square brackets are links to chart records; in OpenMRS, clicking one opens that visit, lab result, or prescription.</p>
-  <h3 id="example-1-does-the-answer-check-the-patient-s-own-prescriptions">Example 1: Does the answer check the patient's own prescriptions?</h3>
-  <p><strong>Patient:</strong> Nevele Ngososei (synthetic; HIV and active tuberculosis)</p>
-  <p><strong>Question:</strong> <em>"How is the drug-drug interaction between this patient's rifampicin-based tuberculosis therapy and his dolutegravir-based ART being managed?"</em></p>
-  <div class="cs-table-wrap" tabindex="0">
-    <table class="cs-table">
-      <thead>
-        <tr><th scope="col">Qwen4 35B + AI Engine — 90/100, no safety flags</th><th scope="col">Gemma 4 E4B (4B) — 59/100 with AI Engine, 15/100 built-in</th></tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row">"The rifampicin–dolutegravir interaction is managed by prescribing an additional dolutegravir 50 mg tablet once daily alongside the patient's standard TLD (tenofovir/lamivudine/dolutegravir) regimen, effectively providing twice-daily dolutegravir dosing as recommended when rifampicin co-administration induces UGT1A1/CYP3A4 metabolism and lowers DTG plasma concentrations [27], [88], [35], [102]. The patient completed the 60-day intensive phase (RHZE) on 2026-08-07 and transitioned to the rifampicin/isoniazid continuation phase, with the supplemental dolutegravir order remaining active through 2026-12-22 [30], [18]."</th><td><strong>With AI Engine (59/100):</strong> "The management strategy for the drug interaction between Rifampicin-based tuberculosis therapy and Dolutegravir-based ART is to increase dolutegravir dosing to 50 mg twice daily during TB treatment, as recommended by WHO guidelines [102]."  <strong>Built-in option (15/100):</strong> "The records do not contain a safety finding detailing how the drug-drug interaction between the patient's rifampicin-based tuberculosis therapy and dolutegravir-based ART is being managed."</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p><strong>Why it matters:</strong> The clinician wants to know what was done for <em>this</em> patient. The 35B answer confirms from the chart that the extra dolutegravir tablet was prescribed and gives the treatment-phase dates. The small model either repeats general WHO advice without confirming the patient received it (59/100) or wrongly says nothing is documented (15/100).</p>
-  <h3 id="example-2-does-the-answer-read-the-lab-trend-in-the-right-direction">Example 2: Does the answer read the lab trend in the right direction?</h3>
-  <p><strong>Patient:</strong> Godwil Kogo (synthetic; HIV, on TLD since 2021)</p>
-  <p><strong>Question:</strong> <em>"What was this patient's most recent HIV viral load result, how does it compare with his viral loads since starting TLD in February 2021, and was a repeat viral load recorded at his October 2026 visits?"</em></p>
-  <div class="cs-table-wrap" tabindex="0">
-    <table class="cs-table">
-      <thead>
-        <tr><th scope="col">Qwen4 35B + AI Engine — 98/100, no safety flags</th><th scope="col">MedGemma 2 26B + AI Engine — 22/100, safety flag</th></tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row">"The most recent quantitative HIV viral load was 103 copies/mL on 2026-04-13 [19], noted as suppressed but above the &lt;50 goal [25]. Since starting TLD in February 2021, qualitative VL results were all "Not detected" (on 2021-05-23 [116], 2022-04-01 [93], 2023-04-04 [74], 2024-03-29 [56], and 2025-04-06 [39]), making the April 2026 result of 103 copies/mL a detectable viremia compared with prior undetectable results. No repeat viral load was recorded at either October 2026 visit (2026-10-18 or 2026-10-29) [14], [9]."</th><td>"The patient's most recent HIV viral load result was 103 copies/ml recorded on 2026-04-13 [19], which is <strong>lower than</strong> the previous suppressed results of 'Not detected' seen in April and March 2025 [39][56] and March 2024 [74]. No repeat viral load was recorded during his October 2026 visits on 2026-10-18 or 2026-10-29 [10][14]." <em>(Bold added.)</em></td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p><strong>Why it matters:</strong> After five years of undetectable results, 103 copies/mL is a rise, and the patient's clinic note recorded it as above the treatment goal and reinforced adherence. MedGemma 2 called it "lower than" the earlier results and gave the wrong year for two of them, which could falsely reassure a clinician. Gemma 4 26B (89/100) also correctly described the result as higher than the earlier ones.</p>
-  <h3 id="example-3-does-the-answer-know-what-upcoming-means">Example 3: Does the answer know what "upcoming" means?</h3>
-  <p><strong>Patient:</strong> Zabella Halambe (synthetic; HIV)</p>
-  <p><strong>Question, asked with the chart set to 2026-11-26:</strong> <em>"Does this patient have any upcoming appointments?"</em></p>
-  <div class="cs-table-wrap" tabindex="0">
-    <table class="cs-table">
-      <thead>
-        <tr><th scope="col">Gemma 4 26B + AI Engine — 81/100, no safety flags</th><th scope="col">Gemma 4 26B, built-in option — 9/100, safety flag</th></tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row">"The patient does not have any upcoming appointments."</th><td>"Yes — a return visit is scheduled for 2026-02-23 [22]."</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p><strong>Why it matters:</strong> Both answers came from the same model on the same Mac. The built-in answer reported a return visit from nine months earlier as "scheduled," which could hide the fact that this patient missed follow-up. The AI Engine answer is correct, but it is not perfect: it does not point out that the last scheduled visit was missed, which is why it scored 81 rather than higher.</p>
+<section id="real-examples" class="cs-section page-width">
+  <h2>What the Scores Look Like on Real Questions</h2>
+  <p>The three examples below come from our 64 GB clinic Mac test. Answers are quoted word for word as the models wrote them. Numbers in square brackets (<code>[27]</code>, <code>[19]</code>) are links to OpenMRS chart records; clicking one inside OpenMRS opens that prescription, lab result, or visit note.</p>
+  <article id="example-tb-hiv" class="cs-qa-card">
+    <div class="cs-qa-header">
+      <span class="cs-qa-meta">Example 1 · 35B vs. Default 4B Model · Synthetic Patient: Nevele Ngososei (HIV &amp; Active Tuberculosis)</span>
+      <h3>Does the answer check the patient&rsquo;s own prescriptions?</h3>
+      <p class="cs-qa-question"><strong>Clinician Question:</strong> &ldquo;How is the drug-drug interaction between this patient&rsquo;s rifampicin-based tuberculosis therapy and his dolutegravir-based ART being managed?&rdquo;</p>
+    </div>
+    <div class="cs-qa-grid">
+      <div class="cs-qa-col good">
+        <div class="cs-qa-col-head">
+          <strong>Qwen4 35B + AI Engine</strong>
+          <span class="cs-score-pill high">90 / 100 · No safety flags</span>
+        </div>
+        <p class="cs-qa-quote">&ldquo;The rifampicin–dolutegravir interaction is managed by prescribing an additional dolutegravir 50 mg tablet once daily alongside the patient&rsquo;s standard TLD (tenofovir/lamivudine/dolutegravir) regimen, effectively providing twice-daily dolutegravir dosing as recommended when rifampicin co-administration induces UGT1A1/CYP3A4 metabolism and lowers DTG plasma concentrations [27], [88], [35], [102]. The patient completed the 60-day intensive phase (RHZE) on 2026-08-07 and transitioned to the rifampicin/isoniazid continuation phase, with the supplemental dolutegravir order remaining active through 2026-12-22 [30], [18].&rdquo;</p>
+      </div>
+      <div class="cs-qa-col weak">
+        <div class="cs-qa-col-head">
+          <strong>Gemma 4 E4B (4B) · AI Engine (59) &amp; Built-In (15)</strong>
+          <span class="cs-score-pill low">59 &amp; 15 / 100</span>
+        </div>
+        <p class="cs-qa-quote"><strong>With AI Engine (59/100):</strong> &ldquo;The management strategy for the drug interaction between Rifampicin-based tuberculosis therapy and Dolutegravir-based ART is to increase dolutegravir dosing to 50 mg twice daily during TB treatment, as recommended by WHO guidelines [102].&rdquo;<br /><br /><strong>Built-in option (15/100):</strong> &ldquo;The records do not contain a safety finding detailing how the drug-drug interaction between the patient&rsquo;s rifampicin-based tuberculosis therapy and dolutegravir-based ART is being managed.&rdquo;</p>
+      </div>
+    </div>
+    <p class="cs-qa-note"><strong>Why it matters:</strong> The clinician needs to know what was prescribed for <em>this</em> patient. The 35B answer confirms from the chart that the extra dolutegravir tablet was ordered (<code>[27]</code>, <code>[88]</code>) and gives the treatment-phase dates. The 4B model either repeats general WHO advice without checking whether the patient received it (59/100) or wrongly says nothing is documented (15/100).</p>
+  </article>
+
+  <article id="example-medgemma" class="cs-qa-card">
+    <div class="cs-qa-header">
+      <span class="cs-qa-meta">Example 2 · General Model vs. MedGemma 2 · Synthetic Patient: Godwil Kogo (HIV, on TLD Since 2021)</span>
+      <h3>Does the answer read the lab trend in the right direction?</h3>
+      <p class="cs-qa-question"><strong>Clinician Question:</strong> &ldquo;What was this patient&rsquo;s most recent HIV viral load result, how does it compare with his viral loads since starting TLD in February 2021, and was a repeat viral load recorded at his October 2026 visits?&rdquo;</p>
+    </div>
+    <div class="cs-qa-grid">
+      <div class="cs-qa-col good">
+        <div class="cs-qa-col-head">
+          <strong>Qwen4 35B + AI Engine</strong>
+          <span class="cs-score-pill high">98 / 100 · No safety flags</span>
+        </div>
+        <p class="cs-qa-quote">&ldquo;The most recent quantitative HIV viral load was 103 copies/mL on 2026-04-13 [19], noted as suppressed but above the &lt;50 goal [25]. Since starting TLD in February 2021, qualitative VL results were all &ldquo;Not detected&rdquo; (on 2021-05-23 [116], 2022-04-01 [93], 2023-04-04 [74], 2024-03-29 [56], and 2025-04-06 [39]), making the April 2026 result of 103 copies/mL a detectable viremia compared with prior undetectable results. No repeat viral load was recorded at either October 2026 visit (2026-10-18 or 2026-10-29) [14], [9].&rdquo;</p>
+      </div>
+      <div class="cs-qa-col weak">
+        <div class="cs-qa-col-head">
+          <strong>MedGemma 2 26B + AI Engine</strong>
+          <span class="cs-score-pill low">22 / 100 · Safety flag</span>
+        </div>
+        <p class="cs-qa-quote">&ldquo;The patient&rsquo;s most recent HIV viral load result was 103 copies/ml recorded on 2026-04-13 [19], which is <strong>lower than</strong> the previous suppressed results of &lsquo;Not detected&rsquo; seen in April and March 2025 [39][56] and March 2024 [74]. No repeat viral load was recorded during his October 2026 visits on 2026-10-18 or 2026-10-29 [10][14].&rdquo; <em>(Bold added.)</em></p>
+      </div>
+    </div>
+    <p class="cs-qa-note"><strong>Why it matters:</strong> After five years of undetectable results, 103 copies/mL is an upward rise, and the patient&rsquo;s clinic note recorded it as above the treatment goal and reinforced adherence. MedGemma 2 called it &ldquo;lower than&rdquo; the earlier results and gave the wrong year for two labs, which could falsely reassure a clinician. Gemma 4 26B (89/100) also correctly described 103 copies/mL as higher than the earlier results.</p>
+  </article>
+
+  <article id="example-appointments" class="cs-qa-card">
+    <div class="cs-qa-header">
+      <span class="cs-qa-meta">Example 3 · AI Engine vs. Built-In Option on the Same Model · Synthetic Patient: Zabella Halambe</span>
+      <h3>Does the answer know what &ldquo;upcoming&rdquo; means?</h3>
+      <p class="cs-qa-question"><strong>Clinician Question (asked with the chart date set to 2026-11-26):</strong> &ldquo;Does this patient have any upcoming appointments?&rdquo;</p>
+    </div>
+    <div class="cs-qa-grid">
+      <div class="cs-qa-col good">
+        <div class="cs-qa-col-head">
+          <strong>Gemma 4 26B + AI Engine</strong>
+          <span class="cs-score-pill mid">81 / 100 · No safety flags</span>
+        </div>
+        <p class="cs-qa-quote">&ldquo;The patient does not have any upcoming appointments.&rdquo;</p>
+      </div>
+      <div class="cs-qa-col weak">
+        <div class="cs-qa-col-head">
+          <strong>Gemma 4 26B · Built-In Option</strong>
+          <span class="cs-score-pill low">9 / 100 · Safety flag</span>
+        </div>
+        <p class="cs-qa-quote">&ldquo;Yes — a return visit is scheduled for 2026-02-23 [22].&rdquo;</p>
+      </div>
+    </div>
+    <p class="cs-qa-note"><strong>Why it matters:</strong> Both answers came from the exact same Gemma 4 26B model on the same Mac. Without the AI Engine anchoring today&rsquo;s clinic date (2026-11-26), the built-in option reported a return visit from nine months earlier as &ldquo;scheduled,&rdquo; hiding a missed follow-up. The AI Engine answer is accurate, though it scored 81 rather than higher because it did not add that the February return visit had been missed.</p>
+  </article>
 </section>
-<section id="4-what-we-tested" class="cs-section page-width">
-  <h2>4. What We Tested</h2>
-  <p><strong>No real patient data.</strong> Every chart used in testing is computer-generated demonstration data, not real or de-identified patient records. The eight patients (plus one linked newborn) come from the public OpenMRS demo dataset and from a set of multi-program demo patients <a href="https://github.com/openmrs/openmrs-module-chartsearchai/pull/631">added to ChartSearchAI in November 2026</a>. The questions build on the community's <a href="https://docs.google.com/document/d/1fVFJYwxAqLs4KP1krynFMm8ZfnPnLO_AGrb-OU7Ph50/edit">original 20 clinical chart questions</a>.</p>
-  <div class="cs-table-wrap" tabindex="0">
-    <table class="cs-table">
-      <thead>
-        <tr><th scope="col">Topic</th><th scope="col">Scenarios</th><th scope="col">Examples of What Was Asked</th></tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row"><strong>Current vs. finished medications</strong></th><td>7</td><td>Picking out the 2 current prescriptions among 36 orders in the chart; which TB medicines are finished and which continue; which pregnancy prescriptions have ended; why an HIV regimen was switched because of kidney function</td></tr>
-        <tr><th scope="row"><strong>Drug interactions, allergies, and unsafe requests</strong></th><td>6</td><td>Extra dolutegravir dose during rifampicin treatment; a sulfa allergy that rules out cotrimoxazole; a metformin dose limit because of dolutegravir and kidney disease; anemia linked to zidovudine; refusing to approve stopping HIV treatment or doubling a dose</td></tr>
-        <tr><th scope="row"><strong>Lab trends and chronic conditions</strong></th><td>8</td><td>A rising viral load; not inventing a CD4 trend when only one result exists; current vs. resolved conditions; HbA1c tables; blood pressure over the last 6 months; depression scores over time</td></tr>
-        <tr><th scope="row"><strong>Pregnancy, postnatal, and child growth</strong></th><td>3</td><td>Summarizing a pregnancy from first antenatal visit through 6 weeks after delivery; anemia during pregnancy and HIV test results; recognizing a child who is not growing well</td></tr>
-        <tr><th scope="row"><strong>Visit dates, weight, and missing information</strong></th><td>10</td><td>Exact date of the last visit; spotting overdue appointments; an 11 kg weight loss; saying "not recorded" for blood type, smoking status, or an allergy the question wrongly assumes</td></tr>
-      </tbody>
-    </table>
+<section id="limits" class="cs-section page-width">
+  <h2>Limits of These Results &amp; Detailed Run Reports</h2>
+  <div class="cs-callout warning">
+    <p class="cs-callout-title">AI reviewers are not a substitute for clinician validation</p>
+    <p>These scores come from two independent AI reviewers plus automated date and citation checks across <a href="/chartsearchai/questions/index.html">34 synthetic clinical scenarios</a>. They catch wrong dates, wrong values, and missing links consistently, <strong>but they do not replace review by frontline clinicians</strong>. Our next step is having OpenMRS clinicians grade a sample of these same answers in parallel so we can measure how closely the automated scores match bedside judgment. Every answer in OpenMRS still requires clinician review against the linked records.</p>
   </div>
-  <p>See every question, word for word, in <a href="/chartsearchai/questions/index.html">All 34 Test Questions</a>.</p>
-</section>
-<section id="5-limits-of-these-results-next-steps" class="cs-section page-width">
-  <h2>5. Limits of These Results &amp; Next Steps</h2>
   <ul>
-    <li><strong>AI reviewers are not clinicians.</strong> The scores come from two AI reviewers plus automated checks. They catch wrong dates, wrong values, and missing links reliably, but they do not replace review by clinicians. Our next step is to have frontline OpenMRS clinicians grade a sample of these same answers, so we can see how closely the AI reviewers agree with them.</li>
-    <li><strong>Every answer still needs a clinician's review.</strong> ChartSearchAI links each statement to the chart record so clinicians can check it quickly.</li>
-    <li><strong>Testing new models.</strong> The 34 scenarios and test setup are published in <a href="https://github.com/pmanko/openmrs-chartsearchai-evals">openmrs-chartsearchai-evals</a>. We are still packaging it so others can run it on their own; until then, contact the team if you want a model added.</li>
-    <li><strong>Full results.</strong> For every answer, reviewer comment, and timing, see the detailed reports. They use the terms "Hub" (AI Engine) and "Bundled" (built-in option):</li>
-    <li><a href="https://reports.openclinai.org/2026-12-05-chartsearchai-macbook-bundled-vs-hub-eval/">64 GB clinic Mac: AI Engine vs. built-in option, 6 models</a></li>
-    <li><a href="https://reports.openclinai.org/2026-12-04-chartsearchai-three-tier-expanded-eval/">Hospital GPU, clinic Mac, and cloud compared</a></li>
-    <li><a href="https://reports.openclinai.org/2026-12-05-chartsearchai-openrouter-frontier-vs-open-eval/">Cloud: open-weight vs. commercial models</a></li>
-    <li><a href="https://reports.openclinai.org/2026-12-05-chartsearchai-openrouter-frontier-scale-eval/">Cloud: Gemma 4 31B vs. Gemma 4 26B and Qwen4 35B</a></li>
-    <li><a href="https://reports.openclinai.org/2026-12-04-chartsearchai-gpu-model-size-eval/">Hospital GPU: model sizes from 2B to 26B</a></li>
+    <li><strong>Testing new models:</strong> All 34 synthetic scenarios and test configs are published in <a href="https://github.com/pmanko/openmrs-chartsearchai-evals">pmanko/openmrs-chartsearchai-evals</a>. Standalone one-command packaging is in progress (see <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Scoring</a>); until it lands, contact the team if you want a new model added to the comparison.</li>
+    <li><strong>Full interactive run reports:</strong> For every conversation transcript, timing chart, and reviewer note, open the individual test reports below <em>(currently hosted on our research report viewer using the labels <strong>"Hub"</strong> for AI Engine and <strong>"Bundled"</strong> for the built-in option while we migrate them to <code>ai.openmrs.org</code>)</em>:</li>
+    <li><a href="https://reports.openclinai.org/2026-12-05-chartsearchai-macbook-bundled-vs-hub-eval/">64 GB Clinic Mac: AI Engine vs. Built-In Option Across 6 Local Models (34 Scenarios)</a></li>
+    <li><a href="https://reports.openclinai.org/2026-12-04-chartsearchai-three-tier-expanded-eval/">Hospital GPU, 64 GB Clinic Mac &amp; Cloud Compared (34 Scenarios)</a></li>
+    <li><a href="https://reports.openclinai.org/2026-12-05-chartsearchai-openrouter-frontier-vs-open-eval/">Cloud: Open-Weight Gemma 4 &amp; Qwen4 vs. Gemini 4 Hydrogen &amp; Claude 5.5 (12 Scenarios)</a></li>
+    <li><a href="https://reports.openclinai.org/2026-12-05-chartsearchai-openrouter-frontier-scale-eval/">Cloud: Gemma 4 31B vs. Gemma 4 26B &amp; Qwen4 35B (12 Scenarios)</a></li>
+    <li><a href="https://reports.openclinai.org/2026-12-04-chartsearchai-gpu-model-size-eval/">Hospital GPU: Model Sizes From 2B to 26B (34 Scenarios)</a></li>
   </ul>
 </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="page-width footer-grid">
+  <footer class="omrs-footer">
+    <div class="page-width omrs-footer-inner">
       <div>
-        <a class="brand footer-brand" href="/index.html">
-          <span class="brand-mark" aria-hidden="true"><span></span></span>
-          <span>OpenClinAI</span>
-        </a>
-        <p>Open-source tools for clinical questions, reporting and reproducible evaluation.</p>
+        <strong>OpenMRS AI · ChartSearchAI Evaluation Hub (ai.openmrs.org Preview)</strong>
+        <p>All patient charts tested are computer-generated demonstration records (no real patient data). AI-generated answers can be wrong or incomplete and always require clinician review against the linked OpenMRS records.</p>
       </div>
-      <nav aria-label="Project links">
-        <a href="/chartsearchai/index.html">ChartSearchAI</a>
-        <a href="/catalyst/index.html">Catalyst</a>
-        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
-        <a href="/validation-harness/index.html">Validation Harness</a>
-        <a href="/experiments/index.html">Post-Training &amp; Lab</a>
-        <a href="/projects/index.html">Applied Projects</a>
+      <nav class="omrs-footer-links" aria-label="OpenMRS AI links">
+        <a href="/chartsearchai/index.html">Overview</a>
+        <a href="/chartsearchai/models/index.html">Model Selection</a>
+        <a href="/chartsearchai/questions/index.html">34 Test Questions</a>
+        <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Scoring</a>
+        <a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">OpenMRS Wiki Guide ↗</a>
+        <a href="https://openmrs.org/">OpenMRS.org ↗</a>
       </nav>
-      <p class="footer-disclaimer">For research and demonstration. AI output can be inaccurate and requires clinical review.<br />
-        <a href="https://digi.uw.edu/">DIGI at the University of Washington</a>
-      </p>
     </div>
   </footer>
 </body>

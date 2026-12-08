@@ -33,10 +33,10 @@ MD_ROUTE_MAP: dict[str, str] = {
 }
 
 SUBNAV_ITEMS: list[tuple[str, str, str]] = [
-    ("overview", "Overview & Setup", "/chartsearchai/index.html"),
+    ("overview", "Overview", "/chartsearchai/index.html"),
     ("models", "Model Selection", "/chartsearchai/models/index.html"),
     ("questions", "34 Test Questions", "/chartsearchai/questions/index.html"),
-    ("methodology", "Architecture & Methodology", "/chartsearchai/comparing-answer-paths/index.html"),
+    ("methodology", "Architecture & Scoring", "/chartsearchai/comparing-answer-paths/index.html"),
 ]
 
 
@@ -320,7 +320,7 @@ def render_page(meta: dict, body_html: str) -> str:
         current = ' aria-current="page"' if key == nav_key else ""
         subnav_links.append(f'        <a href="{href}"{current}>{html.escape(label)}</a>')
     subnav_links.append(
-        '        <a href="https://reports.openclinai.org/#chartsearchai">Benchmark Reports <span aria-hidden="true">↗</span></a>'
+        '        <a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Wiki Setup Guide <span aria-hidden="true">↗</span></a>'
     )
     subnav_html = "\n".join(subnav_links)
 
@@ -328,9 +328,7 @@ def render_page(meta: dict, body_html: str) -> str:
     if breadcrumb_leaf:
         breadcrumbs = (
             '      <nav class="breadcrumbs" aria-label="Breadcrumb">\n'
-            '        <a href="/index.html">OpenClinAI</a>\n'
-            '        <span aria-hidden="true">/</span>\n'
-            '        <a href="/chartsearchai/index.html">ChartSearchAI</a>\n'
+            '        <a href="/chartsearchai/index.html">OpenMRS AI · ChartSearchAI</a>\n'
             '        <span aria-hidden="true">/</span>\n'
             f"        <span>{html.escape(breadcrumb_leaf)}</span>\n"
             "      </nav>"
@@ -338,9 +336,7 @@ def render_page(meta: dict, body_html: str) -> str:
     else:
         breadcrumbs = (
             '      <nav class="breadcrumbs" aria-label="Breadcrumb">\n'
-            '        <a href="/index.html#project">Client Apps</a>\n'
-            '        <span aria-hidden="true">/</span>\n'
-            "        <span>ChartSearchAI</span>\n"
+            "        <span>OpenMRS AI · ChartSearchAI</span>\n"
             "      </nav>"
         )
 
@@ -355,7 +351,7 @@ def render_page(meta: dict, body_html: str) -> str:
         actions_html = '        <div class="project-actions">\n' + "\n".join(btns) + "\n        </div>\n"
 
     title_str = html.escape(meta["title"])
-    meta_title = html.escape(meta.get("meta_title", f"{meta['title']} · OpenClinAI"))
+    meta_title = html.escape(meta.get("meta_title", f"{meta['title']} · OpenMRS AI"))
     desc = html.escape(meta["description"], quote=True)
     canonical = html.escape(meta["canonical"], quote=True)
     kicker = html.escape(meta.get("kicker", "OpenMRS ChartSearchAI"))
@@ -383,44 +379,18 @@ def render_page(meta: dict, body_html: str) -> str:
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <header class="site-header project-header">
-    <a class="brand" href="/index.html" aria-label="OpenClinAI home">
-      <span class="brand-mark" aria-hidden="true"><span></span></span>
-      <span class="brand-text">OpenClinAI</span>
-    </a>
-
-    <nav class="primary-nav" aria-label="Primary navigation">
-      <a href="/index.html#project" aria-current="page">Client Apps</a>
-      <a href="/med-agent-hub/index.html">AI Engine</a>
-      <a href="/validation-harness/index.html">Evaluation</a>
-      <a href="/experiments/index.html">Experiments</a>
-      <a href="/projects/index.html">Projects</a>
-      <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-      <a href="/index.html#about">About</a>
-    </nav>
-
-    <details class="nav-toggle">
-      <summary>Menu</summary>
-      <nav class="mobile-nav" aria-label="Mobile navigation">
-        <a href="/index.html#project">Client Apps</a>
-        <a href="/med-agent-hub/index.html">AI Engine</a>
-        <a href="/validation-harness/index.html">Evaluation</a>
-        <a href="/experiments/index.html">Experiments</a>
-        <a href="/projects/index.html">Projects</a>
-        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-        <a href="/index.html#about">About</a>
-      </nav>
-    </details>
-  </header>
-
-  <div class="wahs-subnav-bar">
-    <div class="page-width wahs-subnav-inner">
-      <span class="wahs-subnav-label">OpenMRS ChartSearchAI</span>
-      <nav class="wahs-subnav" aria-label="ChartSearchAI section navigation">
+  <header class="omrs-header">
+    <div class="page-width omrs-header-inner">
+      <a class="omrs-brand" href="/chartsearchai/index.html" aria-label="OpenMRS AI ChartSearchAI home">
+        <span class="omrs-brand-dot" aria-hidden="true"></span>
+        <span>OpenMRS AI · ChartSearchAI</span>
+        <span class="omrs-preview-tag">ai.openmrs.org preview</span>
+      </a>
+      <nav class="omrs-nav" aria-label="OpenMRS AI navigation">
 {subnav_html}
       </nav>
     </div>
-  </div>
+  </header>
 
   <main id="main-content" tabindex="-1">
     <section class="cs-intro page-width">
@@ -433,26 +403,20 @@ def render_page(meta: dict, body_html: str) -> str:
 {body_html}
   </main>
 
-  <footer class="site-footer">
-    <div class="page-width footer-grid">
+  <footer class="omrs-footer">
+    <div class="page-width omrs-footer-inner">
       <div>
-        <a class="brand footer-brand" href="/index.html">
-          <span class="brand-mark" aria-hidden="true"><span></span></span>
-          <span>OpenClinAI</span>
-        </a>
-        <p>Open-source tools for clinical questions, reporting and reproducible evaluation.</p>
+        <strong>OpenMRS AI · ChartSearchAI Evaluation Hub (ai.openmrs.org Preview)</strong>
+        <p>All patient charts tested are computer-generated demonstration records (no real patient data). AI-generated answers can be wrong or incomplete and always require clinician review against the linked OpenMRS records.</p>
       </div>
-      <nav aria-label="Project links">
-        <a href="/chartsearchai/index.html">ChartSearchAI</a>
-        <a href="/catalyst/index.html">Catalyst</a>
-        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
-        <a href="/validation-harness/index.html">Validation Harness</a>
-        <a href="/experiments/index.html">Post-Training &amp; Lab</a>
-        <a href="/projects/index.html">Applied Projects</a>
+      <nav class="omrs-footer-links" aria-label="OpenMRS AI links">
+        <a href="/chartsearchai/index.html">Overview</a>
+        <a href="/chartsearchai/models/index.html">Model Selection</a>
+        <a href="/chartsearchai/questions/index.html">34 Test Questions</a>
+        <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Scoring</a>
+        <a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">OpenMRS Wiki Guide ↗</a>
+        <a href="https://openmrs.org/">OpenMRS.org ↗</a>
       </nav>
-      <p class="footer-disclaimer">For research and demonstration. AI output can be inaccurate and requires clinical review.<br />
-        <a href="https://digi.uw.edu/">DIGI at the University of Washington</a>
-      </p>
     </div>
   </footer>
 </body>
