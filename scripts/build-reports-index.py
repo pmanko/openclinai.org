@@ -346,8 +346,8 @@ def _check_editorial_entry(
     if slug != pending_slug and ed_file.is_file():
         try:
             ed_disk = json.loads(ed_file.read_text(encoding="utf-8"))
-            if ed_disk.get("schema") != "openclinai.editorial.v2" or ed_disk.get("schema_version") != 2:
-                issues.append(f"{slug}/editorial.json must declare schema='openclinai.editorial.v2' and schema_version=2")
+            if ed_disk.get("schema") not in {"openclinai.editorial.v2", "clinical_eval.editorial.v2"} or ed_disk.get("schema_version") != 2:
+                issues.append(f"{slug}/editorial.json must declare a v2 editorial schema and schema_version=2")
             issues.extend(_closed_key_issues(ed_disk, ALLOWED_EDITORIAL_KEYS, where=f"{slug}/editorial.json"))
             if ed_disk.get("availability") != "unavailable":
                 if not _is_valid_iso_date(ed_disk.get("date")):
@@ -405,8 +405,8 @@ def _check_editorial_entry(
                         "(re-run scripts/build-reports-index.py)"
                     )
             if isinstance(payload, dict) and payload.get("schema_version") == 2:
-                if payload.get("schema") != "openclinai.report.v2":
-                    issues.append(f"{slug}/report-data.json must declare schema='openclinai.report.v2'")
+                if payload.get("schema") not in {"openclinai.report.v2", "clinical_eval.report.v2"}:
+                    issues.append(f"{slug}/report-data.json must declare schema='openclinai.report.v2' or 'clinical_eval.report.v2'")
                 issues.extend(_closed_key_issues(payload, ALLOWED_REPORT_ROOT_KEYS, where=f"{slug}/report-data.json"))
                 for r_idx, r_obj in enumerate(payload.get("runs") or []):
                     issues.extend(
@@ -455,8 +455,8 @@ def _check_editorial_entry(
                 sum_obj: dict = {}
                 if sum_file.is_file():
                     sum_obj = json.loads(sum_file.read_text(encoding="utf-8"))
-                    if sum_obj.get("schema") != "openclinai.summary.v2" or sum_obj.get("schema_version") != 2:
-                        issues.append(f"{slug}/run-summary.json must declare schema='openclinai.summary.v2' and schema_version=2")
+                    if sum_obj.get("schema") not in {"openclinai.summary.v2", "clinical_eval.summary.v2"} or sum_obj.get("schema_version") != 2:
+                        issues.append(f"{slug}/run-summary.json must declare a v2 summary schema and schema_version=2")
                     issues.extend(_closed_key_issues(sum_obj, ALLOWED_SUMMARY_KEYS, where=f"{slug}/run-summary.json"))
                     if not _is_valid_iso_date(sum_obj.get("date")):
                         issues.append(
@@ -464,8 +464,8 @@ def _check_editorial_entry(
                         )
                 if dash_file.is_file():
                     dash_obj = json.loads(dash_file.read_text(encoding="utf-8"))
-                    if dash_obj.get("schema") != "openclinai.dashboard.v2" or dash_obj.get("schema_version") != 2:
-                        issues.append(f"{slug}/dashboard-data.json must declare schema='openclinai.dashboard.v2' and schema_version=2")
+                    if dash_obj.get("schema") not in {"openclinai.dashboard.v2", "clinical_eval.dashboard.v2"} or dash_obj.get("schema_version") != 2:
+                        issues.append(f"{slug}/dashboard-data.json must declare a v2 dashboard schema and schema_version=2")
                     issues.extend(_closed_key_issues(dash_obj, ALLOWED_DASHBOARD_ROOT_KEYS, where=f"{slug}/dashboard-data.json"))
                     detail_shards = dash_obj.get("detail_shards")
                     shard_by_backend: dict[str, dict] = {}

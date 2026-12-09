@@ -344,3 +344,40 @@ def test_per_slug_tar_transport_deploys_without_rsync(publisher, tmp_path: Path)
     assert not (tmp_path / "rsync-calls").exists()
     assert "deployed report 2026-11-10-example-study additively" in result.stdout
 
+
+def test_validate_v2_report_packet_accepts_clinical_eval_prefix() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("publish_report_mod", ROOT / "scripts/publish-report.py")
+    assert spec and spec.loader
+    pub = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pub)
+
+    valid_run = {
+        "id": "portable-test",
+        "backends": ["arm-a"],
+        "scenarios": [],
+        "source_card_pool": [],
+        "refs_pool": [],
+        "judge": [{"backend": "arm-a", "benchmark_score": 88.0}],
+    }
+    valid_summary = {
+        "schema": "clinical_eval.summary.v2",
+        "schema_version": 2,
+        "date": "2026-12-08",
+        "scout": [{"backend": "arm-a", "benchmark_score": 88.0}],
+    }
+    pub.validate_v2_report_packet(
+        {"schema": "clinical_eval.report.v2", "schema_version": 2, "runs": [valid_run]},
+        {"schema": "clinical_eval.dashboard.v2", "schema_version": 2, "status": {"grid": []}, "details": {}},
+        valid_summary,
+        slug="portable-test",
+    )
+    with pytest.raises(ValueError, match="schema_version=2"):
+        pub.validate_v2_report_packet(
+            {"schema": "unknown.report.v2", "schema_version": 2, "runs": [valid_run]},
+            {"schema": "clinical_eval.dashboard.v2", "schema_version": 2, "status": {"grid": []}, "details": {}},
+            valid_summary,
+            slug="portable-test",
+        )
+
