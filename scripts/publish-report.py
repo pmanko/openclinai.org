@@ -32,6 +32,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 FAMILIES = {"chartsearchai", "catalyst", "wahs"}
+ALLOWED_EDITORIAL_SCHEMAS = {"openclinai.editorial.v2", "clinical_eval.editorial.v2"}
+ALLOWED_REPORT_SCHEMAS = {"openclinai.report.v2", "clinical_eval.report.v2"}
+ALLOWED_DASHBOARD_SCHEMAS = {"openclinai.dashboard.v2", "clinical_eval.dashboard.v2"}
+ALLOWED_SUMMARY_SCHEMAS = {"openclinai.summary.v2", "clinical_eval.summary.v2"}
 SAFE_SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 LEGACY_AUTO_SLUG_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("auto-minted tier prefix (l1..l5-full-default-*)", re.compile(r"^l[1-5]-full-default-", re.IGNORECASE)),
@@ -303,8 +307,10 @@ def _validate_iso_date(
 
 
 def validate_editorial_payload(ed: dict[str, Any], *, slug: str) -> None:
-    if ed.get("schema_version") != 2 or ed.get("schema") != "openclinai.editorial.v2":
-        raise ValueError(f"{slug}: editorial.json must declare schema='openclinai.editorial.v2' and schema_version=2")
+    if ed.get("schema_version") != 2 or ed.get("schema") not in ALLOWED_EDITORIAL_SCHEMAS:
+        raise ValueError(
+            f"{slug}: editorial.json must declare schema in {sorted(ALLOWED_EDITORIAL_SCHEMAS)} and schema_version=2"
+        )
     _assert_closed_keys(ed, ALLOWED_EDITORIAL_KEYS, where="editorial.json", slug=slug)
     family = str(ed.get("family") or "")
     if family not in FAMILIES:
@@ -362,12 +368,18 @@ def validate_v2_report_packet(
     editorial: dict[str, Any] | None = None,
     run_dir: Path | None = None,
 ) -> None:
-    if report_data.get("schema_version") != 2 or report_data.get("schema") != "openclinai.report.v2":
-        raise ValueError(f"{slug}: report-data.json must have schema='openclinai.report.v2' and schema_version=2")
-    if dashboard_data.get("schema_version") != 2 or dashboard_data.get("schema") != "openclinai.dashboard.v2":
-        raise ValueError(f"{slug}: dashboard-data.json must have schema='openclinai.dashboard.v2' and schema_version=2")
-    if run_summary.get("schema_version") != 2 or run_summary.get("schema") != "openclinai.summary.v2":
-        raise ValueError(f"{slug}: run-summary.json must have schema='openclinai.summary.v2' and schema_version=2")
+    if report_data.get("schema_version") != 2 or report_data.get("schema") not in ALLOWED_REPORT_SCHEMAS:
+        raise ValueError(
+            f"{slug}: report-data.json must have schema in {sorted(ALLOWED_REPORT_SCHEMAS)} and schema_version=2"
+        )
+    if dashboard_data.get("schema_version") != 2 or dashboard_data.get("schema") not in ALLOWED_DASHBOARD_SCHEMAS:
+        raise ValueError(
+            f"{slug}: dashboard-data.json must have schema in {sorted(ALLOWED_DASHBOARD_SCHEMAS)} and schema_version=2"
+        )
+    if run_summary.get("schema_version") != 2 or run_summary.get("schema") not in ALLOWED_SUMMARY_SCHEMAS:
+        raise ValueError(
+            f"{slug}: run-summary.json must have schema in {sorted(ALLOWED_SUMMARY_SCHEMAS)} and schema_version=2"
+        )
 
     _assert_closed_keys(report_data, ALLOWED_REPORT_ROOT_KEYS, where="report-data.json", slug=slug)
     _assert_closed_keys(dashboard_data, ALLOWED_DASHBOARD_ROOT_KEYS, where="dashboard-data.json", slug=slug)

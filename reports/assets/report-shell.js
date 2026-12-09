@@ -2826,7 +2826,7 @@ function renderTileEvalFooter(run, backend, cell, scenarioId, tile){
   if (unresRefs > 0 || tgStatus === 'fail') detCls = 'fail';
   else if (tgStatus === 'warn' || cell.answer_validation_status === 'needs_review' || cell.answer_validation_status === 'edited') detCls = 'warn';
   const detParts = [];
-  if (tgStatus) detParts.push('Gate: ' + tgStatus + (tg.applied ? ' (patched)' : ''));
+  if (tgStatus) detParts.push('Gate: ' + tgStatus + (tg.applied && tg.applied !== 'none' ? ' (patched)' : ''));
   else detParts.push('Gate: ok');
   if (totalRefs > 0) detParts.push('Refs: ' + resRefs + '/' + totalRefs + ' resolved');
   else detParts.push('Refs: 0 cited');

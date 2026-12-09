@@ -441,9 +441,11 @@
       var j = c.judges || {};
       if (j.per_judge) {
         var jt = j.thresholds || { acceptable: 0.667, good: 0.8 };
+        var judgeIds = Object.keys(j.per_judge);
+        var singlePassPerJudge = (c.actors || []).length === judgeIds.length;
         h +=
           '<p class=judge-note>Judges side by side (Benchmark per setup): ' +
-          Object.keys(j.per_judge)
+          judgeIds
             .map(function (id) {
               return (
                 esc(id) + ' [' +
@@ -455,12 +457,14 @@
               );
             })
             .join(' \u00b7 ') +
-          '. Agreement between judges (alpha; ' + jt.acceptable + ' acceptable, ' + jt.good + ' good): ' +
-          Object.keys(j.alpha || {})
-            .map(function (k) {
-              return esc(k) + ' ' + (j.alpha[k].alpha == null ? '\u2014' : j.alpha[k].alpha.toFixed(3));
-            })
-            .join(' \u00b7 ') + '</p>';
+          (singlePassPerJudge
+            ? ''
+            : '. Agreement between judges (alpha; ' + jt.acceptable + ' acceptable, ' + jt.good + ' good): ' +
+              Object.keys(j.alpha || {})
+                .map(function (k) {
+                  return esc(k) + ' ' + (j.alpha[k].alpha == null ? '\u2014' : j.alpha[k].alpha.toFixed(3));
+                })
+                .join(' \u00b7 ')) + '</p>';
       }
     }
     return h + '</tbody></table>';
