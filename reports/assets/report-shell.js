@@ -135,7 +135,7 @@ function renderVerificationTiers(run){
     const cr = (jByB[s.backend_id] && jByB[s.backend_id].citation_resolution) || {};
     const tRefs = (s.total_chart_refs || 0) || (cr.n_refs || 0);
     const rRefs = (s.resolved_chart_refs != null && s.total_chart_refs) ? s.resolved_chart_refs : (cr.n_resolved != null ? cr.n_resolved : tRefs);
-    const uRefs = (s.unresolved_chart_refs || 0) || (cr.n_unresolved || 0);
+    const uRefs = s.unresolved_chart_refs != null ? s.unresolved_chart_refs : (cr.n_unresolved || 0);
     totalRefs += tRefs;
     resolvedRefs += rRefs;
     unresRefs += uRefs;
