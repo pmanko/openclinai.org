@@ -210,9 +210,9 @@ Installation steps, Docker Compose quickstart commands, and repository links liv
 <!-- html:start -->
   <div class="cs-grid-2">
     <article class="cs-card featured">
-      <span class="cs-badge">Implementation &amp; Setup</span>
-      <h3>OpenMRS Wiki Guide</h3>
-      <p>Deployment options, three-step Docker Compose quickstart, configuration settings, and links to all OpenMRS frontend, backend, and index repositories.</p>
+      <span class="cs-badge">Implementation &amp; Live Demo</span>
+      <h3>OpenMRS Wiki Guide &amp; Public Demo</h3>
+      <p>Read the full setup guide on the OpenMRS Wiki, or preview the interface on synthetic patients at <a href="https://chartsearchai.openmrs.org/">chartsearchai.openmrs.org ↗</a>, which runs built-in mode on CPU with a small model.</p>
       <p><a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Open the OpenMRS Wiki Implementation Guide ↗</a></p>
     </article>
     <article class="cs-card">
