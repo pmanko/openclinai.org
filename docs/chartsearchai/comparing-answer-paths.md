@@ -145,25 +145,19 @@ Because accurate retrieval and safe abstention are evaluated goals rather than g
 
 ## Reproducing Benchmarks or Testing a New Model {#reproduce}
 
-> [!WARNING] Packaging in progress
-> `openmrs-chartsearchai-evals` currently depends on `clinical-ai-validation-harness`, which is not yet published to PyPI, so the commands below require a machine with the harness installed. Contact the team to add a model while standalone packaging finishes.
-
-The synthetic patient snapshots, 34 scenario definitions, and hardware manifests live in [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals) under MPL-2.0 with Healthcare Disclaimer:
+The synthetic patient charts, 34 scenario definitions, and model configurations live in [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals) under MPL-2.0 with Healthcare Disclaimer. The `chartsearchai-eval` tool installs with `pip` and runs against any OpenMRS 3 server with ChartSearchAI:
 
 ```bash
-# 1. Clone the OpenMRS ChartSearchAI evaluation pack
 git clone https://github.com/pmanko/openmrs-chartsearchai-evals.git
 cd openmrs-chartsearchai-evals
+python3 -m venv .venv && .venv/bin/pip install -e ".[seed,dev]"
 
-# 2. Verify synthetic cohort SHA-256 manifest and scenario integrity offline
-python3 scripts/verify_pack.py
-
-# 3. Run the 6-scenario pre-flight smoke check or full 34-scenario suite
-./scripts/run_evaluation.sh smoke-6
-./scripts/run_evaluation.sh three-tier-closeout-200
+.venv/bin/chartsearchai-eval verify                          # check the scenario pack offline
+.venv/bin/chartsearchai-eval doctor                          # check your OpenMRS server is ready
+.venv/bin/chartsearchai-eval run quickstart-3 --configure-gp # run a 3-scenario pilot
 ```
 
-To test a newly released model, add its endpoint entry to `backends.json` and `model_registry.json`, run `three-tier-closeout-200` with `--reference-date 2026-11-26`, and open a pull request with the generated summary files.
+To compare a new model, add its endpoint to `backends.json`, run a full comparison set, and open a pull request with the generated summary files. The [evaluation tutorial](https://github.com/pmanko/openmrs-chartsearchai-evals/blob/main/TUTORIAL.md) covers judging, reports, and full comparison sets.
 
 ## References & Primary Sources {#references}
 

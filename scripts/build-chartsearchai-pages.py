@@ -406,7 +406,7 @@ def render_page(meta: dict, body_html: str) -> str:
   <footer class="omrs-footer">
     <div class="page-width omrs-footer-inner">
       <div>
-        <strong>OpenMRS AI · ChartSearchAI Evaluation Hub (ai.openmrs.org Preview)</strong>
+        <strong>OpenMRS AI · ChartSearchAI (ai.openmrs.org Preview)</strong>
         <p>All patient charts tested are computer-generated demonstration records (no real patient data). AI-generated answers can be wrong or incomplete and always require clinician review against the linked OpenMRS records.</p>
       </div>
       <nav class="omrs-footer-links" aria-label="OpenMRS AI links">

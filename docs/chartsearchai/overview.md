@@ -4,8 +4,8 @@ meta_title: OpenMRS ChartSearchAI · OpenMRS AI
 description: OpenMRS ChartSearchAI lets clinicians ask plain-language questions inside a patient's chart and inspect linked OpenMRS records, running on local clinic hardware or cloud APIs.
 canonical: https://openclinai.org/chartsearchai/
 nav_key: overview
-kicker: OpenMRS AI · Point-of-Care EHR Assistant & Evaluation Hub
-lead: ChartSearchAI lets clinicians ask plain-language questions inside an OpenMRS 3 patient chart and inspect linked source records. This hub shares open model benchmarks and clinical test questions across clinic hardware, hospital servers, and cloud APIs.
+kicker: OpenMRS AI · Point-of-Care Chart Assistant & Model Benchmarks
+lead: ChartSearchAI lets clinicians ask plain-language questions inside an OpenMRS 3 patient chart and inspect linked source records. These pages share open model benchmarks and clinical test questions across clinic hardware, hospital servers, and cloud APIs.
 actions:
   - label: Choose a Model & View Rankings →
     href: models.md
@@ -91,14 +91,14 @@ ChartSearchAI runs inside the OpenMRS 3 patient chart panel and the `/ask` bar. 
 
 ## What Our Community Benchmarks Show at a Glance {#benchmark-highlights}
 
-Because new AI models arrive every month, this hub tests 10 free open-weight models and commercial cloud APIs against the same [34 clinical scenarios](questions.md) on eight synthetic OpenMRS demo patients.
+Because new AI models arrive every month, we test 11 free open-weight and commercial models against the same [34 clinical scenarios](questions.md) on eight synthetic OpenMRS demo patients.
 
 <!-- html:start -->
   <div class="cs-grid-3">
     <article class="cs-card featured">
       <span class="cs-badge">On-Site Privacy · $0 Token Fees</span>
       <h3>Offline Clinic Hardware Works</h3>
-      <p>Free open-weight models like <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B</strong> run locally on a 64 GB clinic workstation with zero ongoing token fees, keeping patient records on site while handling multi-year histories and drug-interaction checks.</p>
+      <p>Free open-weight models like <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B</strong> run on a single 64 GB clinic workstation. Patient records stay on site, and there are no per-question fees.</p>
       <p><a href="/chartsearchai/models/index.html#local-models">Compare local &amp; hospital GPU models →</a></p>
     </article>
     <article class="cs-card featured">
@@ -205,14 +205,14 @@ OpenMRS keeps control of user permissions, audit logs, and patient record indexi
 
 ## Deploy ChartSearchAI or Explore the Data {#deploy-and-explore}
 
-Installation steps, Docker Compose quickstart commands, and repository links live on the **OpenMRS Wiki**, while this hub maintains the model benchmarks, clinical test scenarios, and scoring methodology.
+Installation steps, Docker Compose quickstart commands, and repository links live on the **OpenMRS Wiki**, while these pages hold the model benchmarks, clinical test scenarios, and scoring methodology.
 
 <!-- html:start -->
   <div class="cs-grid-2">
     <article class="cs-card featured">
       <span class="cs-badge">Implementation &amp; Live Demo</span>
       <h3>OpenMRS Wiki Guide &amp; Public Demo</h3>
-      <p>Read the full setup guide on the OpenMRS Wiki, or preview the interface on synthetic patients at <a href="https://chartsearchai.openmrs.org/">chartsearchai.openmrs.org ↗</a>, which runs built-in mode on the standard OpenMRS 3 reference patients.</p>
+      <p>Read the full setup guide on the OpenMRS Wiki, or preview the interface on synthetic patients at <a href="https://chartsearchai.openmrs.org/">chartsearchai.openmrs.org ↗</a>, which runs on demo patients.</p>
       <p><a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Open the OpenMRS Wiki Implementation Guide ↗</a></p>
     </article>
     <article class="cs-card">

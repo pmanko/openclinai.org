@@ -19,11 +19,11 @@ actions:
 
 ## What We Tested & Why We Recommend These Models {#tldr}
 
-We evaluated **10 open-weight and commercial models** across [34 synthetic OpenMRS clinical scenarios](questions.md) covering HIV, tuberculosis co-treatment, pregnancy care, chronic kidney disease, drug allergies, and missing chart facts:
+We evaluated **11 open-weight and commercial models** across [34 synthetic OpenMRS clinical scenarios](questions.md) covering HIV, tuberculosis co-treatment, pregnancy care, chronic kidney disease, drug allergies, and missing chart facts:
 
-- **12B and larger models crossed the reliability threshold:** **Qwen4 35B** and **Gemma 4 26B / 12B / 31B** paired with the **Clinical AI Engine** (`openmrs-ai-engine`) reliably separated current medicines from finished courses, read multi-year lab trends in the right direction, and stated when records were missing.
-- **Small 4B models missed patient-specific orders:** Compact 4B models—including `gemma-4-E4B`, the current default in built-in `config.xml`—frequently recited generic guidelines without checking the patient's prescriptions or mixed up past and current dates.
-- **Clinical preparation beat narrow medical fine-tuning, with $0 local token costs:** Pairing strong general open-weight models with the Clinical AI Engine outperformed medical-specialty **MedGemma** models at roughly twice the speed—and self-hosting open-weight models carries **zero ongoing per-question or token fees**.
+- **12B and larger models were reliable:** With the **Clinical AI Engine**, **Qwen4 35B** and **Gemma 4 12B, 26B, and 31B** told current medicines from finished courses and read lab trends correctly. They also said when a record was missing.
+- **Small 4B models missed patient-specific orders:** They often recited general guidelines without checking the patient's prescriptions, or mixed up past and current dates. This includes Gemma 4 E4B, the built-in default.
+- **Chart preparation beat medical specialization:** Strong general models with the Clinical AI Engine scored higher than medical-specialty **MedGemma** models and answered about twice as fast. Self-hosted open-weight models have **no per-question fees**.
 
 > [!IMPORTANT] New models arrive monthly — treat these as starting points
 > No single model fits every clinic permanently. Use the four setup cards below to pick a starting point for your hardware and privacy rules, then inspect the ranked tables and verbatim sample answers underneath.
@@ -63,7 +63,7 @@ We evaluated **10 open-weight and commercial models** across [34 synthetic OpenM
       <p><strong>Avoid on multi-medication charts:</strong> <strong>Gemma 4 E4B</strong>, <strong>MedGemma 1.5 4B</strong>, and hosting local models on an 8 GB OpenMRS server.</p>
       <ul>
         <li>Small 4B models often recite generic guidelines without checking the patient&rsquo;s own prescriptions or mix up past and current dates.</li>
-        <li>ChartSearchAI&rsquo;s built-in mode currently defaults to <code>gemma-4-E4B</code> in <code>config.xml</code>; switch to a 12B+ model before testing complex charts.</li>
+        <li>Built-in mode and the O3 Standalone download start with Gemma 4 E4B. Switch to a 12B+ model before testing complex charts.</li>
       </ul>
     </article>
   </div>
@@ -119,7 +119,7 @@ Tested across all 34 scenarios on eight synthetic patients. **Median Wait** is t
 | **Gemma 4 E4B** · AI Engine | Hospital GPU | **76.0 / 100** | 1 of 34 | 4.1 s | ~4.6 GB | Small 4B model on GPU |
 | **Qwen 3 14B** · AI Engine | Hospital GPU | **70.8 / 100** | **0 of 34** | 6.5 s | ~8.5 GB | Older model generation |
 | **Gemma 4 E4B** · AI Engine | 64 GB clinic Mac | **63.1 / 100** | 1 of 34 | 4.7 s | ~4.6 GB | Missed patient orders · [Example 1](#example-tb-hiv) |
-| **Gemma 4 E4B** · Built-in | 64 GB clinic Mac | **59.3 / 100** | 1 of 34 | 3.9 s | ~4.6 GB | Current `config.xml` default · [Example 1](#example-tb-hiv) |
+| **Gemma 4 E4B** · Built-in | 64 GB clinic Mac | **59.3 / 100** | 1 of 34 | 3.9 s | ~4.6 GB | Built-in default · [Example 1](#example-tb-hiv) |
 | **MedGemma 1.5 4B** · AI Engine | Hospital GPU | **31.3 / 100** | 8 of 34 | 7.9 s | ~4 GB | Frequent date and abstention errors |
 
 > [!NOTE] Why isn't MedGemma at the top?
@@ -140,7 +140,7 @@ To compare open-weight models against commercial cloud services, we ran a 12-sce
 | **Qwen4 35B** | **Open-weight** | **83.6 / 100** | **0 of 12** | 4.1 s | **~USD 1–2** | Lowest API cost |
 | **Gemma 4 26B** | **Open-weight** | **80.3 / 100** | **0 of 12** | **3.5 s** | **~USD 1–2** | Fastest cloud response |
 
-Cost estimates assume 15,000–25,000 input tokens per full-chart question—where one token is about three-quarters of a word—at December 2026 OpenRouter rates: roughly USD 0.20 per million tokens for Gemma 4 31B and USD 0.06–0.07 for Qwen4 35B and Gemma 4 26B, versus USD 4.00 for Claude Opus 5.5. Because 12 scenarios is a small sample, treat differences within about 1.5 points as ties; on the full 34-scenario cloud run, Qwen4 35B scored 88.4 and Gemma 4 26B scored 82.9.
+Cost estimates assume each full-chart question sends 15,000–25,000 tokens, where a token is about three-quarters of a word. They use December 2026 OpenRouter prices: about USD 0.20 per million tokens for Gemma 4 31B, USD 0.06–0.07 for Qwen4 35B and Gemma 4 26B, and USD 4.00 for Claude Opus 5.5. Twelve scenarios is a small sample, so treat scores within about 1.5 points as ties. On the full 34-scenario cloud run, Qwen4 35B scored 88.4 and Gemma 4 26B scored 82.9.
 
 ## What the Scores Look Like on Real Questions {#real-examples}
 
@@ -228,7 +228,7 @@ The three examples below come from our 64 GB clinic Mac run and quote each model
 > [!WARNING] AI reviewers are not a substitute for clinician validation
 > These scores come from two independent AI reviewers plus automated date and citation checks across [34 synthetic clinical scenarios](questions.md). They catch wrong dates, wrong values, and missing links consistently, **but they do not replace review by frontline clinicians**. Our next step is having OpenMRS clinicians grade a sample of these same answers in parallel to measure agreement with bedside judgment. Every answer in OpenMRS still requires clinician verification against the linked records.
 
-- **Testing new models:** All 34 synthetic scenarios and test configs live in [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals). Standalone one-command packaging is in progress, as detailed in [Architecture & Scoring](comparing-answer-paths.md); contact the team to add a model in the meantime.
+- **Testing new models:** All 34 synthetic scenarios and test configs live in [pmanko/openmrs-chartsearchai-evals](https://github.com/pmanko/openmrs-chartsearchai-evals). To test your own model, follow the step-by-step [evaluation tutorial](https://github.com/pmanko/openmrs-chartsearchai-evals/blob/main/TUTORIAL.md).
 - **Full interactive run reports:** Open the individual test reports below for every conversation transcript, timing breakdown, and reviewer note. These reports currently run on our research viewer using the internal labels **"Hub"** for the AI Engine and **"Bundled"** for built-in mode until migration to `ai.openmrs.org` finishes:
   - [64 GB Clinic Mac: AI Engine vs. Built-In Mode Across 6 Local Models — 34 scenarios](https://reports.openclinai.org/2026-12-05-chartsearchai-macbook-bundled-vs-hub-eval/)
   - [Hospital GPU, 64 GB Clinic Mac & Cloud Compared — 34 scenarios](https://reports.openclinai.org/2026-12-04-chartsearchai-three-tier-expanded-eval/)
