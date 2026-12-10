@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "liquid-5arm-judged-2026-06-18",
-  "title": "Fast on-device models or a careful AI team — which is safer?",
-  "summary": "Two patients, 8 clinical questions, five AI setups: Google's Gemma 12B and 4B single models, two brand-new on-device 'Liquid' (LFM2) single models (24B and 1.2B), and our multi-agent AI team. Every answer was graded against the full patient chart by an automated clinical rubric.",
-  "takeaway": "The Gemma 12B single model was the most accurate and the safest — no unsafe answers, and it cited a chart record for every claim. The two new Liquid models were the fastest but the least safe: they often answered confidently without grounding their claims in the chart (almost never citing a record) and produced several unsafe answers — including a 'no allergies' reply for a patient whose chart documents a penicillin allergy. The AI team cited its sources and was far safer than the Liquid models, though it didn't beat the strong single model here. These are directional results from a single automated judge on a small sample, not a formal benchmark.",
+  "title": "Gemma Single Models vs. Fast Liquid Baselines",
+  "summary": "Across two HIV patients and 8 clinical questions, we compared Gemma 4 12B and E4B singles, Liquid LFM2 24B and 1.2B singles, and an AI team.",
+  "takeaway": "Solo Gemma 4 12B and E4B delivered zero unsafe answers with grounded chart citations, whereas ultra-small Liquid LFM2 models dropped citations and missed a documented penicillin allergy.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
@@ -13,5 +13,11 @@
     "lfm2-1.2b-baseline": "Liquid LFM2 1.2B (tiny on-device single)",
     "lfm2-24b-baseline": "Liquid LFM2 24B (on-device single model)"
   },
-  "date": "2026-06-18"
+  "date": "2026-06-18",
+  "subtitle": "Comparing Gemma 4 (12B, E4B), ultra-fast Liquid LFM2 (24B, 1.2B), and an early AI team on HIV charts.",
+  "highlights": [
+    "**Safe Leaders:** Gemma 4 12B (89.8/100) and compact Gemma 4 E4B (79.5/100) both recorded 0 unsafe answers.",
+    "**Speed vs. Safety:** Liquid LFM2 answered in 1–3s but scored 31.0–46.4/100 with 3–4 unsafe answers out of 8.",
+    "**Allergy Miss:** Unchecked Liquid models falsely reported 'no allergies' on a chart documenting penicillin allergy."
+  ]
 }

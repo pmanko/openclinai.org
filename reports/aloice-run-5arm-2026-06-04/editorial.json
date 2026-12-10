@@ -2,13 +2,19 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "aloice-run-5arm-2026-06-04",
-  "title": "How safe were our earliest AI-team setups?",
-  "summary": "An earlier, broader sweep of 22 scenarios on the same patient, comparing the Gemma 12B single model with several AI-team configurations. This run predates our safety cross-checker and the temporal-reasoning fixes.",
-  "takeaway": "The Advanced AI team led on both accuracy and completeness — but the smaller team tiers produced several unsafe answers (Basic tier: 5). That's exactly what motivated the cross-checking 'validator' added in the later runs.",
+  "title": "Early Multi-Agent Team Tiers Baseline",
+  "summary": "An early 36-question sweep on a complex HIV/TB chart comparing solo Gemma 4 12B against four unvalidated multi-agent team tiers prior to safety cross-checking.",
+  "takeaway": "While the Advanced AI team and solo Gemma 4 12B answered without a single harm flag, smaller unvalidated team tiers produced 2–5 unsafe responses—motivating runtime safety validators.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
     "12b-baseline": "Google Gemma 4 12B (single model)"
   },
-  "date": "2026-06-07"
+  "date": "2026-06-07",
+  "subtitle": "Initial 36-question sweep comparing unvalidated early AI team tiers against solo Gemma 4 12B before safety checkers.",
+  "highlights": [
+    "**Clean Top Two:** Advanced AI team (70.4/100) and solo Gemma 4 12B (67.0/100) both finished with 0 unsafe answers.",
+    "**Unchecked Team Risk:** Smaller Basic, 12B, and Standard team tiers produced 2–5 unsafe answers across 36 turns.",
+    "**Design Impact:** Directly motivated adding deterministic date gates and answer verification to later architectures."
+  ]
 }

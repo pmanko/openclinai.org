@@ -87,13 +87,12 @@ def test_catalog_card_renders_hardware_and_disputed_harm_splits(tmp_path: Path, 
         },
     })
 
-    assert 'class="hl-pill hl-hw"' in card_html
+    assert 'class="card-highlights"' not in card_html
+    assert "hl-pill" not in card_html
+    assert 'class="meta-pill meta-hw"' in card_html
     assert hw["gpu"] in card_html
-    assert '<span class="hl-pill hl-safe">' not in card_html
-    warn_match = re.search(r'<span class="hl-pill hl-warn">([^<]+)</span>', card_html)
-    assert warn_match is not None
-    warn_nums = [int(n) for n in re.findall(r"\b\d+\b", warn_match.group(1))]
-    assert 2 in warn_nums and 3 in warn_nums
+    assert '<span class="safe-badge bad">2 unsafe</span>' in card_html
+    assert "(3 disp)" in card_html
 
 
 def test_report_shell_renders_unique_arm_labels_cohorts_and_p50_speed(tmp_path: Path) -> None:
@@ -420,3 +419,115 @@ console.log(JSON.stringify(ctx.__result));
     speed_tab_no_conc = next(t["label"] for t in out["navTabs"] if t["id"] == "speed")
     speed_tab_with_conc = next(t["label"] for t in out["navTabsWithConc"] if t["id"] == "speed")
     assert speed_tab_no_conc != speed_tab_with_conc
+    # Auto-synthesized skimmable Overview elements when editorial.highlights is omitted
+    assert 'class="ov-bottom-line"' in exec_html
+    assert 'class="ov-highlights"' in exec_html
+    assert 'class="skim-details ov-context-details"' in exec_html
+    # Legacy dual-generation CSS classes and duplicate banners are absent
+    for legacy_cls in ("kpi-card", "exec-kpis", "exec-board", "exec-row", "vtiers-banner", "patient-banner"):
+        assert legacy_cls not in exec_html
+
+
+def test_skimmable_catalog_collapses_large_tables_preserving_baseline_and_renders_highlights(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Cards with >4 setups show top 3 + notable baseline up front, collapse remaining setups, and format highlights."""
+    catalog = _load_catalog_module()
+    slug = "2026-11-26-skimmable-card-fixture"
+    rdir = tmp_path / slug
+    rdir.mkdir()
+    (rdir / "index.html").write_text("<html></html>", encoding="utf-8")
+
+    scout = [
+        {"backend": f"arm-{i}", "n": 12, "benchmark_score": 88.0 - i * 2.0, "accuracy_mean": 8.8, "completeness_mean": 8.4, "relevance_mean": 8.6, "harm_count": 0}
+        for i in range(6)
+    ]
+    scout[5]["backend"] = "raw-fhir-baseline"
+    arms_meta = [
+        {"id": s["backend"], "p50_latency_ms": 2500 + idx * 400}
+        for idx, s in enumerate(scout)
+    ]
+    (rdir / "run-summary.json").write_text(
+        json.dumps(
+            {
+                "schema": "openclinai.summary.v2",
+                "schema_version": 2,
+                "slug": slug,
+                "report_family": "wahs",
+                "date": "2026-11-26",
+                "cells": 72,
+                "patients": "Marcus Vance (63 notes), Maurice Auer (129 notes) · 6 scenarios × 6 arms",
+                "scout": scout,
+                "arms": arms_meta,
+                "judging": {"recorded": True, "sentence": "Judged blind in 2 passes."},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(catalog, "REPORTS", tmp_path)
+    monkeypatch.setattr(catalog, "_run_dir_for", lambda _slug: None)
+    card_html = catalog._card(
+        {
+            "slug": slug,
+            "title": "Targeted 16k Retrieval vs. 32k Condensation",
+            "subtitle": "Does 16k note retrieval beat 32k condensation?",
+            "summary": "We tested six setups across two complex patient charts and 12 clinical questions.",
+            "takeaway": "Targeted 16k retrieval beat 32k condensation across all model sizes with zero unsafe answers.",
+            "highlights": [
+                "**Winner:** Arm 0 led at 88.0/100 with 0 unsafe answers.",
+                "**Baseline Gap:** Beat Raw FHIR Baseline by +10.0 points.",
+                "**Speed:** Delivered 2.5s median wait.",
+            ],
+            "family": "wahs",
+            "date": "2026-11-26",
+            "arms": {
+                "arm-0": "Leader Setup",
+                "raw-fhir-baseline": "Raw FHIR Baseline",
+            },
+        }
+    )
+
+    assert f'class="card-title-link" href="{slug}/index.html"' in card_html
+    assert ">2 patients<" in card_html
+    assert ">6 setups<" in card_html
+    assert ">72 graded answers<" in card_html
+    assert 'class="takeaway-bullets"' in card_html
+    assert "<strong>Winner:</strong> Arm 0 led at 88.0/100" in card_html
+    assert "2.5s median wait" in card_html
+    assert '<details class="more-setups"><summary>Show all 6 setups (+2 more)</summary>' in card_html
+    visible_table = card_html.split('<details class="more-setups">', 1)[0]
+    assert "Leader Setup" in visible_table
+    assert "Raw FHIR Baseline" in visible_table
+
+
+def test_curated_archive_titles_and_takeaways_stay_skimmable() -> None:
+    """Every available curated run in reports-index.json keeps concise, skimmable titles, summaries, takeaways, and 3 highlights."""
+    manifest = json.loads((ROOT / "reports" / "reports-index.json").read_text(encoding="utf-8"))
+    runs = manifest.get("runs") or []
+    assert len(runs) >= 40
+    for entry in runs:
+        slug = entry["slug"]
+        title = str(entry.get("title") or "").strip()
+        words = [w for w in title.split() if any(ch.isalnum() for ch in w)]
+        assert 3 <= len(words) <= 10, f"{slug}: title should be 3-10 words for quick scanning, got {len(words)}: {title!r}"
+        assert len(title) <= 65, f"{slug}: title exceeds 65 chars ({len(title)}): {title!r}"
+        if entry.get("availability") == "unavailable":
+            continue
+        summary = str(entry.get("summary") or "").strip()
+        takeaway = str(entry.get("takeaway") or "").strip()
+        highlights = entry.get("highlights")
+        assert len(summary.split()) <= 45, f"{slug}: summary exceeds 45 words ({len(summary.split())})"
+        assert len(takeaway.split()) <= 45, f"{slug}: takeaway exceeds 45 words ({len(takeaway.split())})"
+        assert isinstance(highlights, list) and 2 <= len(highlights) <= 4, f"{slug}: expected 2-4 highlights bullets"
+
+    shell_css = (ROOT / "reports" / "assets" / "report-shell.css").read_text(encoding="utf-8")
+    shell_js = (ROOT / "reports" / "assets" / "report-shell.js").read_text(encoding="utf-8")
+    for dead_token in ("kpi-card", "exec-kpis", "exec-board", "exec-row", "ov-study-brief", "Hardware & serving configuration"):
+        assert dead_token not in shell_css
+        assert dead_token not in shell_js
+    for shell_html_path in sorted((ROOT / "reports").glob("*/index.html")):
+        raw_shell = shell_html_path.read_text(encoding="utf-8")
+        assert "Three-layer read-only evaluation reference" not in raw_shell, shell_html_path
+
+

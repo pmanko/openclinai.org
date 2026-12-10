@@ -2,13 +2,19 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "team-liquid-validated-2026-06-20",
-  "title": "Can a safety checker make a fast on-device AI team safe?",
-  "summary": "A follow-up to the Liquid-team run: same two patients, 16 clinical questions, four AI setups — our proper multi-agent team, a single strong model (Gemma 12B), and the fast on-device 'Liquid' team in two forms: as-is, and with a strong non-Liquid Gemma-12B 'validator' that independently re-checks each answer against the chart before it's returned. Every answer was graded against the full chart by an automated clinical rubric.",
-  "takeaway": "Adding a strong non-Liquid validator to the Liquid team helped — it eliminated the made-up 'I don't know' answers and removed one unsafe response, raising the headline score from 43 to 52 — but it did not make the team safe: the validated Liquid team still produced four unsafe answers (including a harmful regimen error the validator passed) and stayed far below both a proper model team (81) and a single strong model (74). A validator catches over-confident gaps, not the subtler clinical fabrications. These are directional results from a single automated judge on a small sample, not a formal benchmark.",
+  "title": "Adding a Safety Validator to On-Device Teams",
+  "summary": "Across two HIV/TB patients and 16 clinical questions, we compared a Liquid LFM2 team with and without a Gemma 12B validator against Gemma 12B solo and Standard team.",
+  "takeaway": "Adding a Gemma 12B validator lifted the Liquid team by +8.3 points, but four unsafe answers still slipped past review—trailing far behind the harm-free Standard model team.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
     "12b-baseline": "Google Gemma 4 12B (single model)"
   },
-  "date": "2026-06-20"
+  "date": "2026-06-20",
+  "subtitle": "Testing whether a Gemma 12B validator model can make a fast Liquid LFM2 multi-agent team clinically safe.",
+  "highlights": [
+    "**Winner:** Standard multi-agent team led at 81.1/100 (0 unsafe), ahead of solo Gemma 12B (73.7/100, 1 unsafe).",
+    "**Partial Validator Lift:** Gemma 12B checker raised Liquid team +8.3 points (43.2 -> 51.5) and stopped false 'unknown' replies.",
+    "**Residual Harm:** Validated Liquid team still produced 4 unsafe answers, including a missed regimen error."
+  ]
 }

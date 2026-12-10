@@ -294,3 +294,51 @@ def test_revamped_report_shell_has_4_tabs_only_and_supports_domain_guardrails() 
 
     chk = subprocess.run(["node", "--check", str(shell_js)], capture_output=True, text=True, check=False)
     assert chk.returncode == 0, chk.stderr
+
+
+def test_stage_accepts_optional_subtitle_and_highlights_and_validates_types_and_jargon(tmp_path: Path) -> None:
+    mod = _load_publish()
+    reports = tmp_path / "reports"
+    assets = reports / "assets"
+    assets.mkdir(parents=True)
+    for asset_name in ("report-shell.css", "report-shell.js", "dashboard-shell.css", "dashboard-shell.js"):
+        (assets / asset_name).write_text("/* asset */\n", encoding="utf-8")
+    (reports / "reports-index.json").write_text('{"runs": []}', encoding="utf-8")
+
+    pkt = _make_v2_packet(
+        tmp_path / "skim-pkt",
+        slug="2026-11-12-skim-study",
+        title="Engine vs. Bundled on Cloud GPU",
+        date="2026-11-12",
+    )
+    ed = json.loads((pkt / "editorial.json").read_text(encoding="utf-8"))
+    ed["subtitle"] = "Does the engine improve multi-turn HIV chart review over the bundled pathway?"
+    ed["highlights"] = [
+        "**Winner:** Frozen Model 12B reached 73.0/100 across both clinical turns.",
+        "**Safety:** Recorded 1 confirmed harm flag requiring follow-up review.",
+    ]
+    (pkt / "editorial.json").write_text(json.dumps(ed), encoding="utf-8")
+
+    staged = mod.stage_report(run_dir=pkt, slug="2026-11-12-skim-study", reports_root=reports, root=ROOT)
+    assert staged.is_file()
+    manifest = json.loads((reports / "reports-index.json").read_text(encoding="utf-8"))
+    run_entry = manifest["runs"][0]
+    assert run_entry["subtitle"] == ed["subtitle"]
+    assert run_entry["highlights"] == ed["highlights"]
+    catalog_html = (reports / "index.html").read_text(encoding="utf-8")
+    assert "<strong>Winner:</strong>" in catalog_html
+
+    bad_hl = _make_v2_packet(tmp_path / "bad-hl", slug="2026-11-12-bad-hl", date="2026-11-12")
+    ed_bad = json.loads((bad_hl / "editorial.json").read_text(encoding="utf-8"))
+    ed_bad["highlights"] = "not a list"
+    (bad_hl / "editorial.json").write_text(json.dumps(ed_bad), encoding="utf-8")
+    with pytest.raises(ValueError, match="highlights must be a list"):
+        mod.stage_report(run_dir=bad_hl, slug="2026-11-12-bad-hl", reports_root=reports, root=ROOT)
+
+    jargon_hl = _make_v2_packet(tmp_path / "jargon-hl", slug="2026-11-12-jargon-hl", date="2026-11-12")
+    ed_jargon = json.loads((jargon_hl / "editorial.json").read_text(encoding="utf-8"))
+    ed_jargon["highlights"] = ["**Internal leak:** Tested against parity tap endpoint."]
+    (jargon_hl / "editorial.json").write_text(json.dumps(ed_jargon), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"highlights\[0\] rejected"):
+        mod.stage_report(run_dir=jargon_hl, slug="2026-11-12-jargon-hl", reports_root=reports, root=ROOT)
+

@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "2026-10-30-wahs-phase2-eval",
-  "title": "Can deterministic chart condensation shrink an 18 MB medical record by 99% without losing active problems, drug conflicts, or privacy protections?",
-  "summary": "Before putting an AI model in the loop, we tested our chart condenser and clinical rule engine on 32 test cases across 53 years of multi-clinic records. The test checked whether shrinking an 18 MB health export into 2k–8k token summaries preserves all active conditions and allergies, catches 15 planted cross-clinic prescription and staging conflicts, and blocks sensitive mental-health or substance-use records when sharing externally.",
-  "takeaway": "The condenser and rule engine passed all 32 test cases at every summary size (8k, 4k, and 2k tokens), shrinking a 53-year chart by over 99.6% while keeping 100% of active medications and allergies, catching all 15 cross-clinic conflicts with clickable source links, and blocking 100% of sensitive records in external-share mode.",
+  "title": "Deterministic 99% Chart Condensation & Privacy Gate",
+  "summary": "Before adding an LLM, we tested our deterministic chart condenser and rule engine across 32 rubric cases at 8k, 4k, and 2k token budgets on a 53-year multi-clinic record.",
+  "takeaway": "Deterministic condensation shrank an 18 MB chart by over 99.6% while passing 32/32 safety, conflict-detection, and sensitive-record redaction checks across all 8k, 4k, and 2k summary tiers.",
   "family": "wahs",
   "featured": true,
   "arms": {
@@ -16,5 +16,11 @@
     "label": "Try the WA Health Summary Demo",
     "url": "https://wahs-demo.openclinai.org/"
   },
-  "date": "2026-10-30"
+  "date": "2026-10-30",
+  "subtitle": "Verifying that shrinking an 18 MB, 53-year record into 2k–8k summaries preserves active conditions, drug alerts, and privacy.",
+  "highlights": [
+    "**100% Safety Retention:** Preserved all active medications, allergies, and problems at 8k, 4k, and 2k budgets (88.6/100).",
+    "**Conflict Detection:** Flagged all 15 planted cross-clinic prescription and kidney-staging conflicts with source links.",
+    "**Privacy Gate:** Blocked 100% of sensitive mental-health and substance-use records in external sharing mode."
+  ]
 }
