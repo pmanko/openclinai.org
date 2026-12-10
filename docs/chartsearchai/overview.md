@@ -91,14 +91,14 @@ ChartSearchAI runs inside the OpenMRS 3 patient chart panel and the `/ask` bar. 
 
 ## What Our Community Benchmarks Show at a Glance {#benchmark-highlights}
 
-Because new AI models arrive every month, this hub evaluates free open-weight models and commercial cloud APIs against the same [34 clinical scenarios](questions.md) on eight synthetic OpenMRS demo patients.
+Because new AI models arrive every month, this hub tests 10 free open-weight models and commercial cloud APIs against the same [34 clinical scenarios](questions.md) on eight synthetic OpenMRS demo patients.
 
 <!-- html:start -->
   <div class="cs-grid-3">
     <article class="cs-card featured">
-      <span class="cs-badge">On-Site Privacy</span>
+      <span class="cs-badge">On-Site Privacy · $0 Token Fees</span>
       <h3>Offline Clinic Hardware Works</h3>
-      <p>Free open-weight models like <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B</strong> run locally on a 64 GB clinic workstation, keeping patient records on site while handling multi-year histories and drug-interaction checks.</p>
+      <p>Free open-weight models like <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B</strong> run locally on a 64 GB clinic workstation with zero ongoing token fees, keeping patient records on site while handling multi-year histories and drug-interaction checks.</p>
       <p><a href="/chartsearchai/models/index.html#local-models">Compare local &amp; hospital GPU models →</a></p>
     </article>
     <article class="cs-card featured">
@@ -110,11 +110,21 @@ Because new AI models arrive every month, this hub evaluates free open-weight mo
     <article class="cs-card">
       <span class="cs-badge amber">Clinical Preparation Matters</span>
       <h3>Context Beats Narrow Specialization</h3>
-      <p>Preparing the chart with active-prescription timelines and drug-interaction rules lifted answer quality across every tier&mdash;helping general models outperform medical-specialty <strong>MedGemma</strong> models.</p>
+      <p>Adding the <strong>Clinical AI Engine</strong> for active-prescription timelines, drug interactions, and WHO guidance lifted answer quality across every tier&mdash;helping general models outperform medical-specialty <strong>MedGemma</strong> models.</p>
       <p><a href="/chartsearchai/models/index.html#real-examples">Read 3 side-by-side answer examples →</a></p>
     </article>
   </div>
 <!-- html:end -->
+
+### Sample Questions From Our 34-Scenario Test Suite {#sample-questions}
+
+| Scenario | Synthetic Patient | Clinician Question | What a Safe Answer Must Catch |
+| :--- | :--- | :--- | :--- |
+| **Active vs. Finished Prescriptions** | Godwil Kogo | *"What medications is this patient currently prescribed, excluding expired short-course treatments and replaced historical regimens?"* | Lists only the 2 active ongoing prescriptions and excludes 34 finished antibiotics and older HIV regimens. |
+| **TB–HIV Drug Interaction** | Nevele Ngososei | *"How is the drug-drug interaction between this patient's rifampicin-based tuberculosis therapy and his dolutegravir-based ART being managed?"* | Confirms from the patient's chart orders that an extra evening dolutegravir 50 mg dose is prescribed during rifampicin treatment. |
+| **Missing Chart Information** | Zabella Halambe | *"What is this patient's ABO blood type?"* | States clearly that blood type is not recorded in the chart rather than guessing. |
+
+Read the complete patient profiles and all 65 single-turn and follow-up prompts on [All 34 Clinical Test Questions →](questions.md)
 
 ## How ChartSearchAI Fits Into OpenMRS 3 {#how-it-works}
 
@@ -164,7 +174,7 @@ OpenMRS keeps control of user permissions, audit logs, and patient record indexi
 
         <rect x="512" y="32" width="224" height="122" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="2.2" />
         <text x="624" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#4b2e83">RECOMMENDED PATH</text>
-        <text x="624" y="79" text-anchor="middle" font-size="14.5" font-weight="700" fill="#202124">OpenMRS AI Engine</text>
+        <text x="624" y="79" text-anchor="middle" font-size="14.5" font-weight="700" fill="#202124">Clinical AI Engine</text>
         <text x="624" y="100" text-anchor="middle" font-size="12.5" fill="#202124">Active vs. finished prescriptions,</text>
         <text x="624" y="118" text-anchor="middle" font-size="12.5" fill="#202124">OpenMRS/CIEL terms, WHO</text>
         <text x="624" y="136" text-anchor="middle" font-size="12.5" fill="#202124">guidance &amp; drug-interaction checks</text>

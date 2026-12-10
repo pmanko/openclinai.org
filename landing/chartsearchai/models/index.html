@@ -55,50 +55,49 @@
     </section>
 
 <section id="tldr" class="cs-section page-width">
-  <h2>Quick Terms &amp; Setup Recommendations</h2>
-  <div class="cs-callout note">
-    <p class="cs-callout-title">Four terms used on this page</p>
-    <p><strong>Open-weight model:</strong> An AI model such as Gemma 4, Qwen4, or MedGemma that you can download for free and run on your own hardware so patient data stays on site.</p>
-    <p><strong>Model size — 4B, 12B, 26B, 35B:</strong> "B" stands for billions of parameters. Larger models usually handle long multi-visit charts more reliably but need more memory.</p>
-    <p><strong>OpenMRS AI Engine:</strong> Companion service <code>openmrs-ai-engine</code> that prepares the chart before calling the model—building an active-medication timeline, mapping OpenMRS concepts, and adding drug-interaction and WHO guideline context.</p>
-    <p><strong>Built-in mode:</strong> ChartSearchAI's simpler fallback inside OpenMRS that sends chart records to the model in a single prompt without that timeline preparation.</p>
-  </div>
+  <h2>What We Tested &amp; Why We Recommend These Models</h2>
+  <p>We evaluated <strong>10 open-weight and commercial models</strong> across <a href="/chartsearchai/questions/index.html">34 synthetic OpenMRS clinical scenarios</a> covering HIV, tuberculosis co-treatment, pregnancy care, chronic kidney disease, drug allergies, and missing chart facts:</p>
+  <ul>
+    <li><strong>12B and larger models crossed the reliability threshold:</strong> <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B / 12B / 31B</strong> paired with the <strong>Clinical AI Engine</strong> (<code>openmrs-ai-engine</code>) reliably separated current medicines from finished courses, read multi-year lab trends in the right direction, and stated when records were missing.</li>
+    <li><strong>Small 4B models missed patient-specific orders:</strong> Compact 4B models—including <code>gemma-4-E4B</code>, the current default in built-in <code>config.xml</code>—frequently recited generic guidelines without checking the patient's prescriptions or mixed up past and current dates.</li>
+    <li><strong>Clinical preparation beat narrow medical fine-tuning, with $0 local token costs:</strong> Pairing strong general open-weight models with the Clinical AI Engine outperformed medical-specialty <strong>MedGemma</strong> models at roughly twice the speed—and self-hosting open-weight models carries <strong>zero ongoing per-question or token fees</strong>.</li>
+  </ul>
   <div class="cs-callout important">
     <p class="cs-callout-title">New models arrive monthly — treat these as starting points</p>
-    <p>No single model fits every clinic permanently. The recommendations below reflect our December 2026 benchmarks across <a href="/chartsearchai/questions/index.html">34 synthetic OpenMRS clinical scenarios</a>. Compare the ranked tables and sample answers below against your site's hardware and data-privacy policies.</p>
+    <p>No single model fits every clinic permanently. Use the four setup cards below to pick a starting point for your hardware and privacy rules, then inspect the ranked tables and verbatim sample answers underneath.</p>
   </div>
   <div class="cs-grid-2">
     <article class="cs-card featured">
-      <span class="cs-badge">Offline Clinic Computer · Local Data</span>
+      <span class="cs-badge">Offline Clinic Computer · $0 Token Cost</span>
       <h3>64 GB Mac or Clinic Workstation</h3>
-      <p><strong>Starting point:</strong> <strong>Qwen4 35B</strong> or <strong>Gemma 4 26B</strong> with the OpenMRS AI Engine.</p>
+      <p><strong>Starting point:</strong> <strong>Qwen4 35B</strong> or <strong>Gemma 4 26B</strong> with the Clinical AI Engine.</p>
       <ul>
-        <li>Patient data never leaves the clinic, and both models completed all 34 scenarios with zero safety flags.</li>
+        <li>Patient data never leaves the clinic, internet is only needed once at setup, and both models had zero safety flags across all 34 scenarios.</li>
         <li><strong>Qwen4 35B</strong> gave the most complete multi-year summaries, while <strong>Gemma 4 26B</strong> uses roughly half the memory.</li>
       </ul>
     </article>
     <article class="cs-card featured">
-      <span class="cs-badge teal">Hospital or Regional Server · Local Network</span>
+      <span class="cs-badge teal">Hospital or Regional Server · $0 Token Cost</span>
       <h3>Server With a Graphics Card</h3>
-      <p><strong>Starting point:</strong> <strong>Gemma 4 26B</strong> on 24 GB+ GPUs, or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs, with the AI Engine.</p>
+      <p><strong>Starting point:</strong> <strong>Gemma 4 26B</strong> on 24 GB+ GPUs, or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs, with the Clinical AI Engine.</p>
       <ul>
-        <li><strong>Gemma 4 12B</strong> fits single-GPU hospital servers that cannot load larger 26B–35B models.</li>
-        <li>Adding the AI Engine raised date and active-prescription accuracy substantially over built-in mode on the same GPU.</li>
+        <li><strong>Gemma 4 12B</strong> fits single-GPU hospital servers that cannot load larger 26B–35B models, serving multiple clinics on your local network.</li>
+        <li>Adding the Clinical AI Engine raised date and active-prescription accuracy substantially over built-in mode on the same GPU.</li>
       </ul>
     </article>
     <article class="cs-card">
-      <span class="cs-badge">Cloud AI Service · Zero Local GPU</span>
+      <span class="cs-badge">Cloud AI Service · Pay Per Question</span>
       <h3>External Cloud API</h3>
       <p><strong>Starting point:</strong> Open-weight <strong>Gemma 4 31B</strong>, or commercial <strong>Gemini 4 Hydrogen</strong> and <strong>Claude Opus 5.5</strong>.</p>
       <ul>
-        <li>Requires institutional approval before sending patient records to an external cloud provider.</li>
-        <li>Open-weight <strong>Gemma 4 31B</strong> matched leading commercial models closely at roughly one-twentieth of the API cost.</li>
+        <li>Works even when your OpenMRS server only has 8 GB of RAM, provided institutional policy permits an external cloud provider.</li>
+        <li>Open-weight <strong>Gemma 4 31B</strong> matched leading commercial models closely at roughly USD 3–5 per 1,000 chart questions versus USD 60–80.</li>
       </ul>
     </article>
     <article class="cs-card caution">
       <span class="cs-badge red">Not Recommended for Complex Charts</span>
-      <h3>Small 4B Models &amp; Unchanged Built-In Default</h3>
-      <p><strong>Avoid on multi-medication charts:</strong> <strong>Gemma 4 E4B</strong> and <strong>MedGemma 1.5 4B</strong>.</p>
+      <h3>Small 4B Models &amp; 8 GB Local Hosting</h3>
+      <p><strong>Avoid on multi-medication charts:</strong> <strong>Gemma 4 E4B</strong>, <strong>MedGemma 1.5 4B</strong>, and hosting local models on an 8 GB OpenMRS server.</p>
       <ul>
         <li>Small 4B models often recite generic guidelines without checking the patient&rsquo;s own prescriptions or mix up past and current dates.</li>
         <li>ChartSearchAI&rsquo;s built-in mode currently defaults to <code>gemma-4-E4B</code> in <code>config.xml</code>; switch to a 12B+ model before testing complex charts.</li>
@@ -108,6 +107,13 @@
 </section>
 <section id="ranked-models" class="cs-section page-width">
   <h2>Ranked Results &amp; How to Read the Score</h2>
+  <div class="cs-callout note">
+    <p class="cs-callout-title">Four terms used in the tables below</p>
+    <p><strong>Open-weight model:</strong> An AI model such as Gemma 4, Qwen4, or MedGemma that you can download for free and run on your own hardware with zero per-question fees.</p>
+    <p><strong>Model size — 4B, 12B, 26B, 35B:</strong> "B" stands for billions of parameters. Larger models usually handle long multi-visit charts more reliably but need more memory.</p>
+    <p><strong>Clinical AI Engine:</strong> Companion service <code>openmrs-ai-engine</code>—formerly named <code>med-agent-hub</code>—that builds an active-medication timeline, maps OpenMRS concepts, and adds DDInter 2.0 drug-interaction and WHO guideline context before calling the model.</p>
+    <p><strong>Built-in mode:</strong> ChartSearchAI's simpler fallback inside OpenMRS that sends chart records to the model in a single prompt without DDInter, WHO guideline cards, or precomputed prescription end dates.</p>
+  </div>
   <p>Every setup answered the same questions across eight synthetic OpenMRS patient charts. Two independent AI reviewers—Claude Opus 5.5 and GPT-6 Astra—graded each answer without knowing which model wrote it, alongside automated checks on dates, chart record links, and missing information.</p>
   <div class="cs-score-key" role="region" aria-label="How to read the score out of 100">
     <div class="cs-band high">
