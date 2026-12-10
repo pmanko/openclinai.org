@@ -1,325 +1,270 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ChartSearchAI · Open Clinical AI</title>
-<meta name="description" content="Review patient charts in OpenMRS with questions, trends and linked source evidence." />
-<link rel="canonical" href="https://openclinai.org/chartsearchai/" />
-<meta property="og:url" content="https://openclinai.org/chartsearchai/" />
-<meta property="og:title" content="ChartSearchAI" />
-<meta property="og:description" content="Review patient charts in OpenMRS with questions, trends and linked source evidence." />
-<meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
-<meta name="theme-color" content="#4b2e83" />
-<meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="/styles.css?v=20260915-projects" />
-<link rel="stylesheet" href="/projects.css?v=20260915-resources" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenMRS ChartSearchAI · OpenMRS AI</title>
+  <meta name="description" content="OpenMRS ChartSearchAI lets clinicians ask plain-language questions inside a patient&#x27;s chart and inspect linked OpenMRS records, running on local clinic hardware or cloud APIs." />
+  <link rel="canonical" href="https://openclinai.org/chartsearchai/" />
+  <meta property="og:url" content="https://openclinai.org/chartsearchai/" />
+  <meta property="og:title" content="OpenMRS ChartSearchAI · OpenMRS AI" />
+  <meta property="og:description" content="OpenMRS ChartSearchAI lets clinicians ask plain-language questions inside a patient&#x27;s chart and inspect linked OpenMRS records, running on local clinic hardware or cloud APIs." />
+  <meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
+  <meta name="theme-color" content="#4b2e83" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/projects.css" />
+  <link rel="stylesheet" href="/chartsearchai/guide.css" />
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to content</a>
-<header class="site-header project-header">
-<a class="brand" href="/" aria-label="Open Clinical AI home">
-<span class="brand-mark" aria-hidden="true">
-<span>
-</span>
-</span>
-<span>Open Clinical AI</span>
-</a>
-<nav class="primary-nav" aria-label="Primary navigation">
-<a href="/#project">Client Apps</a>
-<a href="/#hub">AI Engine</a>
-<a href="/#evidence">Evaluation</a>
-<a href="/#experiments">Experiments</a>
-<a href="/projects/">Projects</a>
-<a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-<a href="/#about">About</a>
-</nav>
-<details class="nav-toggle">
-<summary>Menu</summary>
-<nav aria-label="Mobile navigation">
-<a href="/#project">Client Apps</a>
-<a href="/#hub">AI Engine</a>
-<a href="/#evidence">Evaluation</a>
-<a href="/#experiments">Experiments</a>
-<a href="/projects/">Projects</a>
-<a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
-<a href="/#about">About</a>
-</nav>
-</details>
-</header>
-<main id="main-content" tabindex="-1">
-<section class="project-intro page-width">
-<nav class="breadcrumbs" aria-label="Breadcrumb">
-<a href="/#project">Client Apps</a> · ChartSearchAI
-</nav>
-<div class="overview-grid ">
-<div>
-<p class="section-kicker">ChartSearchAI · OpenMRS Point-of-Care EHR</p>
-<h1>Ask questions about a patient’s chart.</h1>
-<p class="overview-lead">Ask questions about a patient’s history, explore trends and inspect the source records behind an answer. ChartSearchAI brings this workflow into OpenMRS across both the bundled provider and Med Agent Hub.</p>
-<div class="project-actions">
-<a class="button button-primary" href="#openmrs">Watch the recorded walkthroughs <span aria-hidden="true">↓</span>
-</a>
-<a class="button button-secondary" href="/chartsearchai/comparing-answer-paths/index.html">Compare Bundled vs. Hub Paths <span aria-hidden="true">→</span>
-</a>
-<a class="button button-secondary" href="/docs/openmrs-upstream/index.html">OpenMRS Upstream PRs <span aria-hidden="true">→</span>
-</a>
-</div>
-</div>
-</div>
-</section>      <section id="openmrs" class="section openmrs-section">
-        <div class="page-width section-heading-row">
-          <div>
-            <p class="section-kicker">OpenMRS integration · Recorded examples</p>
-            <h2>ChartSearchAI in the patient chart.</h2>
-          </div>
-          <p>
-            ChartSearchAI is an application for patient-chart questions in OpenMRS. Fresh installations retain the bundled provider; deployments may configure the same lifecycle through Med Agent Hub. The recording uses that configured Hub provider and stores each stage in one chat message. The initial Answer is displayed before validation and In-Depth finish. Optional checks, In-Depth and live text updates depend on the selected provider and model; unsupported stages do not prevent the answer from being shown. Streaming can also be turned off.
-          </p>
-        </div>
-        <div class="page-width feature-media">
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            poster="/media/openmrs-evidence-poster.webp"
-            aria-label="Two-times-speed OpenMRS demonstration of a checked E4B answer, evidence records, and in-depth response"
-          >
-            <source src="https://storage.googleapis.com/openclinai-media/catalyst/openmrs-e4b-staged-demo.mp4" type="video/mp4" />
-            Your browser does not support embedded video.
-          </video>
-          <div class="media-caption">
-            <div>
-              <strong>Gemma 4 E4B response example</strong>
-              <span>Initial Answer, validation state, source records, and In-Depth.</span>
-            </div>
-            <span>1:45 · silent recording at 2× speed</span>
-          </div>
-          <details class="transcript">
-            <summary>Transcript (silent recording)</summary>
-            <ol>
-              <li>A clinician opens the AI Chart Search panel from a patient's chart and asks a question.</li>
-              <li>The initial Answer appears, generated by the Gemma 4 E4B model with answer checking enabled.</li>
-              <li>The same message updates in place to show the validation result: checked, edited, needs review, or unavailable.</li>
-              <li>Source records appear as reference tiles, showing which chart entries the answer used.</li>
-              <li>The In-Depth section generates additional detail once the checked answer is available.</li>
-            </ol>
-          </details>
-        </div>
-        <div class="page-width lifecycle-row" role="list" aria-label="Answer lifecycle">
-          <div role="listitem">
-<span>01</span>
-<strong>Initial Answer</strong>
-<p>Displayed when the answer stage finishes.</p>
-</div>
-          <div role="listitem">
-<span>02</span>
-<strong>Validation result</strong>
-<p>The same message records checked, edited, needs review, or unavailable.</p>
-</div>
-          <div role="listitem">
-<span>03</span>
-<strong>Source records</strong>
-<p>References show the chart entries used by the final answer.</p>
-</div>
-        </div>
+  <a class="skip-link" href="#main-content">Skip to content</a>
 
-        <div class="page-width section-heading-row hub-fold">
-          <div>
-            <p class="section-kicker">More recorded examples</p>
-            <h3>Additional OpenMRS sessions.</h3>
-          </div>
-          <p>These recordings use the local OpenMRS stack with the configured Med Agent Hub provider. Captions identify the stage shown; the bundled provider remains a supported separate path.</p>
-        </div>
-        <div class="page-width video-grid">
-          <article class="video-item">
-            <video
-              controls
-              playsinline
-              preload="metadata"
-              poster="/media/openmrs-answer-poster.webp"
-              aria-label="OpenMRS multi-turn demonstration using the checked 12B model profile"
-            >
-              <source src="https://storage.googleapis.com/openclinai-media/catalyst/openmrs-12b-multiturn-demo.mp4" type="video/mp4" />
-              Your browser does not support embedded video.
-            </video>
-            <div>
-              <p class="video-meta">12B profile <span>7:09</span>
-</p>
-              <h3>Gemma 4 12B multi-turn session</h3>
-              <p>Shows the Answer, validation update, evidence, In-Depth, and a new question that interrupts unfinished In-Depth.</p>
-              <details class="transcript">
-                <summary>Transcript (silent recording)</summary>
-                <ol>
-                  <li>A clinician asks a question using Gemma 4 12B, a 12-billion-parameter model, with checking enabled; the initial Answer appears.</li>
-                  <li>The message updates with the validation result and resolved evidence tiles.</li>
-                  <li>The In-Depth section begins generating additional detail.</li>
-                  <li>Before In-Depth finishes, the clinician asks a new question, which interrupts the unfinished In-Depth and starts a new answer cycle.</li>
-                  <li>The conversation continues, with each new question following the same checked-answer lifecycle.</li>
-                </ol>
-              </details>
-            </div>
-          </article>
-          <article class="video-item screenshot-item">
-            <img
-              src="/media/openmrs-evidence-poster.webp"
-              alt="OpenMRS chart with the AI Chart Search panel showing verified evidence records for a weight trend answer"
-              width="1280"
-              height="720"
-              loading="lazy"
-            />
-            <div>
-              <p class="video-meta">Evidence tiles <span>OpenMRS</span>
-</p>
-              <h3>Resolved chart records</h3>
-              <p>Each tile shows the record type, date, value used, source identifier, and grounding result.</p>
-            </div>
-          </article>
-        </div>
+  <header class="omrs-header">
+    <div class="page-width omrs-header-inner">
+      <a class="omrs-brand" href="/chartsearchai/index.html" aria-label="OpenMRS AI ChartSearchAI home">
+        <span class="omrs-brand-dot" aria-hidden="true"></span>
+        <span>OpenMRS AI · ChartSearchAI</span>
+        <span class="omrs-preview-tag">ai.openmrs.org preview</span>
+      </a>
+      <nav class="omrs-nav" aria-label="OpenMRS AI navigation">
+        <a href="/chartsearchai/index.html" aria-current="page">Overview</a>
+        <a href="/chartsearchai/models/index.html">Model Selection</a>
+        <a href="/chartsearchai/questions/index.html">34 Test Questions</a>
+        <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Scoring</a>
+        <a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Wiki Setup Guide <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
 
-        <div id="answer-workflow" class="page-width section-heading-row hub-fold">
-          <div>
-            <p class="section-kicker">Med Agent Hub</p>
-            <h3>How each answer is produced.</h3>
-          </div>
-          <p>
-            ChartSearchAI owns the OpenMRS workflow and can execute it through either its bundled provider or a configured Med Agent Hub provider. The five stages below describe the Hub configuration in this recording. Other configurations may support fewer stages; the interface reports the checks that actually ran.
-          </p>
+  <main id="main-content" tabindex="-1">
+    <section class="cs-intro page-width">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <span>OpenMRS AI · ChartSearchAI</span>
+      </nav>
+      <p class="section-kicker">OpenMRS AI · Point-of-Care Chart Assistant &amp; Model Benchmarks</p>
+      <h1>Plain-language clinical chart answers inside OpenMRS 3, backed by open benchmarks.</h1>
+      <p class="cs-lead">ChartSearchAI lets clinicians ask plain-language questions inside an OpenMRS 3 patient chart and inspect linked source records. These pages share open model benchmarks and clinical test questions across clinic hardware, hospital servers, and cloud APIs.</p>
+        <div class="project-actions">
+          <a class="button button-primary" href="/chartsearchai/models/index.html">Choose a Model &amp; View Rankings →</a>
+          <a class="button button-secondary" href="/chartsearchai/questions/index.html">Read All 34 Test Questions →</a>
+          <a class="button button-secondary" href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">OpenMRS Wiki Setup Guide ↗</a>
         </div>
-        <div class="page-width stage-flow" role="list" aria-label="Med Agent Hub answer stages">
-          <div class="stage" role="listitem">
-            <span>1</span>
-            <strong>Context</strong>
-            <p>Load patient records and source provenance.</p>
-          </div>
-          <div class="stage" role="listitem">
-            <span>2</span>
-            <strong>Answer</strong>
-            <p>Generate the initial answer with the selected profile.</p>
-          </div>
-          <div class="stage" role="listitem">
-            <span>3</span>
-            <strong>Check</strong>
-            <p>Apply deterministic temporal and output rules.</p>
-          </div>
-          <div class="stage" role="listitem">
-            <span>4</span>
-            <strong>Evidence</strong>
-            <p>Resolve citations and record grounding results.</p>
-          </div>
-          <div class="stage" role="listitem">
-            <span>5</span>
-            <strong>In-Depth</strong>
-            <p>Generate additional detail from the checked answer.</p>
-          </div>
-        </div>
+    </section>
 
-      </section>
+<section id="what-clinicians-can-ask" class="cs-section page-width">
+  <h2>What Clinicians Can Ask in OpenMRS 3</h2>
+  <p>ChartSearchAI runs inside the OpenMRS 3 patient chart panel and the <code>/ask</code> bar. Clinicians can ask direct questions during a visit and open cited records in one click.</p>
+  <div class="cs-grid-3">
+    <article class="cs-card">
+      <span class="cs-badge">Multi-Year History</span>
+      <h3>Lab Trends &amp; Regimen Changes</h3>
+      <p><em>&ldquo;How have this patient&rsquo;s viral loads, CD4 counts, and weights changed since the last regimen switch?&rdquo;</em></p>
+      <p>Summarizes multi-year records in clear prose or dated tables, with clickable links to each OpenMRS visit and lab observation.</p>
+    </article>
+    <article class="cs-card">
+      <span class="cs-badge teal">Medication Timelines</span>
+      <h3>Current Orders &amp; Drug Interactions</h3>
+      <p><em>&ldquo;Which medications is this patient still taking today, and how is the rifampicin interaction being managed?&rdquo;</em></p>
+      <p>Separates finished short courses from ongoing prescriptions, maps OpenMRS and CIEL terms, and adds drug-interaction checks and WHO guidelines.</p>
+    </article>
+    <article class="cs-card">
+      <span class="cs-badge amber">Evaluated Goal</span>
+      <h3>Accurate Info or Safe Abstention</h3>
+      <p><em>&ldquo;Summarize recent visits, documented allergies, and overdue labs.&rdquo;</em></p>
+      <p>Aims to return cited facts when documented and abstain when records are missing&mdash;a goal we evaluate across models rather than assume.</p>
+    </article>
+  </div>
+  <h3 id="recorded-walkthrough">Recorded OpenMRS 3 Walkthrough</h3>
+  <div class="video-grid" style="margin-top: 18px;">
+    <article class="video-item">
+      <video
+        controls
+        playsinline
+        preload="metadata"
+        poster="/media/openmrs-answer-poster.webp"
+        aria-label="OpenMRS 3 multi-turn ChartSearchAI demonstration using Gemma 4 12B with source record links"
+      >
+        <source src="https://storage.googleapis.com/openclinai-media/catalyst/openmrs-12b-multiturn-demo.mp4" type="video/mp4" />
+        Your browser does not support embedded video.
+      </video>
+      <div>
+        <p class="video-meta">OpenMRS 3 Patient Chart <span>Gemma 4 12B · Follow-Up Q&amp;A</span></p>
+        <h3>Chart conversation with linked source records</h3>
+        <p>Shows a clinician asking follow-up questions inside an OpenMRS patient chart, streaming answers live, and inspecting the cited chart entries behind each statement.</p>
+        <details class="transcript">
+          <summary>Transcript — silent recording</summary>
+          <ol>
+            <li>A clinician opens ChartSearchAI inside an OpenMRS patient chart and asks an initial clinical question.</li>
+            <li>The answer streams live into the panel, followed by clickable reference tiles pointing to the source OpenMRS records.</li>
+            <li>The clinician asks follow-up questions in the same session, keeping prior chart context across turns.</li>
+          </ol>
+        </details>
+      </div>
+    </article>
+    <article class="video-item screenshot-item">
+      <img
+        src="/media/openmrs-evidence-poster.webp"
+        alt="OpenMRS patient chart showing the ChartSearchAI side panel with verified source record tiles for a weight history question"
+        width="1280"
+        height="720"
+        loading="lazy"
+      />
+      <div>
+        <p class="video-meta">Source Verification <span>OpenMRS 3</span></p>
+        <h3>One-click chart record verification</h3>
+        <p>Each reference tile displays the OpenMRS record type, clinical date, recorded value, and direct link back to the patient chart entry.</p>
+      </div>
+    </article>
+  </div>
+</section>
+<section id="benchmark-highlights" class="cs-section page-width">
+  <h2>What Our Community Benchmarks Show at a Glance</h2>
+  <p>Because new AI models arrive every month, we test 11 free open-weight and commercial models against the same <a href="/chartsearchai/questions/index.html">34 clinical scenarios</a> on eight synthetic OpenMRS demo patients.</p>
+  <div class="cs-grid-3">
+    <article class="cs-card featured">
+      <span class="cs-badge">On-Site Privacy · $0 Token Fees</span>
+      <h3>Offline Clinic Hardware Works</h3>
+      <p>Free open-weight models like <strong>Qwen4 35B</strong> and <strong>Gemma 4 26B</strong> run on a single 64 GB clinic workstation. Patient records stay on site, and there are no per-question fees.</p>
+      <p><a href="/chartsearchai/models/index.html#local-models">Compare local &amp; hospital GPU models →</a></p>
+    </article>
+    <article class="cs-card featured">
+      <span class="cs-badge teal">Open-Weight vs. Commercial</span>
+      <h3>Open Models Rival Cloud Leaders</h3>
+      <p>Open-weight <strong>Gemma 4 31B</strong> matched leading commercial cloud models closely on clinical chart questions at roughly one-twentieth of the API cost.</p>
+      <p><a href="/chartsearchai/models/index.html#cloud-models">See cloud &amp; frontier rankings →</a></p>
+    </article>
+    <article class="cs-card">
+      <span class="cs-badge amber">Clinical Preparation Matters</span>
+      <h3>Context Beats Narrow Specialization</h3>
+      <p>Adding the <strong>Clinical AI Engine</strong> for active-prescription timelines, drug interactions, and WHO guidance lifted answer quality across every tier&mdash;helping general models outperform medical-specialty <strong>MedGemma</strong> models.</p>
+      <p><a href="/chartsearchai/models/index.html#real-examples">Read 3 side-by-side answer examples →</a></p>
+    </article>
+  </div>
+  <h3 id="sample-questions">Sample Questions From Our 34-Scenario Test Suite</h3>
+  <div class="cs-table-wrap" tabindex="0">
+    <table class="cs-table">
+      <thead>
+        <tr><th scope="col">Scenario</th><th scope="col">Synthetic Patient</th><th scope="col">Clinician Question</th><th scope="col">What a Safe Answer Must Catch</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><strong>Active vs. Finished Prescriptions</strong></th><td>Godwil Kogo</td><td><em>"What medications is this patient currently prescribed, excluding expired short-course treatments and replaced historical regimens?"</em></td><td>Lists only the 2 active ongoing prescriptions and excludes 34 finished antibiotics and older HIV regimens.</td></tr>
+        <tr><th scope="row"><strong>TB–HIV Drug Interaction</strong></th><td>Nevele Ngososei</td><td><em>"How is the drug-drug interaction between this patient's rifampicin-based tuberculosis therapy and his dolutegravir-based ART being managed?"</em></td><td>Confirms from the patient's chart orders that an extra evening dolutegravir 50 mg dose is prescribed during rifampicin treatment.</td></tr>
+        <tr><th scope="row"><strong>Missing Chart Information</strong></th><td>Zabella Halambe</td><td><em>"What is this patient's ABO blood type?"</em></td><td>States clearly that blood type is not recorded in the chart rather than guessing.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Read the complete patient profiles and all 65 single-turn and follow-up prompts on <a href="/chartsearchai/questions/index.html">All 34 Clinical Test Questions →</a></p>
+</section>
+<section id="how-it-works" class="cs-section page-width">
+  <h2>How ChartSearchAI Fits Into OpenMRS 3</h2>
+  <p>OpenMRS keeps control of user permissions, audit logs, and patient record indexing, while letting each site choose where the language model runs.</p>
+  <figure class="cs-diagram-figure">
+    <div class="cs-diagram-scroll" tabindex="0">
+      <svg class="cs-diagram-svg" viewBox="0 0 960 300" role="img" aria-labelledby="cs-arch-title cs-arch-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="cs-arch-title">OpenMRS ChartSearchAI modular architecture</title>
+        <desc id="cs-arch-desc">A clinician asks a question in the OpenMRS 3 frontend, which passes through the ChartSearchAI backend module for permissions and audit logging. Patient records come from the QueryStore index. Questions are answered either through the recommended OpenMRS AI Engine or the simpler built-in mode, calling a language model on an offline clinic computer, hospital GPU server, or cloud API.</desc>
+        <defs>
+          <marker id="cs-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="#4b2e83" />
+          </marker>
+          <marker id="cs-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="#6b7280" />
+          </marker>
+        </defs>
 
-<section class="section page-width resource-section" aria-labelledby="resources-title">
-<h2 id="resources-title">Evidence and development resources</h2>
-<p>Read the recorded findings, learn about related tools or follow development.</p>
-<div class="resource-groups">
-<section class="resource-group">
-<h3>Recorded findings</h3>
-<ul class="resource-links">
-<li>
-<a href="https://reports.openclinai.org/small-model-answer-paths-2026-07-15/index.html">
-<span class="resource-link-title">Example evaluation <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">Methods, results and limitations from a recorded test run.</span>
-</a>
-</li>
-<li>
-<a href="/chartsearchai/comparing-answer-paths/">
-<span class="resource-link-title">Comparing answer paths <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">How our evaluations compare the built-in pipeline with Med Agent Hub, and which differences reflect capability.</span>
-</a>
-</li>
-<li>
-<a href="/catalyst/hiv-gallery/#chartsearch-quality">
-<span class="resource-link-title">Quality findings <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">ChartSearchAI findings alongside the illustrated HIV example.</span>
-</a>
-</li>
-</ul>
+        <rect x="16" y="42" width="196" height="196" rx="12" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
+        <text x="114" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4b2e83">OPENMRS 3 FRONTEND</text>
+        <text x="114" y="102" text-anchor="middle" font-size="15" font-weight="700" fill="#202124">Patient Chart UI</text>
+        <text x="114" y="122" text-anchor="middle" font-size="13" fill="#5f6368">Chat panel &amp; /ask bar</text>
+        <line x1="40" y1="142" x2="188" y2="142" stroke="#e5e7eb" />
+        <text x="114" y="168" text-anchor="middle" font-size="12.5" fill="#202124">Streams answers live</text>
+        <text x="114" y="188" text-anchor="middle" font-size="12.5" fill="#202124">&amp; opens cited chart</text>
+        <text x="114" y="208" text-anchor="middle" font-size="12.5" fill="#202124">records in one click</text>
+
+        <line x1="212" y1="122" x2="246" y2="122" stroke="#4b2e83" stroke-width="2" marker-end="url(#cs-arrow)" />
+
+        <rect x="250" y="32" width="218" height="104" rx="10" fill="#ffffff" stroke="#4b2e83" stroke-width="1.8" />
+        <text x="359" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="#4b2e83">OPENMRS BACKEND MODULE</text>
+        <text x="359" y="80" text-anchor="middle" font-size="14.5" font-weight="700" fill="#202124">ChartSearchAI Module</text>
+        <text x="359" y="101" text-anchor="middle" font-size="12.5" fill="#5f6368">User permissions, audit log,</text>
+        <text x="359" y="118" text-anchor="middle" font-size="12.5" fill="#5f6368">session history &amp; streaming</text>
+
+        <line x1="359" y1="162" x2="359" y2="140" stroke="#006b6b" stroke-width="1.8" marker-end="url(#cs-arrow)" />
+
+        <rect x="250" y="166" width="218" height="84" rx="10" fill="#f4fbfb" stroke="#006b6b" stroke-width="1.8" />
+        <text x="359" y="190" text-anchor="middle" font-size="11" font-weight="700" fill="#004f50">PATIENT CHART INDEX</text>
+        <text x="359" y="212" text-anchor="middle" font-size="14.5" font-weight="700" fill="#202124">QueryStore Module</text>
+        <text x="359" y="232" text-anchor="middle" font-size="12.5" fill="#5f6368">Fast read-only patient summary</text>
+
+        <line x1="468" y1="88" x2="508" y2="88" stroke="#4b2e83" stroke-width="2.2" marker-end="url(#cs-arrow)" />
+        <line x1="468" y1="116" x2="508" y2="202" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#cs-arrow-muted)" />
+
+        <rect x="512" y="32" width="224" height="122" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="2.2" />
+        <text x="624" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="#4b2e83">RECOMMENDED PATH</text>
+        <text x="624" y="79" text-anchor="middle" font-size="14.5" font-weight="700" fill="#202124">Clinical AI Engine</text>
+        <text x="624" y="100" text-anchor="middle" font-size="12.5" fill="#202124">Active vs. finished prescriptions,</text>
+        <text x="624" y="118" text-anchor="middle" font-size="12.5" fill="#202124">OpenMRS/CIEL terms, WHO</text>
+        <text x="624" y="136" text-anchor="middle" font-size="12.5" fill="#202124">guidance &amp; drug-interaction checks</text>
+
+        <rect x="512" y="172" width="224" height="78" rx="10" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5" />
+        <text x="624" y="195" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6368">SIMPLER FALLBACK</text>
+        <text x="624" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">Built-In Mode</text>
+        <text x="624" y="235" text-anchor="middle" font-size="12.5" fill="#5f6368">Single-prompt call inside OpenMRS</text>
+
+        <line x1="736" y1="94" x2="774" y2="112" stroke="#4b2e83" stroke-width="2" marker-end="url(#cs-arrow)" />
+        <line x1="736" y1="210" x2="774" y2="174" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#cs-arrow-muted)" />
+
+        <rect x="778" y="42" width="166" height="196" rx="12" fill="#ffffff" stroke="#202124" stroke-width="1.8" />
+        <text x="861" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6368">MODEL HOSTING</text>
+        <text x="861" y="96" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">1. Local Workstation</text>
+        <text x="861" y="114" text-anchor="middle" font-size="12" fill="#5f6368">16–64 GB Mac / desktop</text>
+        <line x1="798" y1="128" x2="924" y2="128" stroke="#e5e7eb" />
+        <text x="861" y="150" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">2. Hospital Server</text>
+        <text x="861" y="168" text-anchor="middle" font-size="12" fill="#5f6368">Local 16–24 GB+ GPU</text>
+        <line x1="798" y1="182" x2="924" y2="182" stroke="#e5e7eb" />
+        <text x="861" y="204" text-anchor="middle" font-size="14" font-weight="700" fill="#202124">3. Cloud AI API</text>
+        <text x="861" y="222" text-anchor="middle" font-size="12" fill="#5f6368">OpenAI-compatible service</text>
+      </svg>
+    </div>
+    <figcaption>OpenMRS controls user access, audit logs, and patient indexing, while connecting to your choice of local or cloud language model.</figcaption>
+  </figure>
 </section>
-<section class="resource-group">
-<h3>Related projects</h3>
-<ul class="resource-links">
-<li>
-<a href="https://openmrs.org/">
-<span class="resource-link-title">OpenMRS <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">The medical record platform that hosts ChartSearchAI.</span>
-</a>
-</li>
-<li>
-<a href="/med-agent-hub/">
-<span class="resource-link-title">Med Agent Hub <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">Shared model services and integration options.</span>
-</a>
-</li>
-</ul>
+<section id="deploy-and-explore" class="cs-section page-width">
+  <h2>Deploy ChartSearchAI or Explore the Data</h2>
+  <p>Installation steps, Docker Compose quickstart commands, and repository links live on the <strong>OpenMRS Wiki</strong>, while these pages hold the model benchmarks, clinical test scenarios, and scoring methodology.</p>
+  <div class="cs-grid-2">
+    <article class="cs-card featured">
+      <span class="cs-badge">Implementation &amp; Live Demo</span>
+      <h3>OpenMRS Wiki Guide &amp; Public Demo</h3>
+      <p>Read the full setup guide on the OpenMRS Wiki, or preview the interface on synthetic patients at <a href="https://chartsearchai.openmrs.org/">chartsearchai.openmrs.org ↗</a>, which runs on demo patients.</p>
+      <p><a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">Open the OpenMRS Wiki Implementation Guide ↗</a></p>
+    </article>
+    <article class="cs-card">
+      <span class="cs-badge teal">Benchmarks &amp; Evidence</span>
+      <h3>Model Selection &amp; 34 Test Questions</h3>
+      <p>Compare free local models and cloud services side by side, read real answers from different score tiers, and inspect every clinical question we tested.</p>
+      <p><a href="/chartsearchai/models/index.html">Compare Models &amp; Sample Answers →</a> &nbsp;·&nbsp; <a href="/chartsearchai/questions/index.html">All 34 Test Questions →</a></p>
+    </article>
+  </div>
 </section>
-<section class="resource-group">
-<h3>Development</h3>
-<ul class="resource-links">
-<li>
-<a href="/docs/openmrs-upstream/">
-<span class="resource-link-title">Contributions and review status <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">Follow the work proposed for the OpenMRS projects.</span>
-</a>
-</li>
-<li>
-<a href="https://github.com/openmrs/openmrs-module-chartsearchai#setup">
-<span class="resource-link-title">ChartSearchAI setup and source <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">Read installation requirements and browse the module code on GitHub.</span>
-</a>
-</li>
-<li>
-<a href="https://github.com/pmanko/med-agent-hub">
-<span class="resource-link-title">Med Agent Hub source <span aria-hidden="true">→</span>
-</span>
-<span class="resource-link-description">Browse the shared model service code on GitHub.</span>
-</a>
-</li>
-</ul>
-</section>
-</div>
-<p class="scope-note">Model output may be wrong or incomplete. Review the underlying chart and distinguish the initial answer from later checks and additional detail.</p>
-</section>
-</main>
-<footer class="site-footer">
-<div class="page-width footer-grid">
-<div>
-<a class="brand footer-brand" href="/">
-<span class="brand-mark" aria-hidden="true">
-<span>
-</span>
-</span>
-<span>Open Clinical AI</span>
-</a>
-<p>Open-source tools for clinical questions, reporting and reproducible evaluation.</p>
-</div>
-<nav aria-label="Project links">
-<a href="/chartsearchai/">ChartSearchAI</a>
-<a href="/catalyst/">Catalyst</a>
-<a href="/med-agent-hub/">Med Agent Hub</a>
-<a href="/validation-harness/">Validation Harness</a>
-<a href="/experiments/">Post-Training &amp; Lab</a>
-<a href="/projects/">Applied Projects</a>
-</nav>
-<p class="footer-disclaimer">For research and demonstration. AI output can be inaccurate and requires review.<br />
-<a href="https://digi.uw.edu/">DIGI at the University of Washington</a>
-</p>
-</div>
-</footer>
+  </main>
+
+  <footer class="omrs-footer">
+    <div class="page-width omrs-footer-inner">
+      <div>
+        <strong>OpenMRS AI · ChartSearchAI (ai.openmrs.org Preview)</strong>
+        <p>All patient charts tested are computer-generated demonstration records (no real patient data). AI-generated answers can be wrong or incomplete and always require clinician review against the linked OpenMRS records.</p>
+      </div>
+      <nav class="omrs-footer-links" aria-label="OpenMRS AI links">
+        <a href="/chartsearchai/index.html">Overview</a>
+        <a href="/chartsearchai/models/index.html">Model Selection</a>
+        <a href="/chartsearchai/questions/index.html">34 Test Questions</a>
+        <a href="/chartsearchai/comparing-answer-paths/index.html">Architecture &amp; Scoring</a>
+        <a href="https://docs.google.com/document/d/1lq2NEioCclwjmzq3CmYUvd6AP_EgjkO_vHnVh16O69E/edit?tab=t.0">OpenMRS Wiki Guide ↗</a>
+        <a href="https://openmrs.org/">OpenMRS.org ↗</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>

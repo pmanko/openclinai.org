@@ -1,0 +1,18 @@
+# ChartSearchAI Audience-Layered Guide & Evaluation Hub
+
+**Thread:** `openclinai.org/chartsearchai/*` audience-separated documentation, model-selection guide, and 34-question clinical scenario catalog (portable to the OpenMRS Wiki and `ai.openmrs.org`) · **Status:** Implementation on `s4/chartsearchai-audience-pages` · **Owner:** umbrella
+
+## Target Path
+
+- [x] **Markdown-first portable page source & deterministic builder:** Canonical Markdown content and data-driven table builders under `docs/chartsearchai/` compile deterministically into static HTML under `landing/chartsearchai/` via `scripts/build-chartsearchai-pages.py`, keeping prose and tables ready for direct reuse on the OpenMRS Wiki and `ai.openmrs.org`.
+- [x] **Layer 1 (`/chartsearchai/` — Overview & Showcase):** Plain-English showcase of ChartSearchAI in OpenMRS 3, 3-question test-suite preview, inline SVG modular architecture diagram, link to the public built-in demo (`https://chartsearchai.openmrs.org/`, standard O3 reference patients), and handoff to the OpenMRS Wiki implementation guide.
+- [x] **Layer 2 (`/chartsearchai/models/` — Model Selection & Ranked Benchmark Guide):** Plain-English recommendation narrative, hardware/privacy/cost setup cards, overall `/100` ranked model tables paired with a three-band clinical score key (`85–100`, `75–84`, `<75`), Unsloth memory-sizing links, response-speed and safety-flag columns, MedGemma 2 vs. generalist Gemma 4 / Qwen4 comparison, commercial frontier reference (`Gemini 4 Hydrogen`, `Claude Opus 5.5`), default `gemma-4-E4B` configuration warning, and three verbatim side-by-side Q&A comparisons.
+- [x] **Layer 3a (`/chartsearchai/questions/` — 34 Synthetic Clinical Test Questions):** Human-readable catalog of all 34 synthetic clinical scenarios across the 8 zero-PHI OpenMRS demo patients (`large-demo-data-2-7-0` and `demo-data-5945-2026-11-26`), grouped by clinical task with verbatim clinician prompts and expected clinical facts.
+- [x] **Layer 3b (`/chartsearchai/comparing-answer-paths/` — Architecture & Evaluation Methodology):** Updated technical reference comparing built-in ChartSearchAI (`https://chartsearchai.openmrs.org/` public demo) with the Clinical AI Engine (`openmrs-ai-engine`, formerly `med-agent-hub`), documenting the `/100` composite rubric, blind dual-judge protocol (`Claude Opus 5.5` + `GPT-6 Astra`), deterministic temporal/citation checks, active-order-gated DDI design, primary literature references, and instructions for running `openmrs-chartsearchai-evals`.
+- [x] **Audience vocabulary, link, and preview verification:** Automated check confirms zero quantization/MoE/harness shorthand or table-cell parentheticals leak onto Layers 1–3a; `tests/website`, `scripts/check-website-links.py`, and `scripts/check_workspace.py` pass; isolated live preview deployed via `scripts/publish-landing.sh --preview chartsearchai-guide`.
+
+## Guardrails
+
+1. **Vocabulary boundary:** Layers 1, 2, and 3a (`/chartsearchai/`, `/chartsearchai/models/`, `/chartsearchai/questions/`) omit quantization tags (`Q4_K_M`, `Q8_0`, `BF16`, `FP8`), MoE active-parameter codes (`A3B`, `A4B`), and harness internals (`cells`, `arms`, `TTFT`, `TPOT`, `n_ctx`, `KV-cache`, `Krippendorff`). Technical parameters live in Layer 3b and the linked evaluation reports.
+2. **Anchored `/100` rankings:** Every `/100` ranking table sits alongside the three-band clinical score key (`85–100`, `75–84`, `<70`), unsafe-answer counts, response times in seconds, memory sizing links, and verbatim Q&A examples.
+3. **Epistemic clarity:** All tested charts are explicitly identified as 100% synthetic OpenMRS records (zero PHI). Automated blind dual-LLM scores are distinguished from human clinician bedside validation.

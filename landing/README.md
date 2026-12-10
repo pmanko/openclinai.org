@@ -14,8 +14,10 @@ contribution resources rather than expanding the homepage.
 | Destination | Purpose |
 | --- | --- |
 | `/` | Four-pillar platform overview, architecture strip, evidence and contribution links |
-| `/chartsearchai/` | Patient-chart questions, OpenMRS recordings and integration resources |
-| `/chartsearchai/comparing-answer-paths/` | Comparing ChartSearchAI's built-in provider with Med Agent Hub |
+| `/chartsearchai/` | OpenMRS ChartSearchAI overview, modular architecture, deployment options, and Docker quickstart |
+| `/chartsearchai/models/` | Implementer model-selection guide, ranked `/100` clinical benchmark scores, and side-by-side Q&A examples |
+| `/chartsearchai/questions/` | Plain-English catalog of all 34 synthetic clinical scenarios across 8 zero-PHI OpenMRS demo patients |
+| `/chartsearchai/comparing-answer-paths/` | Engineering comparison of built-in ChartSearchAI vs. OpenMRS AI Engine (Med Agent Hub) and `/100` scoring methodology |
 | `/catalyst/` | Query/import-to-dashboard workflows, human review and demonstrations |
 | `/catalyst/reporting-pathways/` | Four complementary OpenELIS reporting routes and their limits |
 | `/catalyst/questions/`, `/catalyst/hiv-gallery/` | Recorded questions and screenshot walkthroughs |
