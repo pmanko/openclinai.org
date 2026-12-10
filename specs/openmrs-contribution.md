@@ -110,7 +110,10 @@ remediation work.
 ## Contracts
 
 Our [integration requirements and interface reference](../docs/openmrs-provider-interface.md)
-belong to this umbrella. Native product behavior remains documented by
+belong to this umbrella, alongside the standalone OpenMRS repository packaging
+specifications for [`openmrs-ai-engine` extraction](openmrs-engine-extraction.md) and
+[ChartSearchAI evaluation packaging](openmrs-eval-packaging.md). Native product behavior
+remains documented by
 [ChartSearchAI][backend], [the frontend][frontend], [QueryStore][querystore] and
 [Hub][hub]. The [harness protocol][conformance] owns fixtures and experiment
 evidence. Equivalent approved medication content, CIEL mappings, exposure
