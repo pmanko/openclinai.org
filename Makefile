@@ -265,19 +265,7 @@ med-agent-hub-up:
 	@docker exec harness-med-agent-hub python -c "from pathlib import Path; p=Path('/app/trace/.write-probe'); p.write_text('ok'); p.unlink()"
 
 med-agent-hub-logs:
-	docker compose -f compose/openmrs-2.8-refapp.yml logs -f --tail=200
-
-medlog-up:
-	./scripts/medlog-stack.sh up
-
-medlog-down:
-	./scripts/medlog-stack.sh down
-
-medlog-status:
-	./scripts/medlog-stack.sh status
-
-medlog-smoke:
-	./scripts/medlog-stack.sh smoke med-agent-hub
+	docker compose -f compose/openmrs-2.8-refapp.yml logs -f --tail=200 med-agent-hub
 
 med-agent-hub-restart:
 	docker compose -f compose/openmrs-2.8-refapp.yml restart med-agent-hub

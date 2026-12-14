@@ -40,8 +40,8 @@ sync_pinned_repo() {
   current_sha="$(git -C "${target_dir}" rev-parse HEAD 2>/dev/null || true)"
   if [[ "${current_sha}" != "${target_sha}" ]]; then
     git -c url."https://github.com/".insteadOf="git@github.com:" -C "${target_dir}" fetch --quiet origin
-    git -C "${target_dir}" checkout --detach --force "${target_sha}"
   fi
+  git -C "${target_dir}" checkout --quiet --detach --force "${target_sha}"
 }
 
 ensure_sources() {
