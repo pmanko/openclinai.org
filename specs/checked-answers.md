@@ -37,12 +37,14 @@ evidence supports, and every added step has a judged run showing what it buys.
 ## The pipeline today
 
 Stage sets and profiles live in the Hub's `server/levels.yaml`; the engine runs the stages in
-order. A stage is a step; a role is the model that takes it. Since 28 October 2026
-([D4 record](reviews/2026-10-28-confidence-labels-run-d4.md)), the product default is
-`single-12b-bare` (the deterministic checks only: `context -> answer -> gate -> resolve_refs ->
+order. A stage is a step; a role is the model that takes it. In `med-agent-hub` v2, model size
+is decoupled from execution mode (`quick` replaces the historical `single-12b-bare` profile ID,
+and `verified` replaces `single-12b-checked` / `single-12b-verify`, selectable across any
+configured model registry target). Since 28 October 2026
+([D4 record](reviews/2026-10-28-confidence-labels-run-d4.md)), the product default is the
+deterministic-checks-only `quick` mode (historically `single-12b-bare`: `context -> answer -> gate -> resolve_refs ->
 indepth -> indepth_gate`, two writer calls and no model reviewer or grounder). The ten-stage
-checked comparison profile (`single-12b-checked`, the earlier default retained as a comparison
-arm, making six model calls across Answer and In-Depth — three for the Answer path and three for
+`verified` comparison mode (historically `single-12b-checked`, making six model calls across Answer and In-Depth — three for the Answer path and three for
 the In-Depth path):
 
 | Stage | What it does | Model call |

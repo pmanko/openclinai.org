@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Platform Architecture &amp; Engineering Approach · OpenClinAI</title>
+  <meta name="description" content="How OpenClinAI structures clinical applications, context engines, deterministic checks, small decision models, and reproducible evaluation across open-weight deployments." />
+  <link rel="canonical" href="https://openclinai.org/architecture/" />
+  <meta property="og:url" content="https://openclinai.org/architecture/" />
+  <meta property="og:title" content="Platform Architecture &amp; Engineering Approach · OpenClinAI" />
+  <meta property="og:description" content="How OpenClinAI structures clinical applications, context engines, deterministic checks, small decision models, and reproducible evaluation across open-weight deployments." />
+  <meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
+  <meta name="theme-color" content="#4b2e83" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/projects.css" />
+  <link rel="stylesheet" href="/wahs/strategy.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header project-header">
+    <a class="brand" href="/index.html" aria-label="OpenClinAI home">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span class="brand-text">OpenClinAI</span>
+    </a>
+
+    <nav class="primary-nav" aria-label="Primary">
+      <a href="/index.html#project">Client Apps</a>
+      <a href="/med-agent-hub/index.html">AI Engine</a>
+      <a href="/validation-harness/index.html">Evaluation</a>
+      <a href="/architecture/index.html" aria-current="page">Architecture</a>
+      <a href="/experiments/index.html">Experiments</a>
+      <a href="/projects/index.html">Projects</a>
+      <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+      <a href="/index.html#about">About</a>
+    </nav>
+
+    <details class="nav-toggle">
+      <summary>Menu</summary>
+      <nav class="mobile-nav" aria-label="Mobile primary">
+        <a href="/index.html#project">Client Apps</a>
+        <a href="/med-agent-hub/index.html">AI Engine</a>
+        <a href="/validation-harness/index.html">Evaluation</a>
+        <a href="/architecture/index.html" aria-current="page">Architecture</a>
+        <a href="/experiments/index.html">Experiments</a>
+        <a href="/projects/index.html">Projects</a>
+        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+        <a href="/index.html#about">About</a>
+      </nav>
+    </details>
+  </header>
+
+  <div class="wahs-subnav-bar">
+    <div class="page-width wahs-subnav-inner">
+      <span class="wahs-subnav-label">Platform Architecture</span>
+      <nav class="wahs-subnav" aria-label="Platform architecture navigation">
+        <a href="/architecture/index.html" aria-current="page">Engineering Approach</a>
+        <a href="/architecture/standards/index.html">Standards &amp; Auditability</a>
+        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
+        <a href="/validation-harness/index.html">Validation Harness</a>
+        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </div>
+
+  <main id="main-content" tabindex="-1">
+    <div class="doc-layout">
+      <nav class="doc-toc" aria-label="On this page">
+        <p class="doc-toc-title">On this page</p>
+        <ol>
+          <li><a href="#tool-selection">Tool selection ladder</a></li>
+          <li><a href="#platform-topology">Clinical workflows &amp; engines</a></li>
+          <li><a href="#execution-modes">Execution modes &amp; checks</a></li>
+          <li><a href="#evaluation-loop">Runtime-to-harness loop</a></li>
+          <li><a href="#deployment-tiers">Hardware &amp; deployment tiers</a></li>
+          <li><a href="#references">Dig deeper &amp; references</a></li>
+        </ol>
+        <p class="doc-toc-more">External standards: <a href="/architecture/standards/index.html">Standards &amp; Auditability →</a></p>
+      </nav>
+
+      <div class="doc-body">
+        <section class="strategy-intro" id="top">
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="/index.html">OpenClinAI</a>
+            <span aria-hidden="true">/</span>
+            <span>Architecture</span>
+          </nav>
+
+          <p class="section-kicker">Platform Architecture · Engineering Approach</p>
+          <h1>How OpenClinAI structures clinical AI systems</h1>
+          <p class="overview-lead">Compact open-weight models struggle when handed raw patient exports and single-shot prompts. OpenClinAI separates deterministic record preparation, narrow verification, generative synthesis, and offline evaluation into distinct system roles.</p>
+          <p class="strategy-meta">Standards &amp; auditability deep dive: <a href="/architecture/standards/index.html">Clinical AI &amp; Observability Standards →</a> · Live evidence: <a href="https://reports.openclinai.org/">Evaluation Reports ↗</a></p>
+          <div class="decision" role="region" aria-labelledby="arch-principles-title">
+            <h2 id="arch-principles-title">Four durable engineering boundaries</h2>
+            <ol>
+              <li><strong>Plain code before generation.</strong> Python and Java pipelines normalize records, anchor dates, and compute lab trajectories before calling a language model.</li>
+              <li><strong>Label findings rather than silent rewrites.</strong> Runtime checks surface specific date, citation, or support findings to the clinician without silently rewriting clinical prose.</li>
+              <li><strong>One audit receipt across runtime and evaluation.</strong> Every turn mints a shared trace identifier that links application audit logs, runtime telemetry, and offline evaluation scores.</li>
+              <li><strong>Offline reports remain self-contained.</strong> Evaluation reports rebuild strictly from captured run artifacts without querying live databases or model hosts.</li>
+            </ol>
+          </div>
+
+          <details class="doc-toc-mobile">
+            <summary>On this page</summary>
+            <ol>
+              <li><a href="#tool-selection">Tool selection ladder</a></li>
+              <li><a href="#platform-topology">Clinical workflows &amp; engines</a></li>
+              <li><a href="#execution-modes">Execution modes &amp; checks</a></li>
+              <li><a href="#evaluation-loop">Runtime-to-harness loop</a></li>
+              <li><a href="#deployment-tiers">Hardware &amp; deployment tiers</a></li>
+              <li><a href="#references">Dig deeper &amp; references</a></li>
+            </ol>
+          </details>
+        </section>
+
+        <section class="strategy-section" id="tool-selection" tabindex="-1" aria-labelledby="tool-selection-heading">
+          <p class="section-kicker">Part 1 · Engineering Progression</p>
+          <h2 id="tool-selection-heading">Tool selection before language generation</h2>
+<p>Clinical workflows combine deterministic lookups, longitudinal record search, narrow classification, and narrative synthesis. Treating every step as a generative prompt wastes compute and hides preventable errors. OpenClinAI assigns each job to the simplest mechanism that can be tested independently.</p>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Tool selection before language generation summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">System role</th><th scope="col">Primary mechanism</th><th scope="col">Runtime budget</th><th scope="col">Failure surface</th></tr></thead>
+    <tbody><tr><th scope="row">Record normalization</th><td>Deterministic Python or Java</td><td>Milliseconds</td><td>Schema drift</td></tr><tr><th scope="row">Context retrieval</th><td>Indexed search and condensation</td><td>Tens of milliseconds</td><td>Omitted older notes</td></tr><tr><th scope="row">Narrow gating</th><td>Small bidirectional encoder</td><td>Under 50 milliseconds</td><td>Threshold calibration</td></tr><tr><th scope="row">Clinical synthesis</th><td>Open-weight generative model</td><td>Seconds</td><td>Unsupported claims</td></tr></tbody>
+  </table>
+</div>
+<ol class="steps">
+<li><h3>Deterministic normalization and temporal anchoring <span class="step-tag">Step 1 · Plain Code</span></h3><p>Clinical code resolves patient identifiers, deduplicates repeated prescriptions, anchors relative dates to the encounter timestamp, and computes chronological lab trends.</p></li>
+<li><h3>Scoped retrieval and structural condensation <span class="step-tag">Step 2 · Search &amp; Condense</span></h3><p><code>QueryStore</code> and the FHIR condenser fit multi-year charts into bounded token budgets while emitting an explicit completeness manifest for omitted history.</p></li>
+<li><h3>Fast claim and admission checks <span class="step-tag">Step 3 · Small Encoder</span></h3><p>Compact single-pass classifiers score record relevance and sentence-level claim support without paying the latency cost of a second generative call.</p></li>
+<li><h3>Grounded synthesis with inspectable findings <span class="step-tag">Step 4 · Generative Model</span></h3><p>The generative model drafts an answer with bracketed source tags, while post-generation rules attach concrete review findings for clinician inspection.</p></li>
+</ol>
+        </section>
+
+        <section class="strategy-section" id="platform-topology" tabindex="-1" aria-labelledby="platform-topology-heading">
+          <p class="section-kicker">Part 2 · System Topology</p>
+          <h2 id="platform-topology-heading">Platform topology across three clinical workflows</h2>
+<p>Three clinical and public-health applications share our runtime patterns while respecting each host system's authorization boundary. Point-of-care EHR search and population SQL reporting route through <a href="/med-agent-hub/index.html">Med Agent Hub</a>. Patient-mediated health summaries run through the standalone <a href="/wahs/architecture/index.html">WA Health Summary engine</a> behind per-user FHIR authorization.</p>
+<pre class="flow-diagram" tabindex="0"><code>Clinical Applications              Runtime AI Engines               Model &amp; Audit Plane
+─────────────────────              ──────────────────               ───────────────────
+OpenMRS ChartSearchAI  ─────────►  Med Agent Hub                    Local llama-router / vLLM
+  QueryStore + O3 UI                 quick &amp; verified modes           Gemma 4, MedGemma, Qwen3
+                                     R1–R10 temporal &amp; ref checks              │
+Catalyst SQL Workbench ─────────►    TurnTrace receipt                         ▼
+  OpenELIS &amp; OpenMRS                 POST /v1/medlog/feedback       Two-Tier Trace &amp; Audit
+                                                                      1. trace.jsonl detail store
+WA Health Summary      ─────────►  wahs-engine                        2. MedLog v0.1 event index
+  Keycloak + fhir-auth               3-tier FHIR condenser            3. Offline Validation Harness</code></pre>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Platform topology across three clinical workflows summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">Workflow</th><th scope="col">Host system</th><th scope="col">Runtime engine</th><th scope="col">Grounding target</th></tr></thead>
+    <tbody><tr><th scope="row"><a href="/chartsearchai/index.html">ChartSearchAI</a></th><td>OpenMRS O3</td><td><code>med-agent-hub</code></td><td><code>QueryStore</code> record UUIDs</td></tr><tr><th scope="row"><a href="/catalyst/index.html">Catalyst</a></th><td>OpenELIS and Superset</td><td><code>med-agent-hub</code></td><td>Read-only SQL schemas</td></tr><tr><th scope="row"><a href="/wahs/index.html">WA Health Summary</a></th><td>HAPI FHIR R4</td><td><code>wahs-engine</code></td><td>Scoped FHIR <code>Type/id</code></td></tr></tbody>
+  </table>
+</div>
+        </section>
+
+        <section class="strategy-section" id="execution-modes" tabindex="-1" aria-labelledby="execution-modes-heading">
+          <p class="section-kicker">Part 3 · Runtime Pipeline</p>
+          <h2 id="execution-modes-heading">Execution modes and runtime checks</h2>
+<p>Published literature on small language models shows that same-model self-correction rarely improves accuracy without external grounding signals. Asking an unanchored critic model to rewrite an answer adds latency and can introduce new clinical errors. Our runtime pipelines therefore separate fast deterministic checks from optional cross-model verification, and both modes only attach findings rather than regenerating clinical prose.</p>
+<div class="strategy-grid-2">
+<article class="strategy-card">
+  <span class="strategy-badge">Default Path</span>
+  <h3><code>quick</code> mode</h3>
+  <p>Runs context preparation, single-pass answer generation, deterministic temporal and unit checks (<code>R1</code>–<code>R10</code>), and UUID citation resolution. Designed for interactive clinic latency on single-GPU servers without a second generative call.</p>
+</article>
+<article class="strategy-card">
+  <span class="strategy-badge secondary">Audited Path</span>
+  <h3><code>verified</code> mode</h3>
+  <p>Adds an independent reviewer pass, narrow claim-to-record support checks, and optional background elaboration. Surfaces specific verification findings alongside cited records so clinicians see which statements warrant closer inspection.</p>
+</article>
+</div>
+<div class="strategy-callout"><strong>Design goal rather than guarantee.</strong> Abstaining when records are absent, preserving exact units, and citing faithful evidence are evaluated design goals. Their reliability depends on the selected model, context budget, and prompt profile, which we measure continuously across held-out scenarios.</div>
+        </section>
+
+        <section class="strategy-section" id="evaluation-loop" tabindex="-1" aria-labelledby="evaluation-loop-heading">
+          <p class="section-kicker">Part 4 · Verification Loop</p>
+          <h2 id="evaluation-loop-heading">Connecting runtime execution to the Validation Harness</h2>
+<p>A clinical AI engine and its evaluation runner should share trace identifiers without collapsing into one monolith. Runtime engines own clinical execution and emit standardized audit receipts. The <a href="/validation-harness/index.html">Validation Harness</a> drives real application interfaces from the outside and grades captured outputs across four verification layers.</p>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Connecting runtime execution to the Validation Harness summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">Verification layer</th><th scope="col">Evaluator mechanism</th><th scope="col">Primary output</th><th scope="col">Runtime dependency</th></tr></thead>
+    <tbody><tr><th scope="row">Layer 1</th><td>Deterministic Python, SQL, CQL</td><td>Exact rule pass rates</td><td>Offline artifact check</td></tr><tr><th scope="row">Layer 2</th><td>Pinned bidirectional encoder</td><td>Claim support scores</td><td>Local model weights</td></tr><tr><th scope="row">Layer 3</th><td>Blinded cross-family LLM jury</td><td>Multi-axis clinical rubric</td><td>External judge APIs</td></tr><tr><th scope="row">Layer 4</th><td>Blinded human adjudication</td><td>Calibrated confidence intervals</td><td>Structured review packets</td></tr></tbody>
+  </table>
+</div>
+<p>When <code>MedLog</code> audit logging is enabled during an evaluation run, the harness attaches scenario expectations and judge rubric scores back to the exact runtime output identifier as external evaluation events. Full schema details and privacy redaction rules live on <a href="/architecture/standards/index.html">Standards &amp; Auditability</a>.</p>
+        </section>
+
+        <section class="strategy-section" id="deployment-tiers" tabindex="-1" aria-labelledby="deployment-tiers-heading">
+          <p class="section-kicker">Part 5 · Deployment Reality</p>
+          <h2 id="deployment-tiers-heading">Hardware tiers for open-weight deployment</h2>
+<p>Health facilities vary widely in connectivity, power stability, and compute budgets. Model profiles decouple clinical workflow logic from serving hardware so the same evaluation suite can compare local clinic servers against regional inference hubs.</p>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Hardware tiers for open-weight deployment summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">Deployment tier</th><th scope="col">Typical hardware</th><th scope="col">Target concurrency</th><th scope="col">Recommended engine mode</th></tr></thead>
+    <tbody><tr><th scope="row">Edge workstation</th><td>Single 24 GB GPU or Apple Silicon</td><td>1 to 2 active sessions</td><td><code>quick</code> mode with 4B to 12B</td></tr><tr><th scope="row">Hospital GPU server</th><td>48 GB to 141 GB GPU server</td><td>4 to 8 active sessions</td><td><code>quick</code> or <code>verified</code> with 12B to 27B</td></tr><tr><th scope="row">Regional inference hub</th><td>Multi-GPU <code>vLLM</code> cluster</td><td>8 or more active sessions</td><td>Full profile matrix with redaction</td></tr></tbody>
+  </table>
+</div>
+        </section>
+
+        <section class="strategy-section" id="references" tabindex="-1" aria-labelledby="references-heading">
+          <p class="section-kicker">Part 6 · References</p>
+          <h2 id="references-heading">Dig deeper and primary references</h2>
+<ul>
+<li><strong>External standards &amp; audit trail:</strong> <a href="/architecture/standards/index.html">Clinical AI &amp; Observability Standards</a> covers <code>MedLog v0.1</code>, OpenTelemetry GenAI, W3C <code>traceparent</code>, HL7 <code>AI-Provenance</code>, and PHI redaction modes.</li>
+<li><strong>Engine &amp; harness deep dives:</strong> Explore <a href="/med-agent-hub/index.html">Med Agent Hub</a>, <a href="/wahs/architecture/index.html">WA Health Summary Architecture</a>, <a href="/validation-harness/index.html">Validation Harness</a>, and <a href="/experiments/index.html">Post-Training &amp; Decision-Layer Experiments</a>.</li>
+<li><strong>Small-model verification literature:</strong> Huang et al., <em>Large Language Models Cannot Self-Correct Reasoning Yet</em>, ICLR 2024; Kamoi et al., <em>When Can LLMs Actually Correct Their Own Mistakes?</em>, TACL 2024; Tang et al., <em>MiniCheck: Efficient Fact-Checking of LLMs on Grounding Documents</em>, EMNLP 2024.</li>
+<li><strong>Universal medical AI logging:</strong> Noori et al., <em>A universal log for medical AI</em>, Nature 2026 (<a href="https://doi.org/10.1038/s41586-026-11510-7">doi:10.1038/s41586-026-11510-7</a>).</li>
+</ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-grid">
+      <div>
+        <a class="brand footer-brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>Open Clinical AI</span>
+        </a>
+        <p>
+          Open-source tools for clinical questions, reporting and reproducible evaluation from the <a href="https://digi.uw.edu/">University of Washington Digital Initiatives Group at I-TECH (DIGI)</a>.
+        </p>
+      </div>
+      <nav aria-label="Project links">
+        <a href="/chartsearchai/index.html">ChartSearchAI</a>
+        <a href="/catalyst/index.html">Catalyst</a>
+        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
+        <a href="/validation-harness/index.html">Validation Harness</a>
+        <a href="/architecture/index.html">Architecture &amp; Standards</a>
+        <a href="/experiments/index.html">Post-Training &amp; Lab</a>
+        <a href="/projects/index.html">Applied Projects</a>
+      </nav>
+      <p class="footer-disclaimer">
+        For research and demonstration. AI output can be inaccurate and requires review.<br />
+        <a href="https://reports.openclinai.org/">Evaluation Reports</a> · <a href="/docs/openmrs-upstream/index.html">OpenMRS Upstream PRs</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

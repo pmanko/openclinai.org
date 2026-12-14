@@ -29,6 +29,7 @@
       <a href="/index.html#project">Client Apps</a>
       <a href="/med-agent-hub/index.html" aria-current="page">AI Engine</a>
       <a href="/validation-harness/index.html">Evaluation</a>
+      <a href="/architecture/index.html">Architecture</a>
       <a href="/experiments/index.html">Experiments</a>
       <a href="/projects/index.html">Projects</a>
       <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
@@ -41,6 +42,7 @@
         <a href="/index.html#project">Client Apps</a>
         <a href="/med-agent-hub/index.html" aria-current="page">AI Engine</a>
         <a href="/validation-harness/index.html">Evaluation</a>
+        <a href="/architecture/index.html">Architecture</a>
         <a href="/experiments/index.html">Experiments</a>
         <a href="/projects/index.html">Projects</a>
         <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
@@ -67,8 +69,8 @@
             </p>
             <div class="project-actions">
               <a class="button button-primary" href="#architecture-layers">Explore the 4 Engine Layers <span aria-hidden="true">↓</span></a>
-              <a class="button button-secondary" href="/wahs/architecture/index.html#engine-internals">WAHS Engine Architecture &amp; Modular Enrichers <span aria-hidden="true">→</span></a>
-              <a class="text-link" href="/chartsearchai/comparing-answer-paths/index.html">Compare Bundled vs. Hub Paths <span aria-hidden="true">→</span></a>
+              <a class="button button-secondary" href="/architecture/standards/index.html">Standards &amp; MedLog Audit Trail <span aria-hidden="true">→</span></a>
+              <a class="text-link" href="/architecture/index.html">Platform Engineering Approach <span aria-hidden="true">→</span></a>
             </div>
           </div>
         </div>
@@ -130,7 +132,8 @@
               Instead of displaying opaque numerical confidence scores to clinicians, the Hub emits concrete verification findings alongside each answer:
             </p>
             <ul>
-              <li><strong>Citation &amp; Provenance Binding:</strong> Verifies every bracketed claim citation against retained record UUIDs and highlights any ungrounded statement or date mismatch.</li>
+              <li><strong>Citation &amp; Provenance Binding:</strong> Verifies every bracketed claim citation against retained record UUIDs and highlights any ungrounded statement or date mismatch across <code>quick</code> and <code>verified</code> modes.</li>
+              <li><strong>Standardized TurnTrace &amp; MedLog Receipt:</strong> Emits W3C <code>traceparent</code>, local <code>trace.jsonl</code> artifacts, and PHI-redactable <code>MedLog v0.1</code> lifecycle events (<a href="/architecture/standards/index.html">see Standards &amp; Auditability</a>).</li>
               <li><strong>System-1 &amp; Reviewer Gating:</strong> Pairs fast Layer 1/2 checks (<code>Laya</code> ~0.4B entailment encoder) with conditional review passes and an optional <strong>In-Depth</strong> clinical elaboration stage.</li>
             </ul>
           </article>
@@ -198,6 +201,18 @@
             <h3>Architecture Guides</h3>
             <ul class="resource-links">
               <li>
+                <a href="/architecture/index.html">
+                  <span class="resource-link-title"><span>Platform Architecture &amp; Engineering Approach</span><span aria-hidden="true">→</span></span>
+                  <span class="resource-link-description">How deterministic code, retrieval, small encoders, and open-weight generators divide clinical work.</span>
+                </a>
+              </li>
+              <li>
+                <a href="/architecture/standards/index.html">
+                  <span class="resource-link-title"><span>Clinical AI &amp; Observability Standards (MedLog v0.1)</span><span aria-hidden="true">→</span></span>
+                  <span class="resource-link-description">Four-stage MedLog lifecycle, OpenTelemetry GenAI, W3C traceparent, PHI redaction, and feedback relay.</span>
+                </a>
+              </li>
+              <li>
                 <a href="/wahs/architecture/index.html#engine-internals">
                   <span class="resource-link-title"><span>FHIR Condensation &amp; Modular Extension Architecture</span><span aria-hidden="true">→</span></span>
                   <span class="resource-link-description">Detailed breakdown of continuous verbatim-first structural condensation, dynamic turn budgeting, and modular research extensions.</span>
@@ -215,6 +230,12 @@
           <div class="resource-group">
             <h3>Published Hub Benchmarks</h3>
             <ul class="resource-links">
+              <li>
+                <a href="https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/">
+                  <span class="resource-link-title"><span>MedLog v0.1 + Gemma 4 12B End-to-End Validation (Dec 2026)</span><span aria-hidden="true">↗</span></span>
+                  <span class="resource-link-description">Verified quick vs. verified modes with ClickHouse audit trace linkage and offline v2 report rebuild.</span>
+                </a>
+              </li>
               <li>
                 <a href="https://reports.openclinai.org/l5-full-default-2026-11-07-30e1b771/index.html">
                   <span class="resource-link-title"><span>Shared 24 GB GPU Concurrency &amp; Parity (Nov 2026)</span><span aria-hidden="true">↗</span></span>
@@ -268,6 +289,7 @@
         <a href="/catalyst/index.html">Catalyst</a>
         <a href="/med-agent-hub/index.html">Med Agent Hub</a>
         <a href="/validation-harness/index.html">Validation Harness</a>
+        <a href="/architecture/index.html">Architecture &amp; Standards</a>
         <a href="/experiments/index.html">Post-Training &amp; Lab</a>
         <a href="/projects/index.html">Applied Projects</a>
       </nav>

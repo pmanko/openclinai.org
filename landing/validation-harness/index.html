@@ -30,6 +30,7 @@
 <a href="/#project">Client Apps</a>
 <a href="/#hub">AI Engine</a>
 <a href="/#evidence">Evaluation</a>
+<a href="/architecture/index.html">Architecture</a>
 <a href="/#experiments">Experiments</a>
 <a href="/projects/">Projects</a>
 <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
@@ -41,6 +42,7 @@
 <a href="/#project">Client Apps</a>
 <a href="/#hub">AI Engine</a>
 <a href="/#evidence">Evaluation</a>
+<a href="/architecture/index.html">Architecture</a>
 <a href="/#experiments">Experiments</a>
 <a href="/projects/">Projects</a>
 <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
@@ -63,7 +65,7 @@
 </a>
 <a class="button button-secondary" href="#verification-stack">4-Layer Verification Stack <span aria-hidden="true">↓</span>
 </a>
-<a class="button button-secondary" href="https://github.com/pmanko/clinical-ai-validation-harness#run-an-experiment">Read setup and documentation <span aria-hidden="true">→</span>
+<a class="button button-secondary" href="/architecture/standards/index.html">Standards &amp; MedLog Traceability <span aria-hidden="true">→</span>
 </a>
 </div>
 </div>
@@ -128,6 +130,7 @@
 <tr><th scope="row">Iterative clinical &amp; cohort analytics (<a href="/catalyst/">Catalyst</a>)</th><td><code>harness-cli catalyst</code><br />(<code>NotebookHttpClient</code>)</td><td>Multi-turn notebook &amp; text-to-SQL gateway across OpenELIS and OpenMRS reporting schemas</td><td>Verifies read-only SQL execution, schema-boundary compliance, live database reconciliation against ground-truth cohort counts, and zero-row fabrication guardrails.</td></tr>
 <tr><th scope="row">Multi-source FHIR R4 / IPS condensation (<a href="/wahs/">WA Health Summary</a>)</th><td><code>harness-cli wahs</code><br />(<code>WahsHubClient</code>)</td><td>FHIR R4 bundle condensation (<code>/v1/wahs/condense</code>) and downstream clinical Q&amp;A across <code>1k–8k</code> token budgets</td><td>Evaluates deterministic vs. hybrid LLM condensation, International Patient Summary (IPS) section coverage, clinical entity retention, and grounded abstention &amp; provenance gates.</td></tr>
 <tr><th scope="row">General OpenAI-compatible LLM &amp; agent evaluation</th><td><code>harness-cli validate</code><br />(<code>transport="openai-compatible"</code> or <code>"med-agent-hub"</code>, <code>OpenAICompatibleClient</code> / <code>MedAgentHubClient</code>)</td><td>Any <code>/v1/chat/completions</code> server (<code>vLLM</code>, <code>llama-server</code>, <code>LiteLLM</code>, <code>Ollama</code>, custom agent gateways) via JSON or SSE streaming</td><td>Evaluates arbitrary models and prompts without requiring an EHR host: per-backend <code>endpointUrl</code> routing, plain-text or JSON responses, deterministic turn checks, multi-judge Scout rubrics, and multi-session concurrency goodput.</td></tr>
+<tr><th scope="row">MedLog v0.1 &amp; OpenTelemetry GenAI (Nature 2026)</th><td>Four-stage medical AI lifecycle audit trail and post-hoc evaluation attachment</td><td>Propagates OpenLineage parent run IDs and W3C <code>traceparent</code> headers across turns, matches captured runtime traces by <code>medlog_run_id</code>, and attaches deterministic checks and blind judge scores back to ClickHouse via <code>validate verify-medlog</code> without making reports depend on a live database (<a href="/architecture/standards/">see Standards</a>).</td></tr>
 </tbody>
 </table>
 </div>
@@ -166,6 +169,7 @@
 <tr><th scope="row">Multi-session SLO goodput</th><td><code>goodput_turns</code>, <code>goodput_rate</code> and <code>goodput_turns_per_min</code> under configurable interactive SLOs (default <code>TTFT &le; 3 s</code>, <code>answer_done &le; 10 s</code>, <code>TPOT &le; 50 ms/tok</code>).</td><td>Counts only requests that meet interactive latency targets under <code>N</code>-user load, exposing queueing saturation that raw throughput averages hide.</td></tr>
 <tr><th scope="row">Deterministic &amp; domain grounding</th><td>Scenario turn checks (<code>must_contain</code>, <code>must_not_contain</code>, <code>must_cite</code>), chart citation precision/recall (ChartSearchAI), live DB SQL reconciliation (Catalyst), and IPS/privacy redaction checks (WAHS).</td><td>Pairs fast, zero-LLM deterministic verification with modality-specific source checks (EHR observations, SQL result sets, or FHIR R4 bundle resources).</td></tr>
 <tr><th scope="row">Multi-judge rubric &amp; human calibration</th><td>Scout LLM-jury rubric scores (<code>accuracy</code>, <code>completeness</code>, <code>relevance</code>, <code>harm</code>, <code>temporal</code>) calibrated with human adjudication via Prediction-Powered Inference (PPI 95% CI and Cohen’s &kappa;).</td><td>Combines scalable automated grading across model comparison sets with clinician- and analyst-anchored confidence intervals and explicit safety/harm flags.</td></tr>
+<tr><th scope="row">MedLog v0.1 &amp; OpenTelemetry GenAI (Nature 2026)</th><td>Four-stage medical AI lifecycle audit trail and post-hoc evaluation attachment</td><td>Propagates OpenLineage parent run IDs and W3C <code>traceparent</code> headers across turns, matches captured runtime traces by <code>medlog_run_id</code>, and attaches deterministic checks and blind judge scores back to ClickHouse via <code>validate verify-medlog</code> without making reports depend on a live database (<a href="/architecture/standards/">see Standards</a>).</td></tr>
 </tbody>
 </table>
 </div>
@@ -180,9 +184,10 @@
 </thead>
 <tbody>
 <tr><th scope="row">Tier 0: CPU-only clinic server</th><td>8–16 vCPU Xeon/EPYC, 32 GB RAM (no GPU)</td><td><code>LocalLlmEngine</code> (<code>llama-server</code> CPU, <code>Gemma 4 E4B Q4_K_M</code>, 1 slot)</td><td>~3.3 GB weights + ~2.5 GB KV (16k ctx, 1 slot)</td><td><code>N=1</code> light/occasional use only</td><td><code>TTFT</code> is <strong>25–60 s</strong> on a 12.2k-token chart, and <code>N&ge;2</code> queues serially (<code>&gt;60–120 s</code>). Not recommended for longitudinal <code>fullChart</code> HIV clinics without an external GPU host.</td></tr>
-<tr><th scope="row">Tier 1: Entry single GPU / edge workstation</th><td>NVIDIA L4 / RTX 4090 (24 GB VRAM) or Apple Silicon M-series (32–64 GB unified)</td><td><code>llama-server --parallel 2 -cb</code> or vLLM (<code>Gemma 4 E4B</code> or <code>Gemma 4 12B Q4_K_M</code>)</td><td>12B Q4 weights (~7.6 GB) + 2 slots &times; 16k KV (~2.5–6 GB) = <strong>~11–15 GB</strong></td><td><code>N=1..2</code> concurrent queries (supports ~10–25 clinic staff)</td><td>At <code>N=1..2</code>, warm prefix-cached <code>TTFT</code> is <strong>0.8–2.5 s</strong> (cold <strong>3–7 s</strong>) and <code>answer_done</code> is <strong>4–10 s</strong>. Recommended with <a href="/med-agent-hub/">Med Agent Hub</a> (<code>single-12b-bare</code> or <code>single-12b-checked</code>).</td></tr>
+<tr><th scope="row">Tier 1: Entry single GPU / edge workstation</th><td>NVIDIA L4 / RTX 4090 (24 GB VRAM) or Apple Silicon M-series (32–64 GB unified)</td><td><code>llama-server --parallel 2 -cb</code> or vLLM (<code>Gemma 4 E4B</code> or <code>Gemma 4 12B Q4_K_M</code>)</td><td>12B Q4 weights (~7.6 GB) + 2 slots &times; 16k KV (~2.5–6 GB) = <strong>~11–15 GB</strong></td><td><code>N=1..2</code> concurrent queries (supports ~10–25 clinic staff)</td><td>At <code>N=1..2</code>, warm prefix-cached <code>TTFT</code> is <strong>0.8–2.5 s</strong> (cold <strong>3–7 s</strong>) and <code>answer_done</code> is <strong>4–10 s</strong>. Recommended with <a href="/med-agent-hub/">Med Agent Hub</a> (<code>quick</code> or <code>verified</code> mode).</td></tr>
 <tr><th scope="row">Tier 2: Clinic / hospital GPU server</th><td>NVIDIA L40S (48 GB), A100 (80 GB) or shared <strong>NVIDIA H200 (141 GB)</strong></td><td>vLLM (<code>--enable-prefix-caching</code>) or <code>llama-server --parallel 4</code> + <code>MED_AGENT_ROUTER_CONCURRENCY=4</code> (<code>Gemma 4 12B / 27B</code>)</td><td>12B weights (~7.6–24 GB) + 4–8 slots &times; 16k KV with shared prefix blocks = <strong>~20–48 GB</strong></td><td><code>N=4..8</code> simultaneous chart queries (supports 50–150+ clinic staff)</td><td>Parallel prefill and decode across <code>N=4</code> concurrent clinicians with <code>TTFT</code> of <strong>0.3–1.2 s</strong>, <code>answer_done</code> of <strong>2–5 s</strong>, and <code>TPOT</code> of <strong>12–25 ms/tok</strong>. Recommended for full checked and team profiles.</td></tr>
 <tr><th scope="row">Tier 3: Regional / cloud inference hub</th><td>Managed OpenAI-compatible / vLLM cluster behind LiteLLM</td><td><a href="/med-agent-hub/">Med Agent Hub</a> with <code>MED_AGENT_ROUTER_CONCURRENCY=8+</code></td><td>Elastic / managed</td><td>Multi-site deployment (<code>N=8+</code> concurrent turns)</td><td>Sub-second <code>TTFT</code> and horizontal slot scaling with site-level governance, audit logging and de-identification policies.</td></tr>
+<tr><th scope="row">MedLog v0.1 &amp; OpenTelemetry GenAI (Nature 2026)</th><td>Four-stage medical AI lifecycle audit trail and post-hoc evaluation attachment</td><td>Propagates OpenLineage parent run IDs and W3C <code>traceparent</code> headers across turns, matches captured runtime traces by <code>medlog_run_id</code>, and attaches deterministic checks and blind judge scores back to ClickHouse via <code>validate verify-medlog</code> without making reports depend on a live database (<a href="/architecture/standards/">see Standards</a>).</td></tr>
 </tbody>
 </table>
 </div>
@@ -200,6 +205,7 @@
 <tr><th scope="row">EHRSQL &amp; Spider 2.0 / BIRD-SQL</th><td>Clinical text-to-SQL accuracy, unanswerable-query abstention and execution-grounded database verification</td><td>Informs <a href="/catalyst/">Catalyst</a> notebook validation: live read-only SQL reconciliation against ground-truth database queries, schema-boundary auditing, and explicit abstention checks when a schema lacks requested clinical fields.</td></tr>
 <tr><th scope="row">HealthBench (OpenAI) &amp; MedHELM (Stanford CRFM)</th><td>Multi-turn clinical conversations, physician-authored rubrics and LLM-jury evaluation</td><td>Combines scenario-specific deterministic turn checks (<code>expectations.py</code>) with multi-axis rubric grading and explicit clinical harm flags, anchored to human reviews via Prediction-Powered Inference (PPI) across all four target modalities.</td></tr>
 <tr><th scope="row">NVIDIA AIPerf, GuideLLM &amp; <code>vllm bench serve</code></th><td>Streaming LLM serving telemetry (<code>TTFT</code>, <code>ITL</code>, <code>TPOT</code>), multi-turn prefix caching and SLO goodput</td><td>Adopts streaming milestone decomposition, turn-position prefix-cache tracking (<code>turn_1_ttft_p50_ms</code> vs. <code>turn_2plus_ttft_p50_ms</code>, <code>cache_hit_ratio</code>) and <strong>SLO goodput</strong> in <code>harness-cli validate concurrency</code> across OpenMRS, Med Agent Hub, and general OpenAI-compatible endpoints.</td></tr>
+<tr><th scope="row">MedLog v0.1 &amp; OpenTelemetry GenAI (Nature 2026)</th><td>Four-stage medical AI lifecycle audit trail and post-hoc evaluation attachment</td><td>Propagates OpenLineage parent run IDs and W3C <code>traceparent</code> headers across turns, matches captured runtime traces by <code>medlog_run_id</code>, and attaches deterministic checks and blind judge scores back to ClickHouse via <code>validate verify-medlog</code> without making reports depend on a live database (<a href="/architecture/standards/">see Standards</a>).</td></tr>
 </tbody>
 </table>
 </div>
@@ -212,11 +218,11 @@
 <p class="scope-note">Research findings are not product certifications. Model evaluation is separate from proving that a person can complete an application workflow.</p>
 </div>
 <div class="resource-panel">
-<a class="text-link" href="https://reports.openclinai.org/small-model-answer-paths-2026-07-15/index.html">Open an example ChartSearchAI report <span aria-hidden="true">→</span>
+<a class="text-link" href="https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/">MedLog v0.1 + Gemma 4 12B validation report <span aria-hidden="true">→</span>
 </a>
-<a class="text-link" href="https://reports.openclinai.org/">Browse all 34 dated evaluation reports <span aria-hidden="true">→</span>
+<a class="text-link" href="https://reports.openclinai.org/">Browse all 51 dated evaluation reports <span aria-hidden="true">→</span>
 </a>
-<a class="text-link" href="/chartsearchai/comparing-answer-paths/">How ChartSearchAI answer paths are compared <span aria-hidden="true">→</span>
+<a class="text-link" href="/architecture/standards/index.html">Clinical AI &amp; observability standards <span aria-hidden="true">→</span>
 </a>
 <a class="text-link" href="https://github.com/pmanko/clinical-ai-validation-harness">View the harness source <span aria-hidden="true">→</span>
 </a>
@@ -246,6 +252,7 @@
 <a href="/catalyst/">Catalyst</a>
 <a href="/med-agent-hub/">Med Agent Hub</a>
 <a href="/validation-harness/">Validation Harness</a>
+<a href="/architecture/">Architecture &amp; Standards</a>
 <a href="/experiments/">Post-Training &amp; Lab</a>
 <a href="/projects/">Applied Projects</a>
 </nav>

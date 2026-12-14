@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clinical AI &amp; Observability Standards · OpenClinAI</title>
+  <meta name="description" content="How OpenClinAI integrates MedLog v0.1, OpenTelemetry GenAI, W3C Trace Context, OpenLineage, HL7 FHIR R4, HL7 AI-Provenance, and WHO SMART Guidelines across runtime clinical AI and evaluation." />
+  <link rel="canonical" href="https://openclinai.org/architecture/standards/" />
+  <meta property="og:url" content="https://openclinai.org/architecture/standards/" />
+  <meta property="og:title" content="Clinical AI &amp; Observability Standards · OpenClinAI" />
+  <meta property="og:description" content="How OpenClinAI integrates MedLog v0.1, OpenTelemetry GenAI, W3C Trace Context, OpenLineage, HL7 FHIR R4, HL7 AI-Provenance, and WHO SMART Guidelines across runtime clinical AI and evaluation." />
+  <meta property="og:image" content="https://openclinai.org/media/openmrs-evidence-poster.webp" />
+  <meta name="theme-color" content="#4b2e83" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/projects.css" />
+  <link rel="stylesheet" href="/wahs/strategy.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header project-header">
+    <a class="brand" href="/index.html" aria-label="OpenClinAI home">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span class="brand-text">OpenClinAI</span>
+    </a>
+
+    <nav class="primary-nav" aria-label="Primary">
+      <a href="/index.html#project">Client Apps</a>
+      <a href="/med-agent-hub/index.html">AI Engine</a>
+      <a href="/validation-harness/index.html">Evaluation</a>
+      <a href="/architecture/index.html" aria-current="page">Architecture</a>
+      <a href="/experiments/index.html">Experiments</a>
+      <a href="/projects/index.html">Projects</a>
+      <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+      <a href="/index.html#about">About</a>
+    </nav>
+
+    <details class="nav-toggle">
+      <summary>Menu</summary>
+      <nav class="mobile-nav" aria-label="Mobile primary">
+        <a href="/index.html#project">Client Apps</a>
+        <a href="/med-agent-hub/index.html">AI Engine</a>
+        <a href="/validation-harness/index.html">Evaluation</a>
+        <a href="/architecture/index.html" aria-current="page">Architecture</a>
+        <a href="/experiments/index.html">Experiments</a>
+        <a href="/projects/index.html">Projects</a>
+        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+        <a href="/index.html#about">About</a>
+      </nav>
+    </details>
+  </header>
+
+  <div class="wahs-subnav-bar">
+    <div class="page-width wahs-subnav-inner">
+      <span class="wahs-subnav-label">Platform Architecture</span>
+      <nav class="wahs-subnav" aria-label="Platform architecture navigation">
+        <a href="/architecture/index.html">Engineering Approach</a>
+        <a href="/architecture/standards/index.html" aria-current="page">Standards &amp; Auditability</a>
+        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
+        <a href="/validation-harness/index.html">Validation Harness</a>
+        <a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </div>
+
+  <main id="main-content" tabindex="-1">
+    <div class="doc-layout">
+      <nav class="doc-toc" aria-label="On this page">
+        <p class="doc-toc-title">On this page</p>
+        <ol>
+          <li><a href="#standards-map">Standards across layers</a></li>
+          <li><a href="#medlog-lifecycle">MedLog four-event lifecycle</a></li>
+          <li><a href="#two-tier-storage">Audit index vs. local store</a></li>
+          <li><a href="#phi-redaction">PHI redaction modes</a></li>
+          <li><a href="#provenance-binding">HL7 AI-Provenance &amp; W3C joins</a></li>
+          <li><a href="#worked-example">Worked verification readout</a></li>
+          <li><a href="#references">Specifications &amp; references</a></li>
+        </ol>
+        <p class="doc-toc-more">Live readout: <a href="https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/">Gemma 4 12B Validation Report ↗</a></p>
+      </nav>
+
+      <div class="doc-body">
+        <section class="strategy-intro" id="top">
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="/index.html">OpenClinAI</a>
+            <span aria-hidden="true">/</span>
+            <a href="/architecture/index.html">Architecture</a>
+            <span aria-hidden="true">/</span>
+            <span>Standards &amp; Auditability</span>
+          </nav>
+
+          <p class="section-kicker">Platform Architecture · Standards &amp; Auditability</p>
+          <h1>Standards for clinical AI auditability and evaluation</h1>
+          <p class="overview-lead">Trust in clinical AI requires an inspectable chain from source health records through runtime checks to post-deployment review. OpenClinAI adopts published healthcare and observability standards for its wire contracts while keeping diagnostic artifacts local and PHI-safe.</p>
+          <p class="strategy-meta">Platform overview: <a href="/architecture/index.html">Engineering Approach →</a> · Worked evaluation readout: <a href="https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/">MedLog v0.1 + Gemma 4 12B Report ↗</a></p>
+          <div class="decision" role="region" aria-labelledby="arch-principles-title">
+            <h2 id="arch-principles-title">Three rules that keep standards clean</h2>
+            <ol>
+              <li><strong>Do not overload audit logs as diagnostic dumps.</strong> <code>MedLog</code> records standardized event lineage, opaque clinical resource references, and feedback scores, while <code>trace.jsonl</code> and <code>&lt;run_dir&gt;</code> store granular engine diagnostics.</li>
+              <li><strong>Join across standards by shared UUIDs.</strong> W3C <code>traceparent</code>, HL7 <code>AI-Provenance</code>, OpenMRS audit rows, and harness evaluation records share one <code>medlog_run_id</code> and <code>output_event_id</code> without translating schemas.</li>
+              <li><strong>Default patient-facing engines to PHI redaction.</strong> <code>MEDLOG_CONTENT_MODE=redacted</code> replaces free-text prompts, chart snippets, and answers with SHA-256 digests and URI pointers.</li>
+            </ol>
+          </div>
+
+          <details class="doc-toc-mobile">
+            <summary>On this page</summary>
+            <ol>
+              <li><a href="#standards-map">Standards across layers</a></li>
+              <li><a href="#medlog-lifecycle">MedLog four-event lifecycle</a></li>
+              <li><a href="#two-tier-storage">Audit index vs. local store</a></li>
+              <li><a href="#phi-redaction">PHI redaction modes</a></li>
+              <li><a href="#provenance-binding">HL7 AI-Provenance &amp; W3C joins</a></li>
+              <li><a href="#worked-example">Worked verification readout</a></li>
+              <li><a href="#references">Specifications &amp; references</a></li>
+            </ol>
+          </details>
+        </section>
+
+        <section class="strategy-section" id="standards-map" tabindex="-1" aria-labelledby="standards-map-heading">
+          <p class="section-kicker">Part 1 · Standards Stack</p>
+          <h2 id="standards-map-heading">External standards mapped to system layers</h2>
+<p>Rather than inventing proprietary telemetry envelopes, OpenClinAI maps each architectural concern to an established clinical or observability specification. Each standard handles one layer of interoperability.</p>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="External standards mapped to system layers summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">Standard</th><th scope="col">Specification focus</th><th scope="col">Role in OpenClinAI</th></tr></thead>
+    <tbody><tr><th scope="row"><code>MedLog v0.1</code></th><td>Four-stage medical AI lifecycle log</td><td>Runtime audit trail and feedback index</td></tr><tr><th scope="row">OpenTelemetry GenAI <code>1.40.0</code></th><td>Semantic conventions for model calls</td><td>Attribute vocabulary inside <code>semantic_context</code></td></tr><tr><th scope="row">W3C Trace Context</th><td><code>traceparent</code> distributed trace header</td><td>Cross-service span correlation</td></tr><tr><th scope="row">OpenLineage</th><td>Parent-to-child dataset and job runs</td><td>Linking multi-cell eval runs to turns</td></tr><tr><th scope="row">HL7 FHIR R4</th><td>Clinical resource identifiers</td><td>Opaque <code>Type/id</code> provenance references</td></tr><tr><th scope="row">HL7 <code>AI-Provenance</code></th><td>Clinical AI disclosure metadata</td><td>Patient-facing provenance badge contract</td></tr><tr><th scope="row">WHO SMART Guidelines</th><td>Computable L2 and L3 clinical logic</td><td>Deterministic HIV CQL oracle checks</td></tr></tbody>
+  </table>
+</div>
+        </section>
+
+        <section class="strategy-section" id="medlog-lifecycle" tabindex="-1" aria-labelledby="medlog-lifecycle-heading">
+          <p class="section-kicker">Part 2 · Four-Event Lifecycle</p>
+          <h2 id="medlog-lifecycle-heading">How MedLog v0.1 models a clinical AI turn</h2>
+<p>Introduced by Noori et al. in <em>Nature</em> in 2026, <code>MedLog v0.1</code> defines an append-only four-event lifecycle backed by OpenTelemetry collectors and ClickHouse storage. Every clinical question in <code>med-agent-hub</code> and <code>wahs-engine</code> maps naturally onto these four stages without custom database tables.</p>
+<pre class="flow-diagram" tabindex="0"><code>Caller (OpenMRS / WAHS / Harness)
+  │  traceparent: 00-&lt;trace_id_32hex&gt;-&lt;parent_span_16hex&gt;-01
+  ▼
+1. POST /event/inference-start      ──► Mints run_id &amp; start_event_id
+     OpenLineage parent run + caller metadata + input reference
+  │
+  ▼
+2. POST /event/internal-artifact    ──► One event per retrieval, stage, or gate
+     QueryStore / FHIR condensation receipt, writer, R1–R10 gate, reviewer
+  │
+  ▼
+3. POST /event/human-output         ──► Mints output_event_id
+     Returned via SSE turn_done, x_medlog, and HL7 AI-Provenance.id
+  │
+  ▼
+4. POST /event/user-feedback        ──► Linked via parent_event_id = output_event_id
+     Live: clinician thumbs/comments via POST /v1/medlog/feedback
+     Eval: harness deterministic checks &amp; blind LLM jury scores</code></pre>
+<div class="strategy-grid-2">
+<article class="strategy-card">
+  <span class="strategy-badge">Runtime Engines</span>
+  <h3>Live clinical traceability</h3>
+  <p>In live deployments, steps 1 through 3 fire asynchronously off the request path so clinical streaming latency stays unaffected. When a clinician rates an answer in OpenMRS <code>ChartSearchAI</code>, OpenMRS relays step 4 through <code>POST /v1/medlog/feedback</code> on <code>med-agent-hub</code> without requiring extra telemetry credentials inside the EHR.</p>
+</article>
+<article class="strategy-card">
+  <span class="strategy-badge secondary">Validation Harness</span>
+  <h3>Post-hoc evaluation linkage</h3>
+  <p>During controlled evaluations, <code>MedAgentHubClient</code> passes the harness run UUID as the OpenLineage parent run and records the returned <code>x_medlog</code> receipt. After deterministic checks and blinded judge panels finish, <code>validate verify-medlog</code> attaches standardized <code>gen_ai.evaluation.result</code> feedback events to the same <code>output_event_id</code>.</p>
+</article>
+</div>
+        </section>
+
+        <section class="strategy-section" id="two-tier-storage" tabindex="-1" aria-labelledby="two-tier-storage-heading">
+          <p class="section-kicker">Part 3 · Architectural Boundary</p>
+          <h2 id="two-tier-storage-heading">Two-tier split between audit logs and local artifacts</h2>
+<p>A common failure mode in AI observability is stuffing multi-megabyte prompt dumps, token budget matrices, and report payloads into centralized telemetry tables. Conversely, relying solely on local developer JSON files leaves health systems without a queryable cross-application audit trail. OpenClinAI keeps both tiers clearly separated.</p>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="Two-tier split between audit logs and local artifacts summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">Concern</th><th scope="col"><code>MedLog</code> audit index</th><th scope="col">Local <code>trace.jsonl</code> and <code>&lt;run_dir&gt;</code></th></tr></thead>
+    <tbody><tr><th scope="row">Primary audience</th><td>Governance, compliance, cross-run SQL</td><td>Engine debugging and offline HTML reports</td></tr><tr><th scope="row">PHI posture</th><td>Redactable to hashes and URIs</td><td>Local secured evaluation or clinic volume</td></tr><tr><th scope="row">Clinical references</th><td>Opaque FHIR <code>Type/id</code> pointers</td><td>Full condensed context and claim spans</td></tr><tr><th scope="row">Offline report build</th><td>Never queried by report compiler</td><td>Complete source for <code>v2</code> JSON packets</td></tr></tbody>
+  </table>
+</div>
+<p><code>MedLog</code> events carry <code>input_uri</code>, <code>artifact_uri</code>, and <code>output_uri</code> fields (<code>urn:openclinai:...</code>) that resolve back to the local artifact store when authorized investigators inspect a flagged turn. If the <code>MedLog</code> collector is offline or unconfigured, both runtime engines and the evaluation harness continue operating with zero behavioral change.</p>
+        </section>
+
+        <section class="strategy-section" id="phi-redaction" tabindex="-1" aria-labelledby="phi-redaction-heading">
+          <p class="section-kicker">Part 4 · Privacy &amp; Governance</p>
+          <h2 id="phi-redaction-heading">PHI redaction modes across deployment environments</h2>
+<p>Telemetry pipelines often cross container or network boundaries where raw Protected Health Information must not appear. Both <code>med-agent-hub</code> and <code>wahs-engine</code> enforce a runtime <code>MEDLOG_CONTENT_MODE</code> setting that controls whether clinical text leaves the engine process.</p>
+<div class="strategy-table-wrap" tabindex="0" role="region" aria-label="PHI redaction modes across deployment environments summary">
+  <table class="strategy-table">
+    <thead><tr><th scope="col">Field group</th><th scope="col"><code>MEDLOG_CONTENT_MODE=redacted</code></th><th scope="col"><code>MEDLOG_CONTENT_MODE=full</code></th></tr></thead>
+    <tbody><tr><th scope="row">Prompts and answers</th><td>SHA-256 digest and character count</td><td>Inline text for synthetic eval audit</td></tr><tr><th scope="row">OTel message arrays</th><td>Omitted from <code>semantic_context</code></td><td>Populated on start and output events</td></tr><tr><th scope="row">Retrieved snippets</th><td>Document IDs and scores only</td><td>Document IDs, scores, and snippet text</td></tr><tr><th scope="row">FHIR provenance</th><td>Opaque <code>ResourceType/id</code> references</td><td>Opaque <code>ResourceType/id</code> references</td></tr><tr><th scope="row">Engine defaults</th><td>Default in <code>wahs-engine</code></td><td>Default in local <code>med-agent-hub</code> dev</td></tr></tbody>
+  </table>
+</div>
+<div class="strategy-callout"><strong>Zero inline clinical text in <code>redacted</code> mode.</strong> In <code>redacted</code> mode, every required <code>MedLog v0.1</code> schema field remains valid while free-text fields carry deterministic digests such as <code>[redacted:sha256:9f4c2a1b8e30:chars=1428]</code> alongside <code>urn:openclinai:...</code> artifact URIs.</div>
+        </section>
+
+        <section class="strategy-section" id="provenance-binding" tabindex="-1" aria-labelledby="provenance-binding-heading">
+          <p class="section-kicker">Part 5 · Cross-Standard Joins</p>
+          <h2 id="provenance-binding-heading">Binding HL7 AI-Provenance and W3C Trace Context</h2>
+<p>Patient-facing responses in <code>wahs-engine</code> already attach an HL7 <code>AI-Provenance</code> resource and an inline <code>citation_map</code> linking <code>[1]</code> through <code>[N]</code> tags to authorized FHIR resources. Rather than duplicating citation maps inside <code>MedLog</code> or inventing a wrapper schema, OpenClinAI binds them through shared identifiers:</p>
+<ul>
+<li><strong>W3C <code>traceparent</code> header:</strong> Callers pass or receive <code>00-&lt;trace_id&gt;-&lt;span_id&gt;-01</code> on HTTP responses, matching <code>semantic_context.trace_id</code> and <code>span_id</code> inside every <code>MedLog</code> event.</li>
+<li><strong>Shared output identifier:</strong> <code>wahs-engine</code> sets <code>x_wahs.ai_provenance.id</code> equal to <code>x_wahs.medlog.output_event_id</code>, and OpenMRS <code>ChartSearchAI</code> stores <code>medlog_run_id</code> and <code>medlog_output_event_id</code> directly on <code>ChartSearchAuditLog</code>.</li>
+<li><strong>Direct clinician attribution:</strong> Feedback submitted against an OpenMRS audit row or WAHS response resolves deterministically to the exact <code>HumanOutputEvent</code> in ClickHouse.</li>
+</ul>
+        </section>
+
+        <section class="strategy-section" id="worked-example" tabindex="-1" aria-labelledby="worked-example-heading">
+          <p class="section-kicker">Part 6 · Empirical Verification</p>
+          <h2 id="worked-example-heading">Worked verification example and live readout</h2>
+<p>We validated this end-to-end integration on a live local stack combining OpenMRS <code>QueryStore</code>, <code>med-agent-hub</code>, local <code>Gemma 4 12B</code> (<code>Q4_K_M</code>), <code>MedLog-system</code> (<code>FastAPI</code>, OTel Collector, ClickHouse, HyperDX), and the <code>Validation Harness</code>.</p>
+<ul>
+<li><strong>Scope and configuration caveat:</strong> This verification run exercised 8 cells across 2 multi-turn synthetic HIV clinical scenarios comparing <code>quick</code> and <code>verified</code> modes on a single quantized 12B model. It validates end-to-end standards plumbing, deterministic idempotency, and offline report regeneration rather than broad clinical benchmark superiority.</li>
+<li><strong>Verified audit chain:</strong> All 8 turns returned HTTP 200 with zero fallbacks, passed all 8 deterministic <code>validate expect</code> checks, and recorded 8 <code>inference-start</code>, 62 <code>internal-artifact</code>, 8 <code>human-output</code>, and 8 <code>user-feedback</code> rows in ClickHouse with zero duplicate rows on replay.</li>
+<li><strong>Offline report independence:</strong> After stopping the <code>MedLog</code> Docker stack completely, <code>validate report</code> regenerated the full <code>v2</code> evaluation packet strictly from local <code>&lt;run_dir&gt;</code> artifacts.</li>
+<li><strong>Inspect the published report:</strong> Read the full cell-by-cell outputs, blind judge scores, and latency breakdown in the <a href="https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/">MedLog v0.1 + Gemma 4 12B Validation Report ↗</a>.</li>
+</ul>
+        </section>
+
+        <section class="strategy-section" id="references" tabindex="-1" aria-labelledby="references-heading">
+          <p class="section-kicker">Part 7 · Specifications</p>
+          <h2 id="references-heading">Primary specifications and references</h2>
+<ul>
+<li><strong>MedLog v0.1:</strong> Noori et al., <em>A universal log for medical AI</em>, Nature 2026 (<a href="https://doi.org/10.1038/s41586-026-11510-7">doi:10.1038/s41586-026-11510-7</a>); reference stack at <a href="https://github.com/MedLog-org/MedLog-system">MedLog-org/MedLog-system ↗</a>.</li>
+<li><strong>OpenTelemetry GenAI:</strong> <a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/">OpenTelemetry Semantic Conventions for Generative AI Systems v1.40.0 ↗</a>.</li>
+<li><strong>W3C Trace Context:</strong> <a href="https://www.w3.org/TR/trace-context/">W3C Recommendation — Trace Context (<code>traceparent</code>) ↗</a>.</li>
+<li><strong>OpenLineage:</strong> <a href="https://openlineage.io/docs/spec/object-model">OpenLineage Run &amp; Job Facet Specification ↗</a>.</li>
+<li><strong>HL7 FHIR &amp; AI Transparency:</strong> <a href="https://hl7.org/fhir/R4/provenance.html">HL7 FHIR R4 Provenance ↗</a> and the HL7 AI Transparency Implementation Guide (<code>AI-Provenance</code>).</li>
+<li><strong>WHO SMART Guidelines:</strong> <a href="https://www.who.int/teams/digital-health-and-innovation/smart-guidelines">WHO SMART Guidelines Digital Adaptation Kits &amp; CQL Libraries ↗</a>.</li>
+</ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-width footer-grid">
+      <div>
+        <a class="brand footer-brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>Open Clinical AI</span>
+        </a>
+        <p>
+          Open-source tools for clinical questions, reporting and reproducible evaluation from the <a href="https://digi.uw.edu/">University of Washington Digital Initiatives Group at I-TECH (DIGI)</a>.
+        </p>
+      </div>
+      <nav aria-label="Project links">
+        <a href="/chartsearchai/index.html">ChartSearchAI</a>
+        <a href="/catalyst/index.html">Catalyst</a>
+        <a href="/med-agent-hub/index.html">Med Agent Hub</a>
+        <a href="/validation-harness/index.html">Validation Harness</a>
+        <a href="/architecture/index.html">Architecture &amp; Standards</a>
+        <a href="/experiments/index.html">Post-Training &amp; Lab</a>
+        <a href="/projects/index.html">Applied Projects</a>
+      </nav>
+      <p class="footer-disclaimer">
+        For research and demonstration. AI output can be inaccurate and requires review.<br />
+        <a href="https://reports.openclinai.org/">Evaluation Reports</a> · <a href="/docs/openmrs-upstream/index.html">OpenMRS Upstream PRs</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

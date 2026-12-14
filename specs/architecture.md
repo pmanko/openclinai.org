@@ -12,8 +12,10 @@ interfaces. The [roadmap](roadmap.md) tracks implementation and delivery.
 | Validation harness | Run configured experiments, collect outputs and traces, record provenance, evaluate results and produce evidence and review reports |
 | ChartSearchAI and ESM | OpenMRS patient-chart questions, conversations, authorization, provider selection, streaming answers and clinical-evidence presentation |
 | QueryStore | OpenMRS clinical-record projections, synchronization, retrieval, context selection and freshness/completeness metadata |
-| Med Agent Hub | Model profiles, prompts, role mappings, model access and clinical-answer workflows |
+| Med Agent Hub | Model profiles, prompts, role mappings, model access, clinical-answer workflows (`quick` and `verified` execution modes), per-turn `TurnTrace` (`trace.jsonl` + `MedLog v0.1` emitter), and clinician feedback relay (`POST /v1/medlog/feedback`) |
+| WA Health Summary (`wahs-engine`) | Stateless per-user FHIR R4 condensation, modular deterministic enrichers, HL7 `AI-Provenance` disclosure, and PHI-redacted `MedLog v0.1` emission (`MEDLOG_CONTENT_MODE=redacted` default) |
 | Catalyst | SQL workbench, source/schema context, query execution, Datasets, Widgets, Dashboards and publication |
+| MedLog stack (`compose/medlog.override.yml`) | Optional four-event medical AI audit collector (`FastAPI`, OpenTelemetry Collector, ClickHouse `medlog.medlog_events`, HyperDX UI) pinned via `scripts/medlog-stack.sh` |
 
 ChartSearchAI uses QueryStore for clinical context and supports bundled inference
 and configured Med Agent Hub workflows. Catalyst supplies schema context and
@@ -103,17 +105,25 @@ evaluator services unavailable.
 | Harness → product | Adapter-specific requests through the product's API or execution interface |
 | Harness → evaluator | Captured inputs, outputs and evidence plus evaluation settings |
 | Evaluator → report | Results, findings and review records linked to their source evidence |
+| Engine → MedLog | Asynchronous four-stage `MedLog v0.1` events (`inference-start`, `internal-artifact`, `human-output`, plus `user-feedback` relay via `POST /v1/medlog/feedback`), correlated via W3C `traceparent` and OpenLineage run facets (`MEDLOG_CONTENT_MODE=redacted\|full`) |
+| Harness → MedLog | Optional post-hoc `user-feedback` (`gen_ai.evaluation.result`) attachment and ClickHouse trace verification (`validate verify-medlog`); report generation never reads from MedLog |
 | ChartSearchAI → QueryStore | Clinical-record retrieval and selected context with provenance and completeness metadata |
-| ChartSearchAI → Med Agent Hub | Configured clinical profile execution with streamed answer and evidence events |
+| ChartSearchAI → Med Agent Hub | Configured clinical profile execution with streamed answer, evidence, `x_medlog` receipt events, and asynchronous clinician feedback relay |
 | Catalyst → Med Agent Hub | Configured model roles for Catalyst's application-controlled SQL workflow |
 
 Product contracts define clinical and application behavior. Experiment contracts
 define execution, evidence, scoring, sampling and review semantics. The umbrella
 selects component versions and connects their interfaces.
 
+### Runtime Trace & Audit Boundaries
+
+1. **Two-tier artifact split:** `MedLog` serves as the standardized, PHI-redactable audit and lineage index, while local `trace.jsonl` and harness `<run_dir>` files hold full diagnostic stage timings, token budgets, and offline `v2` report inputs (`urn:openclinai:...` URIs bridge the two).
+2. **Shared UUID joins without schema translation:** W3C `traceparent`, HL7 `AI-Provenance.id`, OpenMRS `ChartSearchAuditLog`, and harness `responses.jsonl` bind directly to `medlog_run_id` and `output_event_id`.
+3. **Graceful no-op when unconfigured:** Leaving `MEDLOG_ENDPOINT` unset disables HTTP telemetry emission with zero impact on clinical answer execution or offline report compilation.
+
 ## 5. Website and Publication
 
-The `openclinai.org` repository contains the public website's page content, assets,
+The `openclinai.org` repository contains the public website's page content (`landing/`, plus Markdown-first architecture sources in `site-src/architecture/` compiled via `scripts/build-architecture-pages.py`), assets,
 navigation, documentation/status interfaces, sitemap and site configuration.
 It also contains the associated build tools, publication scripts, deployment
 workflows and web-server configuration. Website CI and release operations run
