@@ -21,10 +21,10 @@ CLICKSTACK_SHA="7327754616c811bd01d0407a2430c9ad39fc047c"
 export MEDLOG_RECEIVER_PORT="${MEDLOG_RECEIVER_PORT:-15000}"
 export HDX_DEV_CH_HTTP_PORT="${HDX_DEV_CH_HTTP_PORT:-18123}"
 export HDX_DEV_CH_NATIVE_PORT="${HDX_DEV_CH_NATIVE_PORT:-19000}"
-export HYPERDX_APP_PORT="${HYPERDX_APP_PORT:-18080}"
-export HYPERDX_API_PORT="${HYPERDX_API_PORT:-18000}"
-export HYPERDX_OPAMP_PORT="${HYPERDX_OPAMP_PORT:-14320}"
+export MEDLOG_HYPERDX_APP_PORT="${MEDLOG_HYPERDX_APP_PORT:-18080}"
+export MEDLOG_HYPERDX_API_PORT="${MEDLOG_HYPERDX_API_PORT:-18000}"
 export HYPERDX_APP_URL="${HYPERDX_APP_URL:-http://127.0.0.1}"
+export HYPERDX_API_KEY="${HYPERDX_API_KEY:-}"
 export MEDLOG_API_KEY="${MEDLOG_API_KEY:-openclinai-medlog-local-dev}"
 
 sync_pinned_repo() {
@@ -64,14 +64,14 @@ wait_for_stack() {
   local ready=0
   for _ in $(seq 1 90); do
     local ch_ok=""
-    ch_ok="$(curl -fsS --get \
-      --data-urlencode "query=SELECT count() FROM system.tables WHERE database='medlog' AND name='medlog_events'" \
-      "http://127.0.0.1:${HDX_DEV_CH_HTTP_PORT}/" 2>/dev/null || true)"
-    local rec_code=""
-    rec_code="$(curl -s -o /dev/null -w '%{http_code}' \
-      -H "X-API-Key: ${MEDLOG_API_KEY}" \
-      "http://127.0.0.1:${MEDLOG_RECEIVER_PORT}/docs" 2>/dev/null || true)"
-    if [[ "${ch_ok}" == "1" && "${rec_code}" == "200" ]]; then
+    ch_ok="$(compose_cmd exec -T ch-server clickhouse-client --query \
+      "SELECT count() FROM system.tables WHERE database='medlog' AND name='medlog_events'" \
+      2>/dev/null || true)"
+    local rec_ok=""
+    rec_ok="$(compose_cmd exec -T -e MEDLOG_API_KEY="${MEDLOG_API_KEY}" event-receiver python3 -c \
+      "import os, urllib.request; r = urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:5000/docs', headers={'X-API-Key': os.environ['MEDLOG_API_KEY']})); print(r.status)" \
+      2>/dev/null || true)"
+    if [[ "${ch_ok}" == "1" && "${rec_ok}" == "200" ]]; then
       ready=1
       break
     fi
@@ -94,7 +94,7 @@ case "${cmd}" in
     echo "MedLog-system ready:"
     echo "  event-receiver:   http://127.0.0.1:${MEDLOG_RECEIVER_PORT}"
     echo "  ClickHouse HTTP:  http://127.0.0.1:${HDX_DEV_CH_HTTP_PORT}"
-    echo "  HyperDX UI:       http://127.0.0.1:${HYPERDX_APP_PORT}"
+    echo "  HyperDX UI:       http://127.0.0.1:${MEDLOG_HYPERDX_APP_PORT}"
     ;;
   down)
     if [[ ! -d "${MEDLOG_DIR}/ClickStack" ]]; then
@@ -112,29 +112,18 @@ case "${cmd}" in
     compose_cmd ps
     echo ""
     echo "ClickHouse medlog.medlog_events counts:"
-    curl -fsS --get \
-      --data-urlencode "query=SELECT EventType, count() AS events, uniqExact(RunId) AS runs FROM medlog.medlog_events GROUP BY EventType ORDER BY EventType FORMAT PrettyCompact" \
-      "http://127.0.0.1:${HDX_DEV_CH_HTTP_PORT}/" || true
+    compose_cmd exec -T ch-server clickhouse-client --query \
+      "SELECT EventType, count() AS events, uniqExact(RunId) AS runs FROM medlog.medlog_events GROUP BY EventType ORDER BY EventType FORMAT PrettyCompact" || true
     ;;
   smoke)
     ensure_sources
     wait_for_stack
-    python3 - <<'PY'
-import json
-import os
-import time
-import urllib.parse
-import urllib.request
-import uuid
+    run_id="$(cat "${MEDLOG_DIR}/docs/examples/semantic-inference.json" | \
+      compose_cmd exec -T -e MEDLOG_API_KEY="${MEDLOG_API_KEY}" event-receiver python3 -c '
+import json, os, sys, urllib.request, uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
-medlog_dir = Path(os.environ.get("MEDLOG_DIR", "artifacts/medlog-system"))
-receiver_port = os.environ["MEDLOG_RECEIVER_PORT"]
-ch_port = os.environ["HDX_DEV_CH_HTTP_PORT"]
-api_key = os.environ["MEDLOG_API_KEY"]
-
-example = json.loads((medlog_dir / "docs/examples/semantic-inference.json").read_text(encoding="utf-8"))
+example = json.load(sys.stdin)
 run_id = str(uuid.uuid4())
 event_id = str(uuid.uuid4())
 now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -144,31 +133,33 @@ example["timestamp"] = now_iso
 example.setdefault("semantic_context", {}).setdefault("lineage", {})["run_id"] = str(uuid.uuid4())
 
 req = urllib.request.Request(
-    f"http://127.0.0.1:{receiver_port}/event/inference-start",
+    "http://127.0.0.1:5000/event/inference-start",
     data=json.dumps(example).encode("utf-8"),
-    headers={"Content-Type": "application/json", "X-API-Key": api_key},
+    headers={"Content-Type": "application/json", "X-API-Key": os.environ["MEDLOG_API_KEY"]},
     method="POST",
 )
 with urllib.request.urlopen(req, timeout=10) as resp:
     assert resp.status == 201, f"Expected HTTP 201, got {resp.status}"
     body = json.loads(resp.read().decode("utf-8"))
-print(f"Smoke POST /event/inference-start -> 201 (event_id={body.get('event_id')}, run_id={run_id})")
-
-q = urllib.parse.urlencode({"query": f"SELECT count() FROM medlog.medlog_events WHERE RunId = '{run_id}'"})
-ch_url = f"http://127.0.0.1:{ch_port}/?{q}"
-for attempt in range(25):
-    try:
-        with urllib.request.urlopen(ch_url, timeout=5) as resp:
-            cnt = int(resp.read().decode("utf-8").strip() or "0")
-            if cnt >= 1:
-                print(f"ClickHouse verified: {cnt} row(s) in medlog.medlog_events for RunId={run_id} (after {attempt}s)")
-                raise SystemExit(0)
-    except Exception:
-        pass
-    time.sleep(1)
-
-raise SystemExit(f"Timed out waiting for ClickHouse flush of RunId={run_id}")
-PY
+ev_id = body.get("event_id")
+print(f"Smoke POST /event/inference-start -> 201 (event_id={ev_id}, run_id={run_id})", file=sys.stderr)
+print(run_id)
+')"
+    flushed=0
+    for attempt in $(seq 0 24); do
+      cnt="$(compose_cmd exec -T ch-server clickhouse-client --query \
+        "SELECT count() FROM medlog.medlog_events WHERE RunId = '${run_id}'" 2>/dev/null || echo 0)"
+      if [[ "${cnt}" =~ ^[0-9]+$ ]] && [[ "${cnt}" -ge 1 ]]; then
+        echo "ClickHouse verified: ${cnt} row(s) in medlog.medlog_events for RunId=${run_id} (after ${attempt}s)"
+        flushed=1
+        break
+      fi
+      sleep 1
+    done
+    if [[ "${flushed}" != "1" ]]; then
+      echo "ERROR: Timed out waiting for ClickHouse flush of RunId=${run_id}" >&2
+      exit 1
+    fi
     ;;
   *)
     echo "usage: $(basename "$0") {up|down|status|smoke}" >&2
