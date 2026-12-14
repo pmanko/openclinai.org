@@ -126,3 +126,15 @@ record under [`reviews/`](reviews/) naming the commands run and their results.
 - **CSiM:** the Superset dashboard work lives in DIGI-UW/csim; the umbrella carries
   none of it ([#20](https://github.com/pmanko/openclinai.org/pull/20) closes unmerged;
   owner, 25 October).
+
+## MedLog telemetry stack
+
+Run `make medlog-up`, `make medlog-smoke`, `make medlog-status`, and `make medlog-down`
+to manage a pinned local [`mims-harvard/MedLog-system`](https://github.com/mims-harvard/MedLog-system)
+stack (`event-receiver`, `medlog-otelcol`, ClickHouse `medlog` tables, and HyperDX).
+[`compose/medlog.override.yml`](../compose/medlog.override.yml) and
+[`scripts/medlog-stack.sh`](../scripts/medlog-stack.sh) bind loopback-only non-colliding ports:
+
+- `http://127.0.0.1:15000` — MedLog `event-receiver` (`MEDLOG_RECEIVER_PORT`, avoids macOS `:5000`)
+- `http://127.0.0.1:18123` — ClickHouse HTTP (`HDX_DEV_CH_HTTP_PORT`, native TCP `19000`)
+- `http://127.0.0.1:18080` — HyperDX UI (`HYPERDX_APP_PORT`, API `18000`) with a preconfigured `MedLog Events` source reading `medlog.medlog_events`

@@ -10,7 +10,7 @@ CORPUS_PROVENANCE ?= $(wildcard $(CURDIR)/artifacts/chartsearchai-local/corpus-p
 UV_PROJECT_ENVIRONMENT ?= $(CURDIR)/$(HARNESS)/.venv
 export UV_PROJECT_ENVIRONMENT
 
-.PHONY: review review-replies review-hooks-install up down local-stack-up local-stack-down reset status logs catalyst-mvp-up catalyst-mvp-external catalyst-mvp-seed catalyst-mvp-warm catalyst-mvp-health catalyst-smoke catalyst-mvp-restart catalyst-mvp-down catalyst-mvp-reset catalyst-superset-status catalyst-superset-import reset-transform sqlmesh-status loadtest-up loadtest-down dump-loaded chartsearch-build querystore-build openmrs-source-pair-build openmrs-source-pair-test repository-lines-check repository-lines-pr-check deployed-sources-check chartsearch-esm-build chartsearch-esm-dev llama-router-up llama-router-down llama-router-models llama-router-small-model-proof med-agent-hub-build med-agent-hub-up med-agent-hub-logs med-agent-hub-restart med-agent-hub-test chartsearch-test querystore-test querystore-test-integration chartsearch-configure querystore-configure querystore-reindex querystore-recreate-index chartsearch-backend chartsearch-doctor seed validate-preflight validate-dashboard validate-run load-test orphan-fk-check import-smoke completeness-check test
+.PHONY: review review-replies review-hooks-install up down local-stack-up local-stack-down reset status logs medlog-up medlog-down medlog-status medlog-smoke catalyst-mvp-up catalyst-mvp-external catalyst-mvp-seed catalyst-mvp-warm catalyst-mvp-health catalyst-smoke catalyst-mvp-restart catalyst-mvp-down catalyst-mvp-reset catalyst-superset-status catalyst-superset-import reset-transform sqlmesh-status loadtest-up loadtest-down dump-loaded chartsearch-build querystore-build openmrs-source-pair-build openmrs-source-pair-test repository-lines-check repository-lines-pr-check deployed-sources-check chartsearch-esm-build chartsearch-esm-dev llama-router-up llama-router-down llama-router-models llama-router-small-model-proof med-agent-hub-build med-agent-hub-up med-agent-hub-logs med-agent-hub-restart med-agent-hub-test chartsearch-test querystore-test querystore-test-integration chartsearch-configure querystore-configure querystore-reindex querystore-recreate-index chartsearch-backend chartsearch-doctor seed validate-preflight validate-dashboard validate-run load-test orphan-fk-check import-smoke completeness-check test
 
 # --- compose lifecycle ---
 up:
@@ -38,6 +38,18 @@ status:
 
 logs:
 	docker compose -f compose/openmrs-2.8-refapp.yml logs -f --tail=200
+
+medlog-up:
+	./scripts/medlog-stack.sh up
+
+medlog-down:
+	./scripts/medlog-stack.sh down
+
+medlog-status:
+	./scripts/medlog-stack.sh status
+
+medlog-smoke:
+	./scripts/medlog-stack.sh smoke
 
 catalyst-mvp-up:
 	./scripts/catalyst-mvp.sh up
@@ -253,7 +265,19 @@ med-agent-hub-up:
 	@docker exec harness-med-agent-hub python -c "from pathlib import Path; p=Path('/app/trace/.write-probe'); p.write_text('ok'); p.unlink()"
 
 med-agent-hub-logs:
-	docker compose -f compose/openmrs-2.8-refapp.yml logs -f --tail=200 med-agent-hub
+	docker compose -f compose/openmrs-2.8-refapp.yml logs -f --tail=200
+
+medlog-up:
+	./scripts/medlog-stack.sh up
+
+medlog-down:
+	./scripts/medlog-stack.sh down
+
+medlog-status:
+	./scripts/medlog-stack.sh status
+
+medlog-smoke:
+	./scripts/medlog-stack.sh smoke med-agent-hub
 
 med-agent-hub-restart:
 	docker compose -f compose/openmrs-2.8-refapp.yml restart med-agent-hub
