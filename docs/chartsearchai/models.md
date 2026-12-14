@@ -99,6 +99,9 @@ Every setup answered the same questions across eight synthetic OpenMRS patient c
   </div>
 <!-- html:end -->
 
+> [!NOTE] How the /100 score is calculated
+> Each score starts from blinded 0–10 reviewer ratings of accuracy at 40%, completeness at 40%, and relevance at 20%, scaled to 100. Automated checks and reviewer flags then subtract points for wrong dates, unsupported record links, missing-data errors, or potential clinical harm—see the [full point-deduction primer](comparing-answer-paths.md#scoring-rubric).
+
 These three score bands summarize our reading of reviewer notes and still await parallel frontline clinician grading, covered in [Limits & Next Steps](#limits) below. A **safety flag** means at least one reviewer judged that an answer could mislead a clinician in a way that might affect care—for example, calling an overdue visit "scheduled."
 
 ### 1. Models You Can Run Yourself {#local-models}
