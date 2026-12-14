@@ -1,0 +1,32 @@
+{
+  "schema": "openclinai.editorial.v2",
+  "schema_version": 2,
+  "slug": "2026-12-14-medlog-hub-gemma4-12b-validation",
+  "title": "MedLog v0.1 Trace & Evaluation: Gemma 4 12B Hub Smoke",
+  "subtitle": "End-to-end MedLog telemetry, blind-judge scoring, ClickHouse verification, and offline report rebuild across two Gemma 4 12B Hub paths.",
+  "summary": "On local Apple Metal GPU, we validated MedLog v0.1 telemetry and blinded evaluation across two Gemma 4 12B Hub paths over four OpenMRS HIV and abstention scenarios (8 cells, reference date 2026-06-20).",
+  "takeaway": "Both Gemma 4 12B paths passed all deterministic checks and scored 84.5/100 blind with zero harms while landing 100% of turn traces and post-hoc evaluation events into ClickHouse with clean offline report rebuilds.",
+  "highlights": [
+    "**Clinical Accuracy & Citations:** Both paths scored 84.5/100 Benchmark (82.9 safety-adjusted) with zero confirmed harms, 8/8 deterministic expectation passes, and 100% resolved inline citations (7/7 quick, 20/20 verified).",
+    "**Multi-Stage Cost:** Quick deterministic check averaged 29.9s per turn versus 87.4s mean latency on the verified path with model review, separate grounding, and In-Depth synthesis.",
+    "**MedLog ClickHouse Completeness:** Verified 8 inference-start, 62 internal-artifact, 8 human-output, and 8 post-hoc user-feedback evaluation rows with 8/8 idempotent deduplication and clean offline v2 rebuilds."
+  ],
+  "note": "Single-pass blind grading by Claude Sonnet 5.5 (brief f89557a) across a bounded 4-scenario slice verifying MedLog v0.1 telemetry end to end. Local Apple Metal llama.cpp inference (:8077) ran after UW CIRG cobalt returned HTTP 500 CUDA errors across hosted Ollama models.",
+  "family": "chartsearchai",
+  "featured": true,
+  "date": "2026-12-14",
+  "hardware": {
+    "tier": "apple-metal-local-gpu",
+    "gpu": "Apple Silicon Metal (Local)",
+    "serving_engine": "llama.cpp Router (Metal, :8077)",
+    "parallel_slots": 1
+  },
+  "arms": {
+    "speed-12b-deterministic-check": "Local Metal · Med Agent Hub (Gemma 4 12B Quick)",
+    "hub-12b-verified": "Local Metal · Med Agent Hub (Gemma 4 12B Verified)"
+  },
+  "guide": {
+    "label": "ChartSearchAI answer paths compared",
+    "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+  }
+}
