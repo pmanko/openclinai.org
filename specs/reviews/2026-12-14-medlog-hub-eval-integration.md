@@ -54,3 +54,17 @@ The bounded 8-cell matrix was executed cleanly end to end against `harness-openm
    - ClickHouse `medlog.medlog_events` verified `8` `inference-start`, `62` `internal-artifact`, `8` `human-output`, and `8` `user-feedback` rows; `medlog.medlog_run_summary` merged `8/8` runs with `caller_type: service` and `caller_id: clinical-ai-validation-harness`.
    - Run 2 confirmed idempotent `duplicate_event` handling (`0 published, 8 deduplicated`) with identical ClickHouse counts.
 3. **Offline report rebuild (`AC-M4`):** After stopping `llama-router`, `med-agent-hub-medlog-eval`, `harness-openmrs-backend`, and `MedLog-system` (`make medlog-down`), `harness-cli validate report --run-dir artifacts/validate/1bd01aa1-0f8e-4ce0-a2b9-90bca798cb55` regenerated `report-data.json` (`openclinai.report.v2`), `run-summary.json` (`openclinai.summary.v2`), and `dashboard-data.json` (`openclinai.dashboard.v2`) offline with exit `0`.
+
+---
+
+## 4. Iteration 2 Verification: PHI Redaction, Clinician Feedback Relay & Cross-Engine Propagation (Gates A–C)
+
+Following live publication of the Iteration 1 validation report ([`2026-12-14-medlog-hub-gemma4-12b-validation`](https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/)) and the public Markdown-first architecture and standards pages ([`https://openclinai.org/architecture/`](https://openclinai.org/architecture/) and [`https://openclinai.org/architecture/standards/`](https://openclinai.org/architecture/standards/)), Iteration 2 propagated PHI-safe `MedLog v0.1` across all three runtime surfaces:
+
+| Gate | Repository & Branch | Verified Capabilities | Automated & Live Verification |
+| --- | --- | --- | --- |
+| **Gate A** | `med-agent-hub` (`s1/medlog-turn-trace` @ `e50315f`) | Two-tier split locked (`JsonlTraceSink` local detail store + `MedLogHttpSink` standardized audit index); `MEDLOG_CONTENT_MODE=full\|redacted`; SSE `x_medlog` receipt on `answer_done`/`done` and OpenAI chunks; `POST /v1/medlog/feedback` clinician relay (`202 Accepted`) | `876` `pytest` tests pass; live ClickHouse run `fedd69fb-4057-4d22-9854-df0f99d1797d` (`9` events: `1` start + `5` artifacts + `1` output + `2` clinician feedback, `0` PHI leaks) |
+| **Gate B** | `wahs-engine` (`s6/medlog-redacted` @ `200a71d`) | Standalone `wahs_engine/medlog.py` defaulting to `MEDLOG_CONTENT_MODE=redacted` (fail-closed on unknown values); `x_wahs.ai_provenance.id == x_wahs.medlog.output_event_id`; W3C `traceparent` echoed on buffered & SSE responses | `29/29` `pytest` tests pass; live ClickHouse run `dd26b969-89aa-48f3-b4e1-40fb5c05215d` (`4` events: `1` start + `2` artifacts + `1` output, `0` PHI leaks) |
+| **Gate C** | `openmrs-module-chartsearchai` (`s4/medlog-feedback` @ `0ef50616`) | Liquibase `chartsearchai-012` + Hibernate `ChartSearchAuditLog` columns (`medlog_run_id`, `medlog_output_event_id`, `model_id`); W3C `traceparent` + `caller_type: clinician`; async `HubFeedbackRelay` off `POST /feedback` | `80/80` `api` JUnit 5 tests (`AuditLogSchemaMappingTest`, `HubFeedbackRelayTest`, `HttpHubStreamTransportTest`, `HubClinicalAnswerProviderTest`, `ConversationServicePersistenceTest`) + `omod` audit suites pass |
+
+Full-row ClickHouse `formatRow('JSONEachRow', *)` audit across all `13` Iteration 2 `medlog.medlog_events` rows confirmed `phi_leak_rows = 0` against every seeded patient name, birth date, diagnosis, viral load value, medication, system prompt, and clinician comment sentinel.
