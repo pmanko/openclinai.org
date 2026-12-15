@@ -10,6 +10,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "site-src" / "architecture"
+FIGURES_DIR = SRC_DIR / "figures"
 LANDING_DIR = ROOT / "landing"
 
 PAGE_TARGETS: tuple[tuple[str, str], ...] = (
@@ -18,10 +19,8 @@ PAGE_TARGETS: tuple[tuple[str, str], ...] = (
 )
 
 SUBNAV_ITEMS: tuple[tuple[str, str, str], ...] = (
-    ("overview", "Engineering Approach", "/architecture/index.html"),
+    ("overview", "Overview", "/architecture/index.html"),
     ("standards", "Standards & Auditability", "/architecture/standards/index.html"),
-    ("hub", "Med Agent Hub", "/med-agent-hub/index.html"),
-    ("harness", "Validation Harness", "/validation-harness/index.html"),
 )
 
 
@@ -180,6 +179,36 @@ def _render_steps_block(lines: list[str]) -> str:
     return '<ol class="steps">\n' + "\n".join(li_parts) + "\n</ol>"
 
 
+def _render_svg_figure(spec: str, figures_dir: Path = FIGURES_DIR) -> str:
+    parts = [p.strip() for p in spec.split("|")]
+    filename = parts[0]
+    aria_label = parts[1] if len(parts) > 1 and parts[1] else "Architecture diagram"
+    caption = parts[2] if len(parts) > 2 else ""
+    svg_path = figures_dir / filename
+    if not svg_path.is_file():
+        raise FileNotFoundError(f"Missing SVG figure: {svg_path}")
+    svg_markup = svg_path.read_text(encoding="utf-8").strip()
+    safe_aria = html.escape(aria_label, quote=True)
+    caption_html = f"\n  <figcaption>{render_inline(caption)}</figcaption>" if caption else ""
+    return (
+        '<figure class="audit-arch-figure">\n'
+        f'  <div class="audit-arch-scroll" tabindex="0" role="region" aria-label="{safe_aria}">\n'
+        f"    {svg_markup}\n"
+        f"  </div>{caption_html}\n"
+        "</figure>"
+    )
+
+
+def _render_cta_line(spec: str) -> str:
+    links: list[str] = []
+    for idx, match in enumerate(re.finditer(r"\[([^\]]+)\]\(([^)]+)\)", spec)):
+        label = render_inline(match.group(1))
+        href = html.escape(match.group(2).strip(), quote=True)
+        cls = "button button-primary" if idx == 0 else "button button-secondary"
+        links.append(f'<a class="{cls}" href="{href}">{label}</a>')
+    return '<div class="project-actions" style="margin-top: 24px;">' + "".join(links) + "</div>"
+
+
 def _render_blocks(lines: list[str], *, section_title: str) -> str:
     out: list[str] = []
     i = 0
@@ -193,7 +222,17 @@ def _render_blocks(lines: list[str], *, section_title: str) -> str:
             i += 1
             continue
 
-        # Custom fenced directives: ::: cards-2, ::: cards-3, ::: steps
+        # Single-line directives: ::: svg ... and ::: cta ...
+        if stripped.startswith("::: svg "):
+            out.append(_render_svg_figure(stripped[len("::: svg ") :].strip()))
+            i += 1
+            continue
+        if stripped.startswith("::: cta "):
+            out.append(_render_cta_line(stripped[len("::: cta ") :].strip()))
+            i += 1
+            continue
+
+        # Block directives: ::: cards-2, ::: cards-3, ::: steps
         if stripped.startswith("::: "):
             directive = stripped[4:].strip()
             i += 1
@@ -284,8 +323,8 @@ def _render_blocks(lines: list[str], *, section_title: str) -> str:
     return "\n".join(out)
 
 
-def parse_sections(body: str) -> list[dict[str, str]]:
-    sections: list[dict[str, str]] = []
+def parse_sections(body: str) -> list[dict[str, object]]:
+    sections: list[dict[str, object]] = []
     current: dict[str, object] | None = None
 
     for line in body.splitlines():
@@ -353,15 +392,12 @@ def render_page(markdown_text: str) -> str:
     lead = render_inline(str(meta["lead"]))
     meta_line = render_inline(str(meta.get("meta_line", "")))
 
-    # Subnav links
     subnav_links: list[str] = []
     for key, label, href in SUBNAV_ITEMS:
         current_attr = ' aria-current="page"' if key == subnav_active else ""
         subnav_links.append(f'<a href="{href}"{current_attr}>{html.escape(label)}</a>')
-    subnav_links.append('<a href="https://reports.openclinai.org/">Reports <span aria-hidden="true">↗</span></a>')
     subnav_html = "\n        ".join(subnav_links)
 
-    # Breadcrumbs
     crumbs_cfg = meta.get("breadcrumbs", [])
     crumb_parts = ['<a href="/index.html">OpenClinAI</a>']
     for item in crumbs_cfg:
@@ -375,7 +411,6 @@ def render_page(markdown_text: str) -> str:
             crumb_parts.append(f"<span>{html.escape(label_str)}</span>")
     breadcrumbs_html = "\n            ".join(crumb_parts)
 
-    # Decision callout box in intro
     decision_html = ""
     if meta.get("decision_title") and meta.get("decision_items"):
         d_items = "\n              ".join(
@@ -390,28 +425,28 @@ def render_page(markdown_text: str) -> str:
             "          </div>\n"
         )
 
-    # TOC desktop + mobile
     toc_items = "\n          ".join(
-        f'<li><a href="#{sec["id"]}">{html.escape(sec["toc_title"])}</a></li>' for sec in sections
+        f'<li><a href="#{sec["id"]}">{html.escape(str(sec["toc_title"]))}</a></li>' for sec in sections
     )
     mobile_toc_items = "\n              ".join(
-        f'<li><a href="#{sec["id"]}">{html.escape(sec["toc_title"])}</a></li>' for sec in sections
+        f'<li><a href="#{sec["id"]}">{html.escape(str(sec["toc_title"]))}</a></li>' for sec in sections
     )
     toc_more = ""
     if meta.get("toc_more"):
         toc_more = f'\n        <p class="doc-toc-more">{render_inline(str(meta["toc_more"]))}</p>'
 
-    # Sections
     rendered_sections: list[str] = []
     for sec in sections:
-        sec_id = sec["id"]
+        sec_id = str(sec["id"])
         heading_id = f"{sec_id}-heading"
-        kicker_html = f'          <p class="section-kicker">{render_inline(sec["kicker"])}</p>\n' if sec["kicker"] else ""
-        content_html = _render_blocks(sec["lines"], section_title=sec["title"])  # type: ignore[arg-type]
+        sec_kicker = str(sec["kicker"])
+        sec_title = str(sec["title"])
+        kicker_html = f'          <p class="section-kicker">{render_inline(sec_kicker)}</p>\n' if sec_kicker else ""
+        content_html = _render_blocks(sec["lines"], section_title=sec_title)  # type: ignore[arg-type]
         rendered_sections.append(
             f'        <section class="strategy-section" id="{sec_id}" tabindex="-1" aria-labelledby="{heading_id}">\n'
             f"{kicker_html}"
-            f'          <h2 id="{heading_id}">{render_inline(sec["title"])}</h2>\n'
+            f'          <h2 id="{heading_id}">{render_inline(sec_title)}</h2>\n'
             f"{content_html}\n"
             f"        </section>"
         )

@@ -31,10 +31,15 @@ def test_compiled_architecture_pages_match_markdown_sources():
 
 
 def test_architecture_tables_have_accessible_scroll_regions_and_header_scopes():
-    """Accessibility invariant: compiled Markdown tables expose keyboard-scrollable regions and th scope attributes."""
+    """Accessibility invariant: compiled Markdown tables and SVG figures expose keyboard-scrollable regions and scoped headers."""
     builder = _load_builder()
     for src_rel, _ in builder.PAGE_TARGETS:
         rendered = builder.render_page((builder.SRC_DIR / src_rel).read_text(encoding="utf-8"))
         assert 'class="strategy-table-wrap" tabindex="0" role="region"' in rendered
+        assert 'class="audit-arch-scroll" tabindex="0" role="region"' in rendered
+        assert '<svg class="audit-arch-svg"' in rendered
         assert '<th scope="col">' in rendered
         assert '<th scope="row">' in rendered
+        # Subnav lists only the two /architecture/* sibling pages
+        assert '<a href="/med-agent-hub/index.html">Med Agent Hub</a>\n      </nav>' not in rendered
+

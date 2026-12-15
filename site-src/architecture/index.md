@@ -1,123 +1,77 @@
 ---
-title: "Platform Architecture & Engineering Approach · OpenClinAI"
-description: "How OpenClinAI structures clinical applications, context engines, deterministic checks, small decision models, and reproducible evaluation across open-weight deployments."
+title: "Platform Architecture · OpenClinAI"
+description: "How OpenClinAI connects clinical applications, stateless runtime engines, open-weight model hosts, and offline evaluation across a six-step clinical turn."
 canonical: "https://openclinai.org/architecture/"
 subnav_active: "overview"
-kicker: "Platform Architecture · Engineering Approach"
-h1: "How OpenClinAI structures clinical AI systems"
-lead: "Compact open-weight models struggle when handed raw patient exports and single-shot prompts. OpenClinAI separates deterministic record preparation, narrow verification, generative synthesis, and offline evaluation into distinct system roles."
-meta_line: "Standards & auditability deep dive: [Clinical AI & Observability Standards →](/architecture/standards/index.html) · Live evidence: [Evaluation Reports ↗](https://reports.openclinai.org/)"
+kicker: "Platform Architecture · Overview"
+h1: "How OpenClinAI fits together"
+lead: "OpenClinAI prepares clinical records and checks claims in plain code around open-weight language model calls. Clinical applications enforce user access, stateless engines run context assembly and verification, and an external harness grades captured runs offline."
+meta_line: "Next: [Standards & Auditability →](/architecture/standards/index.html) · Live benchmarks: [Evaluation Reports ↗](https://reports.openclinai.org/)"
 breadcrumbs:
   - "Architecture"
-decision_title: "Four durable engineering boundaries"
-decision_items:
-  - "**Plain code before generation.** Python and Java pipelines normalize records, anchor dates, and compute lab trajectories before calling a language model."
-  - "**Label findings rather than silent rewrites.** Runtime checks surface specific date, citation, or support findings to the clinician without silently rewriting clinical prose."
-  - "**One audit receipt across runtime and evaluation.** Every turn mints a shared trace identifier that links application audit logs, runtime telemetry, and offline evaluation scores."
-  - "**Offline reports remain self-contained.** Evaluation reports rebuild strictly from captured run artifacts without querying live databases or model hosts."
-toc_more: "External standards: [Standards & Auditability →](/architecture/standards/index.html)"
+toc_more: "Wire & audit contracts: [Standards & Auditability →](/architecture/standards/index.html)"
 ---
 
-## Tool selection before language generation {#tool-selection}
-[kicker: Part 1 · Engineering Progression]
-[toc: Tool selection ladder]
+## System map {#system-map}
+[toc: System map]
 
-Clinical workflows combine deterministic lookups, longitudinal record search, narrow classification, and narrative synthesis. Treating every step as a generative prompt wastes compute and hides preventable errors. OpenClinAI assigns each job to the simplest mechanism that can be tested independently.
+Three clinical applications sit in front of stateless runtime engines and portable open-weight model servers. Underneath the request path, engines record a two-tier trace while the Validation Harness exercises the exact same application and engine endpoints from outside.
 
-| System role | Primary mechanism | Runtime budget | Failure surface |
+::: svg system-map.svg | OpenClinAI system map across clinical applications, runtime engines, open-weight model hosts, and offline evaluation | Numbers 1 through 6 trace one clinical question from user request to post-hoc clinician feedback or offline evaluation.
+
+| Layer | Components | What it owns | Deep dive |
 | --- | --- | --- | --- |
-| Record normalization | Deterministic Python or Java | Milliseconds | Schema drift |
-| Context retrieval | Indexed search and condensation | Tens of milliseconds | Omitted older notes |
-| Narrow gating | Small bidirectional encoder | Under 50 milliseconds | Threshold calibration |
-| Clinical synthesis | Open-weight generative model | Seconds | Unsupported claims |
+| Clinical applications | ChartSearchAI, Catalyst, WA Health Summary | User authorization, conversation state, source drawers | [ChartSearchAI](/chartsearchai/index.html) · [Catalyst](/catalyst/index.html) · [WAHS](/wahs/index.html) |
+| Runtime engines | Med Agent Hub, `wahs-engine` | Record normalization, token budgeting, claim checks | [Med Agent Hub](/med-agent-hub/index.html) · [WAHS Architecture](/wahs/architecture/index.html) |
+| Model hosts | `llama-router`, `vLLM`, `Ollama` | Generative synthesis and small single-pass encoders | [Post-Training & Lab](/experiments/index.html) |
+| Evaluation & reports | Validation Harness, report viewer | External test runs, blind judging, offline reports | [Validation Harness](/validation-harness/index.html) |
+
+## Six steps of a clinical turn {#turn-lifecycle}
+[toc: Six steps of a turn]
+
+Every patient-chart question or analytical turn follows six ordered steps. Plain Python and Java handle record preparation and deterministic rule checks so the language model focuses on grounded synthesis.
 
 ::: steps
-#### Deterministic normalization and temporal anchoring [Step 1 · Plain Code]
-Clinical code resolves patient identifiers, deduplicates repeated prescriptions, anchors relative dates to the encounter timestamp, and computes chronological lab trends.
+#### Request and authorization [Step 1 · Application]
+The host application verifies the signed-in clinician or patient session and forwards the question with a distributed trace header.
 
-#### Scoped retrieval and structural condensation [Step 2 · Search & Condense]
-`QueryStore` and the FHIR condenser fit multi-year charts into bounded token budgets while emitting an explicit completeness manifest for omitted history.
+#### Record preparation in code [Step 2 · Engine]
+`QueryStore` or the FHIR condenser normalizes records, anchors relative dates, folds repeated labs, and fits the token budget while logging omitted counts.
 
-#### Fast claim and admission checks [Step 3 · Small Encoder]
-Compact single-pass classifiers score record relevance and sentence-level claim support without paying the latency cost of a second generative call.
+#### Grounded draft [Step 3 · Model Host]
+The engine calls an open-weight model over a standard OpenAI `/v1/chat/completions` interface to draft an answer with bracketed `[N]` citations.
 
-#### Grounded synthesis with inspectable findings [Step 4 · Generative Model]
-The generative model drafts an answer with bracketed source tags, while post-generation rules attach concrete review findings for clinician inspection.
+#### Deterministic and narrow checks [Step 4 · Engine]
+Temporal and unit rules (`R1`–`R10`), optional small encoders, or cross-model review inspect the draft against retained source records.
+
+#### Cited response and findings [Step 5 · Application]
+The application displays the answer alongside clickable source drawers and any review findings, without silently rewriting clinical prose.
+
+#### Clinician rating or harness evaluation [Step 6 · Post-Turn]
+Clinicians submit thumbs or text ratings in the application, or the Validation Harness attaches automated and human rubric scores after an experiment.
 :::
 
-## Platform topology across three clinical workflows {#platform-topology}
-[kicker: Part 2 · System Topology]
-[toc: Clinical workflows & engines]
+> **Findings rather than silent rewrites, measured as design goals.** Asking a compact model to rewrite its own clinical prose adds latency and can introduce new errors, so runtime checks surface concrete flags for human inspection instead. Abstaining when records are missing, preserving units, and citing faithful evidence remain design goals that depend on the model and profile and that we measure through evaluation.
 
-Three clinical and public-health applications share our runtime patterns while respecting each host system's authorization boundary. Point-of-care EHR search and population SQL reporting route through [Med Agent Hub](/med-agent-hub/index.html). Patient-mediated health summaries run through the standalone [WA Health Summary engine](/wahs/architecture/index.html) behind per-user FHIR authorization.
+## Runtime execution vs. offline evaluation {#evaluation-boundary}
+[toc: Runtime vs. evaluation]
 
-```text
-Clinical Applications              Runtime AI Engines               Model & Audit Plane
-─────────────────────              ──────────────────               ───────────────────
-OpenMRS ChartSearchAI  ─────────►  Med Agent Hub                    Local llama-router / vLLM
-  QueryStore + O3 UI                 quick & verified modes           Gemma 4, MedGemma, Qwen3
-                                     R1–R10 temporal & ref checks              │
-Catalyst SQL Workbench ─────────►    TurnTrace receipt                         ▼
-  OpenELIS & OpenMRS                 POST /v1/medlog/feedback       Two-Tier Trace & Audit
-                                                                      1. trace.jsonl detail store
-WA Health Summary      ─────────►  wahs-engine                        2. MedLog v0.1 event index
-  Keycloak + fhir-auth               3-tier FHIR condenser            3. Offline Validation Harness
-```
+Runtime engines and the evaluation runner stay strictly separate. Engines know nothing about benchmark scenarios, judge rubrics, or report formatting. During an experiment, the Validation Harness drives each product's live HTTP or SSE interface, records responses and streaming milestones into a self-contained `<run_dir>`, and runs four verification layers outside the engine.
 
-| Workflow | Host system | Runtime engine | Grounding target |
-| --- | --- | --- | --- |
-| [ChartSearchAI](/chartsearchai/index.html) | OpenMRS O3 | `med-agent-hub` | `QueryStore` record UUIDs |
-| [Catalyst](/catalyst/index.html) | OpenELIS and Superset | `med-agent-hub` | Read-only SQL schemas |
-| [WA Health Summary](/wahs/index.html) | HAPI FHIR R4 | `wahs-engine` | Scoped FHIR `Type/id` |
+Because `validate report` compiles static JSON packets strictly from `<run_dir>` files, any published report can be rebuilt offline when model servers and telemetry databases are stopped. Full details on the four verification layers, concurrency goodput, and clinic-to-regional hardware sizing live on the [Validation Harness](/validation-harness/index.html) page.
 
-## Execution modes and runtime checks {#execution-modes}
-[kicker: Part 3 · Runtime Pipeline]
-[toc: Execution modes & checks]
+## How each step leaves a standard record {#standards-bridge}
+[toc: Connection to standards]
 
-Published literature on small language models shows that same-model self-correction rarely improves accuracy without external grounding signals. Asking an unanchored critic model to rewrite an answer adds latency and can introduce new clinical errors. Our runtime pipelines therefore separate fast deterministic checks from optional cross-model verification, and both modes only attach findings rather than regenerating clinical prose.
+Each of the six steps above emits an established healthcare or observability record. Sharing one turn identifier and one output event identifier across those records lets EHR audit tables, patient-facing provenance badges, and offline benchmark scores join directly without custom glue schemas.
 
-::: cards-2
-#### [Default Path] `quick` mode
-Runs context preparation, single-pass answer generation, deterministic temporal and unit checks (`R1`–`R10`), and UUID citation resolution. Designed for interactive clinic latency on single-GPU servers without a second generative call.
+| Turn step | Runtime action | Standard record emitted |
+| --- | --- | --- |
+| 1. Request & auth | Question enters the engine | W3C `traceparent` header and MedLog `inference-start` |
+| 2. Record prep | Code selects and condenses records | MedLog `internal-artifact` with FHIR `Type/id` pointers |
+| 3. Grounded draft | Model generates cited text | OpenTelemetry GenAI prompt and output structure |
+| 4. Runtime checks | Rules and verifiers inspect claims | MedLog `internal-artifact` verdicts and WHO SMART CQL |
+| 5. Cited response | Application renders answer and sources | MedLog `human-output` joined to HL7 `AI-Provenance` |
+| 6. Feedback & eval | Clinician rating or harness score arrives | MedLog `user-feedback` linked to `output_event_id` |
 
-#### [Audited Path | secondary] `verified` mode
-Adds an independent reviewer pass, narrow claim-to-record support checks, and optional background elaboration. Surfaces specific verification findings alongside cited records so clinicians see which statements warrant closer inspection.
-:::
-
-> **Design goal rather than guarantee.** Abstaining when records are absent, preserving exact units, and citing faithful evidence are evaluated design goals. Their reliability depends on the selected model, context budget, and prompt profile, which we measure continuously across held-out scenarios.
-
-## Connecting runtime execution to the Validation Harness {#evaluation-loop}
-[kicker: Part 4 · Verification Loop]
-[toc: Runtime-to-harness loop]
-
-A clinical AI engine and its evaluation runner should share trace identifiers without collapsing into one monolith. Runtime engines own clinical execution and emit standardized audit receipts. The [Validation Harness](/validation-harness/index.html) drives real application interfaces from the outside and grades captured outputs across four verification layers.
-
-| Verification layer | Evaluator mechanism | Primary output | Runtime dependency |
-| --- | --- | --- | --- |
-| Layer 1 | Deterministic Python, SQL, CQL | Exact rule pass rates | Offline artifact check |
-| Layer 2 | Pinned bidirectional encoder | Claim support scores | Local model weights |
-| Layer 3 | Blinded cross-family LLM jury | Multi-axis clinical rubric | External judge APIs |
-| Layer 4 | Blinded human adjudication | Calibrated confidence intervals | Structured review packets |
-
-When `MedLog` audit logging is enabled during an evaluation run, the harness attaches scenario expectations and judge rubric scores back to the exact runtime output identifier as external evaluation events. Full schema details and privacy redaction rules live on [Standards & Auditability](/architecture/standards/index.html).
-
-## Hardware tiers for open-weight deployment {#deployment-tiers}
-[kicker: Part 5 · Deployment Reality]
-[toc: Hardware & deployment tiers]
-
-Health facilities vary widely in connectivity, power stability, and compute budgets. Model profiles decouple clinical workflow logic from serving hardware so the same evaluation suite can compare local clinic servers against regional inference hubs.
-
-| Deployment tier | Typical hardware | Target concurrency | Recommended engine mode |
-| --- | --- | --- | --- |
-| Edge workstation | Single 24 GB GPU or Apple Silicon | 1 to 2 active sessions | `quick` mode with 4B to 12B |
-| Hospital GPU server | 48 GB to 141 GB GPU server | 4 to 8 active sessions | `quick` or `verified` with 12B to 27B |
-| Regional inference hub | Multi-GPU `vLLM` cluster | 8 or more active sessions | Full profile matrix with redaction |
-
-## Dig deeper and primary references {#references}
-[kicker: Part 6 · References]
-[toc: Dig deeper & references]
-
-- **External standards & audit trail:** [Clinical AI & Observability Standards](/architecture/standards/index.html) covers `MedLog v0.1`, OpenTelemetry GenAI, W3C `traceparent`, HL7 `AI-Provenance`, and PHI redaction modes.
-- **Engine & harness deep dives:** Explore [Med Agent Hub](/med-agent-hub/index.html), [WA Health Summary Architecture](/wahs/architecture/index.html), [Validation Harness](/validation-harness/index.html), and [Post-Training & Decision-Layer Experiments](/experiments/index.html).
-- **Small-model verification literature:** Huang et al., *Large Language Models Cannot Self-Correct Reasoning Yet*, ICLR 2024; Kamoi et al., *When Can LLMs Actually Correct Their Own Mistakes?*, TACL 2024; Tang et al., *MiniCheck: Efficient Fact-Checking of LLMs on Grounding Documents*, EMNLP 2024.
-- **Universal medical AI logging:** Noori et al., *A universal log for medical AI*, Nature 2026 ([doi:10.1038/s41586-026-11510-7](https://doi.org/10.1038/s41586-026-11510-7)).
+::: cta [Explore Standards & Auditability →](/architecture/standards/index.html) [Inspect Med Agent Hub →](/med-agent-hub/index.html)

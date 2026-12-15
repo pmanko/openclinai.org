@@ -1,0 +1,137 @@
+<svg class="audit-arch-svg" viewBox="0 0 960 412" role="img" aria-labelledby="ocai-sys-title ocai-sys-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="ocai-sys-title">OpenClinAI System Map and Six-Step Turn Flow</title>
+  <desc id="ocai-sys-desc">Top runtime plane: Clinical Applications (ChartSearchAI, Catalyst, WA Health Summary) send authorized questions (step 1) to stateless Runtime Engines (Med Agent Hub and wahs-engine), which prepare records in code (step 2), call Open-Weight Model Hosts over OpenAI /v1 for a cited draft (step 3), run deterministic and narrow checks (step 4), and stream cited responses and findings back to the application (step 5). Bottom audit and evaluation plane: engines write local trace.jsonl diagnostic files and emit PHI-redactable MedLog events, while clinicians or the offline Validation Harness attach ratings and evaluation scores (step 6) without making offline v2 reports depend on live databases.</desc>
+  <defs>
+    <marker id="ar-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
+    </marker>
+    <marker id="ar-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0f766e" />
+    </marker>
+    <marker id="ar-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#b45309" />
+    </marker>
+    <marker id="ar-s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#475569" />
+    </marker>
+  </defs>
+
+  <!-- Column 1: Clinical Applications -->
+  <rect x="16" y="14" width="256" height="206" rx="11" fill="#fcfaff" stroke="#4b2e83" stroke-width="1.8" />
+  <rect x="16" y="14" width="256" height="30" rx="11" fill="#4b2e83" />
+  <rect x="16" y="34" width="256" height="10" fill="#4b2e83" />
+  <text x="30" y="34" fill="#ffffff" font-size="11.5" font-weight="700">CLINICAL APPLICATIONS</text>
+
+  <rect x="28" y="54" width="232" height="44" rx="7" fill="#ffffff" stroke="#ddd6fe" />
+  <text x="40" y="73" fill="#24133f" font-size="11.5" font-weight="700">ChartSearchAI</text>
+  <text x="40" y="89" fill="#5f6368" font-size="10.3">OpenMRS O3 chart Q&amp;A + QueryStore</text>
+
+  <rect x="28" y="106" width="232" height="44" rx="7" fill="#ffffff" stroke="#ddd6fe" />
+  <text x="40" y="125" fill="#24133f" font-size="11.5" font-weight="700">Catalyst</text>
+  <text x="40" y="141" fill="#5f6368" font-size="10.3">Reviewed SQL over OpenELIS &amp; OpenMRS</text>
+
+  <rect x="28" y="158" width="232" height="48" rx="7" fill="#ffffff" stroke="#ddd6fe" />
+  <text x="40" y="177" fill="#24133f" font-size="11.5" font-weight="700">WA Health Summary</text>
+  <text x="40" y="193" fill="#5f6368" font-size="10.3">Per-user HAPI FHIR R4 &amp; SMART Links</text>
+
+  <!-- Arrows between Apps and Engines -->
+  <line x1="274" y1="88" x2="346" y2="88" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#ar-p)" />
+  <text x="311" y="78" text-anchor="middle" fill="#4b2e83" font-size="10.2" font-weight="700">1. Request</text>
+
+  <line x1="348" y1="150" x2="276" y2="150" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#ar-p)" />
+  <text x="311" y="166" text-anchor="middle" fill="#4b2e83" font-size="10.2" font-weight="700">5. Cited reply</text>
+
+  <!-- Column 2: Runtime Engines -->
+  <rect x="350" y="14" width="276" height="206" rx="11" fill="#fcfaff" stroke="#4b2e83" stroke-width="2" />
+  <rect x="350" y="14" width="276" height="30" rx="11" fill="#4b2e83" />
+  <rect x="350" y="34" width="276" height="10" fill="#4b2e83" />
+  <text x="364" y="34" fill="#ffffff" font-size="11.5" font-weight="700">STATELESS RUNTIME ENGINES</text>
+
+  <rect x="364" y="54" width="248" height="52" rx="7" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.3" />
+  <text x="376" y="73" fill="#24133f" font-size="11.5" font-weight="700">Med Agent Hub</text>
+  <text x="376" y="90" fill="#5f6368" font-size="10.2">2. Normalize chart &amp; scope clinical rules</text>
+  <text x="376" y="102" fill="#5f6368" font-size="10.2">4. R1–R10 date/unit gates &amp; review findings</text>
+
+  <rect x="364" y="114" width="248" height="52" rx="7" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.3" />
+  <text x="376" y="133" fill="#24133f" font-size="11.5" font-weight="700">wahs-engine</text>
+  <text x="376" y="150" fill="#5f6368" font-size="10.2">2. 3-tier FHIR condenser &amp; enrichers</text>
+  <text x="376" y="162" fill="#5f6368" font-size="10.2">4. [N] citation map &amp; HL7 AI-Provenance</text>
+
+  <rect x="364" y="174" width="248" height="34" rx="6" fill="#f5f3ff" stroke="#c4b5fd" />
+  <text x="488" y="195" text-anchor="middle" fill="#4b2e83" font-size="10.4" font-weight="700">Flags findings · Never silently rewrites prose</text>
+
+  <!-- Arrows between Engines and Model Hosts -->
+  <line x1="628" y1="88" x2="696" y2="88" stroke="#0f766e" stroke-width="1.8" marker-end="url(#ar-t)" />
+  <text x="663" y="78" text-anchor="middle" fill="#0f766e" font-size="10.2" font-weight="700">3. Prompt</text>
+
+  <line x1="698" y1="150" x2="630" y2="150" stroke="#0f766e" stroke-width="1.8" marker-end="url(#ar-t)" />
+  <text x="663" y="166" text-anchor="middle" fill="#0f766e" font-size="10.2" font-weight="700">Draft + [N]</text>
+
+  <!-- Column 3: Open-Weight Model Hosts -->
+  <rect x="700" y="14" width="244" height="206" rx="11" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+  <rect x="700" y="14" width="244" height="30" rx="11" fill="#0f766e" />
+  <rect x="700" y="34" width="244" height="10" fill="#0f766e" />
+  <text x="714" y="34" fill="#ffffff" font-size="11.5" font-weight="700">OPEN-WEIGHT MODEL HOSTS</text>
+
+  <rect x="712" y="54" width="220" height="46" rx="7" fill="#ffffff" stroke="#99f6e4" />
+  <text x="724" y="73" fill="#0f172a" font-size="11.3" font-weight="700">Generative Models (2B–35B+)</text>
+  <text x="724" y="89" fill="#5f6368" font-size="10.2">llama-router, vLLM, Ollama (/v1)</text>
+
+  <rect x="712" y="108" width="220" height="46" rx="7" fill="#ffffff" stroke="#99f6e4" />
+  <text x="724" y="127" fill="#0f172a" font-size="11.3" font-weight="700">Small Encoders (~0.4B)</text>
+  <text x="724" y="143" fill="#5f6368" font-size="10.2">Single-pass relevance &amp; claim checks</text>
+
+  <rect x="712" y="162" width="220" height="44" rx="7" fill="#ccfbf1" stroke="#5eead4" />
+  <text x="822" y="181" text-anchor="middle" fill="#115e59" font-size="10.4" font-weight="700">Clinic workstation to regional GPU</text>
+  <text x="822" y="196" text-anchor="middle" fill="#0f766e" font-size="9.8">No external cloud dependency required</text>
+
+  <!-- Vertical connectors to bottom plane -->
+  <line x1="144" y1="220" x2="144" y2="266" stroke="#b45309" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ar-a)" />
+  <text x="136" y="248" text-anchor="end" fill="#92400e" font-size="10" font-weight="700">6. Clinician rating</text>
+
+  <line x1="430" y1="220" x2="430" y2="266" stroke="#b45309" stroke-width="1.8" marker-end="url(#ar-a)" />
+  <text x="422" y="248" text-anchor="end" fill="#92400e" font-size="10" font-weight="700">Async turn trace</text>
+
+  <line x1="566" y1="268" x2="566" y2="222" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ar-s)" />
+  <text x="574" y="248" fill="#334155" font-size="10" font-weight="700">Drives real APIs</text>
+
+  <!-- Bottom Left: Two-Tier Trace & Audit -->
+  <rect x="16" y="268" width="466" height="128" rx="11" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+  <rect x="16" y="268" width="466" height="28" rx="11" fill="#b45309" />
+  <rect x="16" y="286" width="466" height="10" fill="#b45309" />
+  <text x="30" y="287" fill="#ffffff" font-size="11.3" font-weight="700">TWO-TIER TRACE &amp; AUDIT (OPTIONAL AT RUNTIME)</text>
+
+  <rect x="28" y="306" width="214" height="78" rx="7" fill="#ffffff" stroke="#fde68a" />
+  <text x="40" y="326" fill="#78350f" font-size="11.2" font-weight="700">MedLog v0.1 Index (ClickHouse)</text>
+  <text x="40" y="343" fill="#5f6368" font-size="10.1">4-stage lifecycle, W3C traceparent,</text>
+  <text x="40" y="357" fill="#5f6368" font-size="10.1">PHI-redacted hashes &amp; FHIR Type/id</text>
+  <text x="40" y="373" fill="#b45309" font-size="9.8" font-weight="700">Cross-run governance &amp; feedback</text>
+
+  <rect x="254" y="306" width="216" height="78" rx="7" fill="#ffffff" stroke="#fde68a" />
+  <text x="266" y="326" fill="#78350f" font-size="11.2" font-weight="700">Local trace.jsonl Files</text>
+  <text x="266" y="343" fill="#5f6368" font-size="10.1">Stage timings, exact token budgets,</text>
+  <text x="266" y="357" fill="#5f6368" font-size="10.1">and pre/post-gate diagnostic detail</text>
+  <text x="266" y="373" fill="#b45309" font-size="9.8" font-weight="700">Linked via urn:openclinai:* URIs</text>
+
+  <!-- Connector from Harness to MedLog -->
+  <line x1="518" y1="344" x2="484" y2="344" stroke="#b45309" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ar-a)" />
+  <text x="501" y="334" text-anchor="middle" fill="#92400e" font-size="9.5" font-weight="700">6. Eval</text>
+
+  <!-- Bottom Right: Validation Harness -->
+  <rect x="520" y="268" width="424" height="128" rx="11" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
+  <rect x="520" y="268" width="424" height="28" rx="11" fill="#334155" />
+  <rect x="520" y="286" width="424" height="10" fill="#334155" />
+  <text x="534" y="287" fill="#ffffff" font-size="11.3" font-weight="700">VALIDATION HARNESS &amp; OFFLINE REPORTS</text>
+
+  <rect x="532" y="306" width="192" height="78" rx="7" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="544" y="326" fill="#0f172a" font-size="11.2" font-weight="700">4-Layer Scoring</text>
+  <text x="544" y="343" fill="#5f6368" font-size="10.1">Code/CQL/SQL checks, encoders,</text>
+  <text x="544" y="357" fill="#5f6368" font-size="10.1">blind LLM jury, clinician review</text>
+  <text x="544" y="373" fill="#334155" font-size="9.8" font-weight="700">Runs outside runtime engines</text>
+
+  <rect x="736" y="306" width="196" height="78" rx="7" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="748" y="326" fill="#0f172a" font-size="11.2" font-weight="700">Self-Contained &lt;run_dir&gt;</text>
+  <text x="748" y="343" fill="#5f6368" font-size="10.1">Compiles v2 report JSON strictly</text>
+  <text x="748" y="357" fill="#5f6368" font-size="10.1">from captured run artifacts</text>
+  <text x="748" y="373" fill="#0f766e" font-size="9.8" font-weight="700">Zero live DB needed to rebuild</text>
+</svg>

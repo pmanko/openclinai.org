@@ -1,0 +1,102 @@
+<svg class="audit-arch-svg" viewBox="0 0 960 364" role="img" aria-labelledby="ocai-std-title ocai-std-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="ocai-std-title">Standard Records and Shared UUID Joins Across a Six-Step Clinical Turn</title>
+  <desc id="ocai-std-desc">Top correlation bar shows W3C traceparent, OpenLineage parent run_id, and per-turn medlog_run_id carried across all events. Middle row shows the four MedLog v0.1 lifecycle stages mapped to the six turn steps: (1) inference-start, (2-4) internal-artifact events for record prep, model draft, and deterministic checks, (5) human-output minting output_event_id, and (6) user-feedback referencing parent_event_id = output_event_id. Bottom row shows the three external records that store output_event_id directly without schema translation: OpenMRS ChartSearchAuditLog, WAHS HL7 AI-Provenance.id, and Validation Harness responses.jsonl.</desc>
+  <defs>
+    <marker id="st-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
+    </marker>
+    <marker id="st-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0f766e" />
+    </marker>
+    <marker id="st-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#b45309" />
+    </marker>
+  </defs>
+
+  <!-- Top Shared Correlation Spine -->
+  <rect x="16" y="12" width="928" height="38" rx="9" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5" />
+  <text x="32" y="35" fill="#4b2e83" font-size="11.2" font-weight="700">SHARED TURN SPINE</text>
+  <text x="178" y="35" fill="#24133f" font-size="10.8">W3C <tspan font-family="ui-monospace, Menlo, monospace" font-weight="700">traceparent</tspan> header</text>
+  <text x="392" y="35" fill="#24133f" font-size="10.8">·  Per-turn <tspan font-family="ui-monospace, Menlo, monospace" font-weight="700">medlog_run_id</tspan></text>
+  <text x="614" y="35" fill="#24133f" font-size="10.8">·  OpenLineage parent <tspan font-family="ui-monospace, Menlo, monospace" font-weight="700">lineage.run_id</tspan> (in evals)</text>
+
+  <!-- Stage 1: Inference Start -->
+  <rect x="16" y="68" width="212" height="148" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="1.8" />
+  <rect x="16" y="68" width="212" height="28" rx="10" fill="#4b2e83" />
+  <rect x="16" y="86" width="212" height="10" fill="#4b2e83" />
+  <text x="28" y="86" fill="#ffffff" font-size="11" font-weight="700">1. INFERENCE START</text>
+  <text x="28" y="114" fill="#4b2e83" font-family="ui-monospace, Menlo, monospace" font-size="10.2" font-weight="700">/event/inference-start</text>
+  <text x="28" y="133" fill="#202124" font-size="10.3">• Mints <tspan font-family="ui-monospace, Menlo, monospace">start_event_id</tspan></text>
+  <text x="28" y="150" fill="#202124" font-size="10.3">• Caller &amp; model checkpoint</text>
+  <text x="28" y="167" fill="#202124" font-size="10.3">• Target <tspan font-family="ui-monospace, Menlo, monospace">Patient/&lt;id&gt;</tspan></text>
+  <text x="28" y="184" fill="#5f6368" font-size="10">• Redacted prompt SHA-256</text>
+  <text x="28" y="200" fill="#5f6368" font-size="10">  + <tspan font-family="ui-monospace, Menlo, monospace">urn:openclinai:*-input:*</tspan></text>
+
+  <line x1="230" y1="142" x2="252" y2="142" stroke="#4b2e83" stroke-width="1.8" marker-end="url(#st-p)" />
+
+  <!-- Stage 2-4: Internal Artifacts -->
+  <rect x="254" y="68" width="214" height="148" rx="10" fill="#fcfaff" stroke="#4b2e83" stroke-width="1.8" />
+  <rect x="254" y="68" width="214" height="28" rx="10" fill="#4b2e83" />
+  <rect x="254" y="86" width="214" height="10" fill="#4b2e83" />
+  <text x="266" y="86" fill="#ffffff" font-size="11" font-weight="700">2–4. STAGE ARTIFACTS</text>
+  <text x="266" y="114" fill="#4b2e83" font-family="ui-monospace, Menlo, monospace" font-size="10.2" font-weight="700">/event/internal-artifact</text>
+  <text x="266" y="133" fill="#202124" font-size="10.3">• 2. Retrieval &amp; condensation</text>
+  <text x="266" y="150" fill="#202124" font-size="10.3">• 3. Model synthesis step</text>
+  <text x="266" y="167" fill="#202124" font-size="10.3">• 4. R1–R10 gates &amp; review</text>
+  <text x="266" y="184" fill="#5f6368" font-size="10">• Doc IDs &amp; verdicts only</text>
+  <text x="266" y="200" fill="#5f6368" font-size="10">  + <tspan font-family="ui-monospace, Menlo, monospace">urn:openclinai:*-artifact:*</tspan></text>
+
+  <line x1="470" y1="142" x2="492" y2="142" stroke="#0f766e" stroke-width="1.8" marker-end="url(#st-t)" />
+
+  <!-- Stage 5: Human Output -->
+  <rect x="494" y="68" width="214" height="148" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2" />
+  <rect x="494" y="68" width="214" height="28" rx="10" fill="#0f766e" />
+  <rect x="494" y="86" width="214" height="10" fill="#0f766e" />
+  <text x="506" y="86" fill="#ffffff" font-size="11" font-weight="700">5. HUMAN OUTPUT</text>
+  <text x="506" y="114" fill="#0f766e" font-family="ui-monospace, Menlo, monospace" font-size="10.2" font-weight="700">/event/human-output</text>
+  <text x="506" y="133" fill="#0f172a" font-size="10.3" font-weight="700">• Mints output_event_id</text>
+  <text x="506" y="150" fill="#202124" font-size="10.3">• Cited FHIR <tspan font-family="ui-monospace, Menlo, monospace">Type/id</tspan> refs</text>
+  <text x="506" y="167" fill="#202124" font-size="10.3">• OTel <tspan font-family="ui-monospace, Menlo, monospace">output_messages</tspan> (full)</text>
+  <text x="506" y="184" fill="#5f6368" font-size="10">• Or SHA-256 digest (redacted)</text>
+  <text x="506" y="200" fill="#5f6368" font-size="10">  + <tspan font-family="ui-monospace, Menlo, monospace">urn:openclinai:*-output:*</tspan></text>
+
+  <line x1="730" y1="142" x2="710" y2="142" stroke="#b45309" stroke-width="1.8" marker-end="url(#st-a)" />
+
+  <!-- Stage 6: User Feedback -->
+  <rect x="732" y="68" width="212" height="148" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+  <rect x="732" y="68" width="212" height="28" rx="10" fill="#b45309" />
+  <rect x="732" y="86" width="212" height="10" fill="#b45309" />
+  <text x="744" y="86" fill="#ffffff" font-size="11" font-weight="700">6. FEEDBACK &amp; EVAL</text>
+  <text x="744" y="114" fill="#b45309" font-family="ui-monospace, Menlo, monospace" font-size="10.2" font-weight="700">/event/user-feedback</text>
+  <text x="744" y="133" fill="#78350f" font-size="10.2" font-weight="700">• parent = output_event_id</text>
+  <text x="744" y="150" fill="#202124" font-size="10.3">• Live: clinician thumbs/note</text>
+  <text x="744" y="166" fill="#5f6368" font-size="9.8">  via <tspan font-family="ui-monospace, Menlo, monospace">POST /v1/medlog/feedback</tspan></text>
+  <text x="744" y="184" fill="#202124" font-size="10.3">• Eval: <tspan font-family="ui-monospace, Menlo, monospace">gen_ai.evaluation.result</tspan></text>
+  <text x="744" y="200" fill="#5f6368" font-size="9.8">  via <tspan font-family="ui-monospace, Menlo, monospace">validate verify-medlog</tspan></text>
+
+  <!-- Fan-out lines from output_event_id to the 3 external contracts -->
+  <line x1="601" y1="216" x2="601" y2="244" stroke="#0f766e" stroke-width="1.8" />
+  <line x1="168" y1="244" x2="800" y2="244" stroke="#0f766e" stroke-width="1.5" />
+  <line x1="168" y1="244" x2="168" y2="262" stroke="#0f766e" stroke-width="1.5" marker-end="url(#st-t)" />
+  <line x1="484" y1="244" x2="484" y2="262" stroke="#0f766e" stroke-width="1.5" marker-end="url(#st-t)" />
+  <line x1="800" y1="244" x2="800" y2="262" stroke="#0f766e" stroke-width="1.5" marker-end="url(#st-t)" />
+
+  <!-- Bottom Row: 3 Cross-Standard Joins by Shared output_event_id -->
+  <rect x="16" y="264" width="300" height="86" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4" />
+  <text x="30" y="285" fill="#24133f" font-size="11.2" font-weight="700">OpenMRS Audit Table Join</text>
+  <text x="30" y="303" fill="#475569" font-size="10.2"><tspan font-family="ui-monospace, Menlo, monospace">ChartSearchAuditLog</tspan> stores</text>
+  <text x="30" y="319" fill="#0f766e" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">medlog_run_id + medlog_output_event_id</text>
+  <text x="30" y="336" fill="#5f6368" font-size="9.8">Relays later clinician ratings to Step 6</text>
+
+  <rect x="334" y="264" width="300" height="86" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4" />
+  <text x="348" y="285" fill="#24133f" font-size="11.2" font-weight="700">HL7 AI-Provenance Join (WAHS)</text>
+  <text x="348" y="303" fill="#475569" font-size="10.2">Sets patient-facing provenance resource ID:</text>
+  <text x="348" y="319" fill="#0f766e" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">x_wahs.ai_provenance.id == output_event_id</text>
+  <text x="348" y="336" fill="#5f6368" font-size="9.8">Binds inline [N] citation_map to audit row</text>
+
+  <rect x="652" y="264" width="292" height="86" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4" />
+  <text x="666" y="285" fill="#24133f" font-size="11.2" font-weight="700">Validation Harness Join</text>
+  <text x="666" y="303" fill="#475569" font-size="10.2">Captures <tspan font-family="ui-monospace, Menlo, monospace">x_medlog</tspan> in <tspan font-family="ui-monospace, Menlo, monospace">responses.jsonl</tspan>:</text>
+  <text x="666" y="319" fill="#0f766e" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">row.medlog.output_event_id</text>
+  <text x="666" y="336" fill="#5f6368" font-size="9.8">Attaches rule &amp; blind judge scores to Step 6</text>
+</svg>
