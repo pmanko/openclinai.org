@@ -45,6 +45,8 @@ ChartSearchAI runs inside the OpenMRS 3 patient chart panel and the `/ask` bar. 
 
 ### Recorded OpenMRS 3 Walkthrough {#recorded-walkthrough}
 
+Built-in mode hides the in-chat model picker so clinicians simply open AI Chart Search and ask questions. To compare models side by side inside OpenMRS 3, see the [Clinical AI Engine profile-switch comparison](comparing-answer-paths.md#engine-walkthrough).
+
 <!-- html:start -->
   <div class="video-grid" style="margin-top: 18px;">
     <article class="video-item">
@@ -52,38 +54,38 @@ ChartSearchAI runs inside the OpenMRS 3 patient chart panel and the `/ask` bar. 
         controls
         playsinline
         preload="metadata"
-        poster="/media/openmrs-26b-answer-poster.webp"
-        aria-label="OpenMRS 3 two-turn ChartSearchAI walkthrough using Gemma 4 26B on a TB-HIV patient chart with linked source records"
+        poster="/media/openmrs-builtin-26b-answer-poster.webp"
+        aria-label="OpenMRS 3 two-turn ChartSearchAI walkthrough in Built-In Mode using Gemma 4 26B on a patient chart with expanded source records"
       >
-        <source src="https://storage.googleapis.com/openclinai-media/catalyst/openmrs-26b-tb-hiv-walkthrough-20261214.mp4" type="video/mp4" />
+        <source src="https://storage.googleapis.com/openclinai-media/catalyst/openmrs-builtin-26b-walkthrough-20261216-v2.mp4" type="video/mp4" />
         Your browser does not support embedded video.
       </video>
       <div>
-        <p class="video-meta">OpenMRS 3 Patient Chart <span>Gemma 4 26B · 47s Walkthrough</span></p>
-        <h3>Chart conversation with linked source records</h3>
-        <p>Shows a clinician asking how a patient&rsquo;s rifampicin&ndash;dolutegravir interaction is managed, expanding the verified OpenMRS visit note and WHO guideline tiles, and asking a follow-up question in the same session.</p>
+        <p class="video-meta">OpenMRS 3 Patient Chart <span>Built-In Mode · 52s Walkthrough</span></p>
+        <h3>Everyday chart Q&amp;A with no in-chat model menu</h3>
+        <p>Shows a clinician asking for October 2026 visits and vitals, expanding linked OpenMRS encounters and observations, and confirming when a repeat HIV viral load is not recorded.</p>
         <details class="transcript">
           <summary>Transcript — silent recording</summary>
           <ol>
-            <li>On a synthetic TB&ndash;HIV patient&rsquo;s OpenMRS 3 Medications chart, the clinician opens AI Chart Search and selects Gemma 4 26B.</li>
-            <li>Question 1 asks how the rifampicin&ndash;dolutegravir interaction is managed; the answer confirms the extra evening dolutegravir 50 mg prescription and expands three verified source tiles.</li>
-            <li>Question 2 asks whether a repeat HIV viral load is documented after June 2026; the follow-up reports none is recorded since starting rifampicin and cites the prior May 2026 lab result.</li>
+            <li>On synthetic patient Godwil Ngaira Kogo&rsquo;s OpenMRS 3 Patient Summary, the clinician opens AI Chart Search in Built-In Mode with no in-chat model dropdown.</li>
+            <li>Question 1 asks for October 2026 visits and latest blood pressure and weight; the answer lists the 2026-10-29 encounters alongside 124/84 mmHg and 64.8 kg and expands seven source tiles.</li>
+            <li>Question 2 asks whether a repeat HIV viral load was recorded at either October 2026 visit; the follow-up states clearly that none is recorded.</li>
           </ol>
         </details>
       </div>
     </article>
     <article class="video-item screenshot-item">
       <img
-        src="/media/openmrs-26b-evidence-poster.webp"
-        alt="OpenMRS 3 Medications chart alongside the AI Chart Search workspace showing expanded verified source tiles for an encounter note, WHO HIV-TB clinical guideline, and drug interaction reference"
+        src="/media/openmrs-builtin-26b-sources-poster.webp"
+        alt="OpenMRS 3 Patient Summary alongside the AI Chart Search Built-In Mode workspace with expanded Sources (7) chips for encounters, visits, and observations"
         width="1280"
         height="720"
         loading="lazy"
       />
       <div>
-        <p class="video-meta">Source Verification <span>OpenMRS 3 · Clinical AI Engine</span></p>
-        <h3>One-click chart &amp; guideline verification</h3>
-        <p>Expanding <em>Sources</em> shows the verified OpenMRS encounter note, WHO clinical guideline section, and drug-interaction reference behind the answer.</p>
+        <p class="video-meta">Source Verification <span>OpenMRS 3 · Built-In Mode</span></p>
+        <h3>One-click chart verification</h3>
+        <p>Expanding <em>Sources</em> opens the linked OpenMRS encounter, visit, and observation records behind every cited statement.</p>
       </div>
     </article>
   </div>

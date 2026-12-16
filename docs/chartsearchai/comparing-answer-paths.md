@@ -118,6 +118,54 @@ In both answer paths, OpenMRS enforces user roles and patient-chart permissions,
 > [!NOTE] Design Lesson: Why Unfiltered Drug-Interaction Prompts Hurt Clinical Answers
 > Prior research shows that language models are easily distracted when irrelevant context is injected unconditionally into prompts [1]. Both upstream OpenMRS testing and our ablation runs saw the same failure mode when raw drug-interaction tables were placed in the system prompt: models hijacked unrelated anemia workups to lecture on hepatotoxicity, or mislabeled an already adjusted twice-daily dolutegravir regimen [2] as suboptimal. Filtering DDInter 2.0 [3] to currently active orders and scoping warnings to the user turn eliminated that regression while keeping `messages[0]` cacheable.
 
+### Recorded Clinical AI Engine Comparison {#engine-walkthrough}
+
+Administrators set the active mode and default model in OpenMRS `Admin > Settings`: built-in mode hides the in-chat model menu, while Clinical AI Engine mode can optionally expose multiple warm presets for pilot comparison.
+
+<!-- html:start -->
+  <div class="video-grid" style="margin-top: 18px;">
+    <article class="video-item">
+      <video
+        controls
+        playsinline
+        preload="metadata"
+        poster="/media/openmrs-engine-26b-answer-poster.webp"
+        aria-label="OpenMRS 3 Clinical AI Engine comparison switching live from Gemma 4 E4B (Fast) to Gemma 4 26B on a TB-HIV patient chart"
+      >
+        <source src="https://storage.googleapis.com/openclinai-media/catalyst/openmrs-engine-profile-switch-20261216.mp4" type="video/mp4" />
+        Your browser does not support embedded video.
+      </video>
+      <div>
+        <p class="video-meta">Clinical AI Engine <span>4B vs 26B Profile Switch · 55s</span></p>
+        <h3>Comparing 4B and 26B answers inside OpenMRS 3</h3>
+        <p>Asks the same rifampicin&ndash;dolutegravir interaction question first on Gemma 4 E4B (Fast) and then after switching the Engine preset to Gemma 4 26B.</p>
+        <details class="transcript">
+          <summary>Transcript — silent recording</summary>
+          <ol>
+            <li>On synthetic TB&ndash;HIV patient Nevele Ngososei&rsquo;s Medications chart, the clinician opens AI Chart Search with Gemma 4 E4B (Fast) active.</li>
+            <li>The 4B profile cites the active orders and repeats general WHO twice-daily dosing advice without confirming that an extra evening dose is already prescribed.</li>
+            <li>After clicking New chat and switching the profile dropdown to Gemma 4 26B, the larger model confirms the extra evening 50 mg dolutegravir tablet from encounter note [35] and expands the verified note, WHO HIV&ndash;TB guideline [102], and inline drug-interaction safety check.</li>
+          </ol>
+        </details>
+      </div>
+    </article>
+    <article class="video-item screenshot-item">
+      <img
+        src="/media/openmrs-engine-26b-sources-poster.webp"
+        alt="OpenMRS 3 Medications chart alongside AI Chart Search running Clinical AI Engine with Gemma 4 26B, showing expanded verified encounter note [35], WHO guideline [102], and inline rifampicin-dolutegravir interaction check"
+        width="1280"
+        height="720"
+        loading="lazy"
+      />
+      <div>
+        <p class="video-meta">Engine Verification <span>OpenMRS 3 · Clinical AI Engine</span></p>
+        <h3>Verified notes, guidelines &amp; active drug safety</h3>
+        <p>Expanding <em>Sources</em> pairs verified encounter note <code>[35]</code> and WHO guideline <code>[102]</code> directly with the active rifampicin&ndash;dolutegravir interaction warning.</p>
+      </div>
+    </article>
+  </div>
+<!-- html:end -->
+
 ## Controlled Benchmark Protocol & Hardware Tiers {#benchmark-protocol}
 
 To keep benchmark runs comparable as new models ship:
