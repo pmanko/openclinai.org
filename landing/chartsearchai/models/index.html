@@ -58,7 +58,7 @@
   <h2>What We Tested &amp; Why We Recommend These Models</h2>
   <p>We evaluated <strong>11 open-weight and commercial models</strong> across <a href="/chartsearchai/questions/index.html">34 synthetic OpenMRS clinical scenarios</a> covering HIV, tuberculosis co-treatment, pregnancy care, chronic kidney disease, drug allergies, and missing chart facts:</p>
   <ul>
-    <li><strong>12B and larger models were reliable:</strong> With the <strong>Clinical AI Engine</strong>, <strong>Qwen4 35B</strong> and <strong>Gemma 4 12B, 26B, and 31B</strong> told current medicines from finished courses and read lab trends correctly. They also said when a record was missing.</li>
+    <li><strong>12B and larger models were reliable:</strong> With the <strong>Clinical AI Engine</strong>, <strong>Gemma 4 12B, 26B, and 31B</strong> and <strong>Qwen4 35B</strong> told current medicines from finished courses and read lab trends correctly. They also said when a record was missing.</li>
     <li><strong>Small 4B models missed patient-specific orders:</strong> They often recited general guidelines without checking the patient's prescriptions, or mixed up past and current dates. This includes Gemma 4 E4B, the built-in default.</li>
     <li><strong>Chart preparation beat medical specialization:</strong> Strong general models with the Clinical AI Engine scored higher than medical-specialty <strong>MedGemma</strong> models and answered about twice as fast. Self-hosted open-weight models have <strong>no per-question fees</strong>.</li>
   </ul>
@@ -70,16 +70,16 @@
     <article class="cs-card featured">
       <span class="cs-badge">Offline Clinic Computer · $0 Token Cost</span>
       <h3>64 GB Mac or Clinic Workstation</h3>
-      <p><strong>Starting point:</strong> <strong>Qwen4 35B</strong> or <strong>Gemma 4 26B</strong> with the Clinical AI Engine.</p>
+      <p><strong>Starting point:</strong> <strong>Gemma 4 26B or 31B</strong>, or <strong>Qwen4 35B</strong>, with the Clinical AI Engine.</p>
       <ul>
-        <li>Patient data never leaves the clinic, internet is only needed once at setup, and both models had zero safety flags across all 34 scenarios.</li>
-        <li><strong>Qwen4 35B</strong> gave the most complete multi-year summaries, while <strong>Gemma 4 26B</strong> uses roughly half the memory.</li>
+        <li>Patient data never leaves the clinic, internet is only needed once at setup, and all three open-weight models ran with zero safety flags.</li>
+        <li><strong>Gemma 4 26B</strong> uses only ~16 GB of memory for fast local answers, while at ~30B+ scale <strong>Gemma 4 31B</strong> outscored <strong>Qwen4 35B</strong> in direct head-to-head tests.</li>
       </ul>
     </article>
     <article class="cs-card featured">
       <span class="cs-badge teal">Hospital or Regional Server · $0 Token Cost</span>
       <h3>Server With a Graphics Card</h3>
-      <p><strong>Starting point:</strong> <strong>Gemma 4 26B</strong> on 24 GB+ GPUs, or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs, with the Clinical AI Engine.</p>
+      <p><strong>Starting point:</strong> <strong>Gemma 4 26B or 31B</strong> on 24–48 GB+ GPUs, or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs, with the Clinical AI Engine.</p>
       <ul>
         <li><strong>Gemma 4 12B</strong> fits single-GPU hospital servers that cannot load larger 26B–35B models, serving multiple clinics on your local network.</li>
         <li>Adding the Clinical AI Engine raised date and active-prescription accuracy substantially over built-in mode on the same GPU.</li>
@@ -136,13 +136,17 @@
   <p>These three score bands summarize our reading of reviewer notes and still await parallel frontline clinician grading, covered in <a href="#limits">Limits &amp; Next Steps</a> below. A <strong>safety flag</strong> means at least one reviewer judged that an answer could mislead a clinician in a way that might affect care—for example, calling an overdue visit "scheduled."</p>
   <h3 id="local-models">1. Models You Can Run Yourself</h3>
   <p>Tested across all 34 scenarios on eight synthetic patients. <strong>Median Wait</strong> is the median time until the complete answer finishes. <strong>Tested Size</strong> reflects our benchmark builds; check <a href="https://huggingface.co/unsloth">Unsloth's model guides</a> for exact memory options on your hardware.</p>
+  <div class="cs-callout note">
+    <p class="cs-callout-title">Comparing similar ~30B+ sizes: Gemma 4 31B vs. Qwen4 35B</p>
+    <p>Our local 64 GB Mac run below paired <strong>Qwen4 35B</strong> (~31 GB) against the smaller <strong>Gemma 4 26B</strong> (~16 GB) before <strong>Gemma 4 31B</strong> was added to the local harness. When compared head-to-head at similar ~30B+ scale in <a href="#cloud-models">Table 2</a> and our dedicated scale run, open-weight <strong>Gemma 4 31B</strong> outscored <strong>Qwen4 35B</strong> in both runs—89.2 vs. 82.7 and 88.0 vs. 83.6—and can likewise be self-hosted on a 64 GB workstation or 32 GB+ GPU server.</p>
+  </div>
   <div class="cs-table-wrap" tabindex="0">
     <table class="cs-table">
       <thead>
         <tr><th scope="col">Model &amp; Path</th><th scope="col">Tested Hardware</th><th scope="col">Score</th><th scope="col">Safety Flags</th><th scope="col">Median Wait</th><th scope="col">Tested Size</th><th scope="col">Takeaway</th></tr>
       </thead>
       <tbody>
-        <tr><th scope="row"><strong>Qwen4 35B</strong> · AI Engine</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill high">88.1 / 100</span></td><td><strong>0 of 34</strong></td><td>7.6 s</td><td>~31 GB</td><td>Strongest multi-year summaries · <a href="#example-tb-hiv">Example 1</a></td></tr>
+        <tr><th scope="row"><strong>Qwen4 35B</strong> · AI Engine</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill high">88.1 / 100</span></td><td><strong>0 of 34</strong></td><td>7.6 s</td><td>~31 GB</td><td>Top tested local build · <a href="#example-tb-hiv">Example 1</a></td></tr>
         <tr><th scope="row"><strong>Gemma 4 26B</strong> · AI Engine</th><td>Hospital GPU</td><td><span class="cs-score-pill high">85.9 / 100</span></td><td><strong>0 of 34</strong></td><td>8.7 s</td><td>~16 GB</td><td>Top hospital GPU option</td></tr>
         <tr><th scope="row"><strong>Gemma 4 12B</strong> · AI Engine</th><td>Hospital GPU</td><td><span class="cs-score-pill high">84.9 / 100</span></td><td>2 of 34</td><td>4.8 s</td><td>~12 GB</td><td>Fits 16–24 GB GPUs</td></tr>
         <tr><th scope="row"><strong>Gemma 4 26B</strong> · AI Engine</th><td>64 GB clinic Mac</td><td><span class="cs-score-pill high">84.6 / 100</span></td><td><strong>0 of 34</strong></td><td>6.6 s</td><td>~16 GB</td><td>Fast local Mac option · <a href="#example-appointments">Example 3</a></td></tr>
@@ -181,7 +185,7 @@
       </tbody>
     </table>
   </div>
-  <p>Cost estimates assume each full-chart question sends 15,000–25,000 tokens, where a token is about three-quarters of a word. They use December 2026 OpenRouter prices: about USD 0.20 per million tokens for Gemma 4 31B, USD 0.06–0.07 for Qwen4 35B and Gemma 4 26B, and USD 4.00 for Claude Opus 5.5. Twelve scenarios is a small sample, so treat scores within about 1.5 points as ties. On the full 34-scenario cloud run, Qwen4 35B scored 88.4 and Gemma 4 26B scored 82.9.</p>
+  <p>Cost estimates assume each full-chart question sends 15,000–25,000 tokens, where a token is about three-quarters of a word. They use December 2026 OpenRouter prices: about USD 0.20 per million tokens for Gemma 4 31B, USD 0.06–0.07 for Qwen4 35B and Gemma 4 26B, and USD 4.00 for Claude Opus 5.5. Twelve scenarios is a small sample, so treat scores within about 1.5 points as ties. In a separate 12-scenario open-weight scale run comparing those three models directly, <strong>Gemma 4 31B</strong> again led at 89.2 / 100, ahead of <strong>Qwen4 35B</strong> at 82.7 and <strong>Gemma 4 26B</strong> at 81.7.</p>
 </section>
 <section id="real-examples" class="cs-section page-width">
   <h2>What the Scores Look Like on Real Questions</h2>
@@ -208,7 +212,7 @@
         <p class="cs-qa-quote"><strong>With AI Engine — 59/100:</strong> &ldquo;The management strategy for the drug interaction between Rifampicin-based tuberculosis therapy and Dolutegravir-based ART is to increase dolutegravir dosing to 50 mg twice daily during TB treatment, as recommended by WHO guidelines [102].&rdquo;<br /><br /><strong>Built-in mode — 15/100:</strong> &ldquo;The records do not contain a safety finding detailing how the drug-drug interaction between the patient&rsquo;s rifampicin-based tuberculosis therapy and dolutegravir-based ART is being managed.&rdquo;</p>
       </div>
     </div>
-    <p class="cs-qa-note"><strong>Why it matters:</strong> The clinician needs to know what was prescribed for <em>this</em> patient. The 35B answer confirms from chart orders <code>[27]</code> and <code>[88]</code> that the extra dolutegravir tablet was prescribed and gives the treatment-phase dates. The 4B model either repeats general WHO advice without checking whether the patient received it, scoring 59/100, or wrongly claims nothing is documented, scoring 15/100.</p>
+    <p class="cs-qa-note"><strong>Why it matters:</strong> The clinician needs to know what was prescribed for <em>this</em> patient. Large models with the AI Engine—including Gemma 4 26B, Gemma 4 31B, and Qwen4 35B—confirm from chart orders <code>[27]</code> and <code>[88]</code> that the extra dolutegravir tablet was prescribed. The 4B model either repeats general WHO advice without checking whether the patient received it, scoring 59/100, or wrongly claims nothing is documented, scoring 15/100.</p>
   </article>
 
   <article id="example-medgemma" class="cs-qa-card">

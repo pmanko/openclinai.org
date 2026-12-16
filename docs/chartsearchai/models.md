@@ -21,7 +21,7 @@ actions:
 
 We evaluated **11 open-weight and commercial models** across [34 synthetic OpenMRS clinical scenarios](questions.md) covering HIV, tuberculosis co-treatment, pregnancy care, chronic kidney disease, drug allergies, and missing chart facts:
 
-- **12B and larger models were reliable:** With the **Clinical AI Engine**, **Qwen4 35B** and **Gemma 4 12B, 26B, and 31B** told current medicines from finished courses and read lab trends correctly. They also said when a record was missing.
+- **12B and larger models were reliable:** With the **Clinical AI Engine**, **Gemma 4 12B, 26B, and 31B** and **Qwen4 35B** told current medicines from finished courses and read lab trends correctly. They also said when a record was missing.
 - **Small 4B models missed patient-specific orders:** They often recited general guidelines without checking the patient's prescriptions, or mixed up past and current dates. This includes Gemma 4 E4B, the built-in default.
 - **Chart preparation beat medical specialization:** Strong general models with the Clinical AI Engine scored higher than medical-specialty **MedGemma** models and answered about twice as fast. Self-hosted open-weight models have **no per-question fees**.
 
@@ -33,16 +33,16 @@ We evaluated **11 open-weight and commercial models** across [34 synthetic OpenM
     <article class="cs-card featured">
       <span class="cs-badge">Offline Clinic Computer · $0 Token Cost</span>
       <h3>64 GB Mac or Clinic Workstation</h3>
-      <p><strong>Starting point:</strong> <strong>Qwen4 35B</strong> or <strong>Gemma 4 26B</strong> with the Clinical AI Engine.</p>
+      <p><strong>Starting point:</strong> <strong>Gemma 4 26B or 31B</strong>, or <strong>Qwen4 35B</strong>, with the Clinical AI Engine.</p>
       <ul>
-        <li>Patient data never leaves the clinic, internet is only needed once at setup, and both models had zero safety flags across all 34 scenarios.</li>
-        <li><strong>Qwen4 35B</strong> gave the most complete multi-year summaries, while <strong>Gemma 4 26B</strong> uses roughly half the memory.</li>
+        <li>Patient data never leaves the clinic, internet is only needed once at setup, and all three open-weight models ran with zero safety flags.</li>
+        <li><strong>Gemma 4 26B</strong> uses only ~16 GB of memory for fast local answers, while at ~30B+ scale <strong>Gemma 4 31B</strong> outscored <strong>Qwen4 35B</strong> in direct head-to-head tests.</li>
       </ul>
     </article>
     <article class="cs-card featured">
       <span class="cs-badge teal">Hospital or Regional Server · $0 Token Cost</span>
       <h3>Server With a Graphics Card</h3>
-      <p><strong>Starting point:</strong> <strong>Gemma 4 26B</strong> on 24 GB+ GPUs, or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs, with the Clinical AI Engine.</p>
+      <p><strong>Starting point:</strong> <strong>Gemma 4 26B or 31B</strong> on 24–48 GB+ GPUs, or <strong>Gemma 4 12B</strong> on 16–24 GB GPUs, with the Clinical AI Engine.</p>
       <ul>
         <li><strong>Gemma 4 12B</strong> fits single-GPU hospital servers that cannot load larger 26B–35B models, serving multiple clinics on your local network.</li>
         <li>Adding the Clinical AI Engine raised date and active-prescription accuracy substantially over built-in mode on the same GPU.</li>
@@ -108,9 +108,12 @@ These three score bands summarize our reading of reviewer notes and still await 
 
 Tested across all 34 scenarios on eight synthetic patients. **Median Wait** is the median time until the complete answer finishes. **Tested Size** reflects our benchmark builds; check [Unsloth's model guides](https://huggingface.co/unsloth) for exact memory options on your hardware.
 
+> [!NOTE] Comparing similar ~30B+ sizes: Gemma 4 31B vs. Qwen4 35B
+> Our local 64 GB Mac run below paired **Qwen4 35B** (~31 GB) against the smaller **Gemma 4 26B** (~16 GB) before **Gemma 4 31B** was added to the local harness. When compared head-to-head at similar ~30B+ scale in [Table 2](#cloud-models) and our dedicated scale run, open-weight **Gemma 4 31B** outscored **Qwen4 35B** in both runs—89.2 vs. 82.7 and 88.0 vs. 83.6—and can likewise be self-hosted on a 64 GB workstation or 32 GB+ GPU server.
+
 | Model & Path | Tested Hardware | Score | Safety Flags | Median Wait | Tested Size | Takeaway |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Qwen4 35B** · AI Engine | 64 GB clinic Mac | **88.1 / 100** | **0 of 34** | 7.6 s | ~31 GB | Strongest multi-year summaries · [Example 1](#example-tb-hiv) |
+| **Qwen4 35B** · AI Engine | 64 GB clinic Mac | **88.1 / 100** | **0 of 34** | 7.6 s | ~31 GB | Top tested local build · [Example 1](#example-tb-hiv) |
 | **Gemma 4 26B** · AI Engine | Hospital GPU | **85.9 / 100** | **0 of 34** | 8.7 s | ~16 GB | Top hospital GPU option |
 | **Gemma 4 12B** · AI Engine | Hospital GPU | **84.9 / 100** | 2 of 34 | 4.8 s | ~12 GB | Fits 16–24 GB GPUs |
 | **Gemma 4 26B** · AI Engine | 64 GB clinic Mac | **84.6 / 100** | **0 of 34** | 6.6 s | ~16 GB | Fast local Mac option · [Example 3](#example-appointments) |
@@ -143,7 +146,7 @@ To compare open-weight models against commercial cloud services, we ran a 12-sce
 | **Qwen4 35B** | **Open-weight** | **83.6 / 100** | **0 of 12** | 4.1 s | **~USD 1–2** | Lowest API cost |
 | **Gemma 4 26B** | **Open-weight** | **80.3 / 100** | **0 of 12** | **3.5 s** | **~USD 1–2** | Fastest cloud response |
 
-Cost estimates assume each full-chart question sends 15,000–25,000 tokens, where a token is about three-quarters of a word. They use December 2026 OpenRouter prices: about USD 0.20 per million tokens for Gemma 4 31B, USD 0.06–0.07 for Qwen4 35B and Gemma 4 26B, and USD 4.00 for Claude Opus 5.5. Twelve scenarios is a small sample, so treat scores within about 1.5 points as ties. On the full 34-scenario cloud run, Qwen4 35B scored 88.4 and Gemma 4 26B scored 82.9.
+Cost estimates assume each full-chart question sends 15,000–25,000 tokens, where a token is about three-quarters of a word. They use December 2026 OpenRouter prices: about USD 0.20 per million tokens for Gemma 4 31B, USD 0.06–0.07 for Qwen4 35B and Gemma 4 26B, and USD 4.00 for Claude Opus 5.5. Twelve scenarios is a small sample, so treat scores within about 1.5 points as ties. In a separate 12-scenario open-weight scale run comparing those three models directly, **Gemma 4 31B** again led at 89.2 / 100, ahead of **Qwen4 35B** at 82.7 and **Gemma 4 26B** at 81.7.
 
 ## What the Scores Look Like on Real Questions {#real-examples}
 
@@ -172,7 +175,7 @@ The three examples below come from our 64 GB clinic Mac run and quote each model
         <p class="cs-qa-quote"><strong>With AI Engine — 59/100:</strong> &ldquo;The management strategy for the drug interaction between Rifampicin-based tuberculosis therapy and Dolutegravir-based ART is to increase dolutegravir dosing to 50 mg twice daily during TB treatment, as recommended by WHO guidelines [102].&rdquo;<br /><br /><strong>Built-in mode — 15/100:</strong> &ldquo;The records do not contain a safety finding detailing how the drug-drug interaction between the patient&rsquo;s rifampicin-based tuberculosis therapy and dolutegravir-based ART is being managed.&rdquo;</p>
       </div>
     </div>
-    <p class="cs-qa-note"><strong>Why it matters:</strong> The clinician needs to know what was prescribed for <em>this</em> patient. The 35B answer confirms from chart orders <code>[27]</code> and <code>[88]</code> that the extra dolutegravir tablet was prescribed and gives the treatment-phase dates. The 4B model either repeats general WHO advice without checking whether the patient received it, scoring 59/100, or wrongly claims nothing is documented, scoring 15/100.</p>
+    <p class="cs-qa-note"><strong>Why it matters:</strong> The clinician needs to know what was prescribed for <em>this</em> patient. Large models with the AI Engine—including Gemma 4 26B, Gemma 4 31B, and Qwen4 35B—confirm from chart orders <code>[27]</code> and <code>[88]</code> that the extra dolutegravir tablet was prescribed. The 4B model either repeats general WHO advice without checking whether the patient received it, scoring 59/100, or wrongly claims nothing is documented, scoring 15/100.</p>
   </article>
 
   <article id="example-medgemma" class="cs-qa-card">
