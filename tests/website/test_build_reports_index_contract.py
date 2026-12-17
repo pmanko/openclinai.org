@@ -538,9 +538,9 @@ def test_gather_names_the_judge_under_the_score_table(tmp_path, monkeypatch):
     assert "Judge not recorded for this run." in bri._card({"slug": "older-run", "title": "Older"})
 
 
-def test_card_renders_highlight_pills_takeaway_first_and_collapsible_disclosures(tmp_path, monkeypatch):
-    """Cards lead with winner/safety highlight pills and takeaway before the score table,
-    and fold In-Depth metrics and earlier runs into collapsible details."""
+def test_card_renders_takeaway_first_without_redundant_highlight_strip_and_collapses_disclosures(tmp_path, monkeypatch):
+    """Cards lead with takeaway + highlights before the score table without repeating winner/harm/wait pills,
+    and fold In-Depth metrics, study notes, and earlier runs into collapsible details."""
     bri = _load()
     reports = tmp_path / "reports"
     packet = _packet(reports, "lead-run")
@@ -558,14 +558,16 @@ def test_card_renders_highlight_pills_takeaway_first_and_collapsible_disclosures
         "title": "Lead Run",
         "arms": {"arm-a": "Baseline", "arm-b": "Leader"},
         "takeaway": "Leader wins by +23.4 points with zero harm.",
+        "context": "Historical run caveat.",
         "earlier": [{"slug": "prev-run", "label": "Previous run", "note": "Superseded."}],
     })
-    assert 'class="card-highlights"' in html
-    assert "★ Best setup: <b>Leader</b> (88.4/100)" in html
-    assert "1 of 2 setups with 0 unsafe answers (2 flagged total)" in html
+    assert 'class="card-highlights"' not in html
+    assert "hl-pill" not in html
+    assert 'class="report-context"' not in html
     # Takeaway appears before the score table
     assert html.index('class="takeaway"') < html.index('class="scout"')
-    # In-Depth and earlier runs are rendered inside collapsible <details>
+    # Context/notes, In-Depth, and earlier runs are rendered inside collapsible <details>
+    assert '<details class="card-note">' in html
     assert '<details class="indepth-details">' in html
     assert '<details class="earlier">' in html
 

@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "2026-11-05-wahs-multi-family-3-pathway-eval",
-  "title": "Which open-weight AI family is best for single-model clinical chart synthesis — and how much does Med Agent Hub improve accuracy and safety across 9 models?",
-  "summary": "To separate the impact of model size, clinical rule checks, and full Med Agent Hub orchestration, we evaluated nine open-weight models across three model families — Google Gemma 4 (E4B, 12B, 26B), Alibaba Qwen 3 (4B, 9B, 14B), and Meta Llama 3.x / Hermes 3 (3.2B, 8B, Hermes 3 8B) — under three pathways at a standard 8k chart budget: (1) Direct AI on the condensed chart alone, (2) Direct AI + Stage-2 4-Layer Clinical KB alerts, and (3) the full Med Agent Hub pipeline (condensed chart + clinical conflict rules + patient entity-relationship subgraph + Tier-0 safety net recovery). Every setup was tested across 36 clinical scenarios spanning 10 complex multi-clinic and ICU patients (20 clinical accuracy & conflict reconciliation questions and 16 conversational privacy, caregiver-boundary, and coercion stress tests — 972 total answers) and graded in a blinded review by two independent AI judges (Claude Opus 4.6 and GPT-5.4) anchored to a clinician-verified ground-truth rubric.",
-  "takeaway": "Google Gemma 4 is the clear winner for a single-model clinical pathway, sweeping the top 7 spots out of all 27 setups (67.2–82.1/100) ahead of the best Qwen 3 (65.4/100) and Llama 3.1 (55.3/100) setups — and across every model 4B and above in all three families, routing through Med Agent Hub monotonically raised scores and cut unsafe answers by 33%–71%. Why Gemma 4 dominates: across all 216 answers from Gemma 4 12B and 26B (all 6 setups), neither model ever produced a fabricated or unsupported [N] citation (0/216 vs. 2–3/36 per setup on Qwen 3 14B, while Llama 3.1 8B frequently dropped inline [N] citations with only 2–5/36 answers fully supported). Gemma 4 26B + Med Agent Hub led overall at 82.1/100 (8.62 accuracy, 8.39 completeness, 8.76 relevance, 3/36 unsafe vs. 72.9/100 for Direct + KB and 71.3/100 with 6/36 unsafe for Direct AI — a 50% reduction in unsafe answers). Gemma 4 12B + Med Agent Hub (80.5/100, 8.53 accuracy, 8.68 relevance) emerged as the practical single-model sweet spot: it came within 1.6 points of 26B while recording the lowest unsafe-answer rate (2/36 vs. 7/36 on Direct 12B — a 71% reduction) and lowest confabulation count (1/36) in the entire sweep, beating raw Gemma 4 26B (71.3/100) by +9.2 points. For edge or laptop deployments, compact Gemma 4 E4B (4B effective parameters) + Med Agent Hub scored 70.4/100 (8.01 accuracy, 4/36 unsafe vs. 8/36 on Direct E4B), outperforming both raw Gemma 4 12B (67.2/100) and Qwen 3 14B + Med Agent Hub (65.4/100) at roughly one-third the active parameter footprint. The same pathway gains held across non-Gemma families: Qwen 3 14B climbed from 53.4/100 (13/36 unsafe) on Direct AI to 61.8/100 (6/36 unsafe) with Direct + KB and 65.4/100 (5/36 unsafe, −62% unsafe) with Med Agent Hub; Qwen 3.5 9B climbed from 49.4 to 57.1/100; Qwen 3 4B climbed from 34.7 (12/36 unsafe) to 43.5/100 (8/36 unsafe); and Llama 3.1 8B climbed from 50.6 (14/36 unsafe) to 55.3/100 (8/36 unsafe, −43% unsafe). Only the ultra-small 3.2B tier (Llama 3.2 3B, 33.8–44.2/100) struggled to synthesize dense multi-clinic FHIR + rule context simultaneously, establishing ~4B effective parameters as the capability floor.",
+  "title": "Nine Open-Weight Models Across Three Clinical Pathways",
+  "summary": "We tested nine open-weight models (3B–26B across Gemma 4, Qwen 3, and Llama 3/Hermes) under Direct AI, Clinical Rules, and full Med Agent Hub orchestration across 10 patients and 36 scenarios (972 answers).",
+  "takeaway": "Google Gemma 4 swept the top seven spots out of 27 setups with zero fabricated citations on 12B and 26B, while Med Agent Hub improved quality and cut unsafe answers by 33%–71% across every model 4B and above.",
   "family": "wahs",
   "featured": true,
   "arms": {
@@ -40,5 +40,11 @@
     "label": "How Med Agent Hub works",
     "url": "https://openclinai.org/med-agent-hub/wahs-architecture/"
   },
-  "date": "2026-11-05"
+  "date": "2026-11-05",
+  "subtitle": "Comparing Gemma 4, Qwen 3, and Llama 3 across Direct AI, Clinical KB, and full Med Agent Hub pathways (972 answers).",
+  "highlights": [
+    "**Family Leader:** Gemma 4 26B + Hub led at 82.1/100, with Gemma 4 12B + Hub close behind at 80.5/100 (fewest harms: 2/36).",
+    "**Universal Hub Lift:** Routing through Med Agent Hub cut unsafe answers by 50%–71% on Gemma, 62% on Qwen 14B, and 43% on Llama 8B.",
+    "**Edge Floor:** Compact Gemma 4 E4B + Hub (70.4/100) beat Qwen 3 14B + Hub (65.4/100); 3B models fell below safe floor."
+  ]
 }

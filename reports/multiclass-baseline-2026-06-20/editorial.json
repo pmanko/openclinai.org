@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "multiclass-baseline-2026-06-20",
-  "title": "Which single AI model reads a clinical chart best?",
-  "summary": "Three patients (two adults with HIV/TB and a pediatric infant), 32 clinical questions, seven setups: four single-model baselines across classes — Google Gemma 12B, Alibaba Qwen 14B, Google MedGemma 27B (a medical-specialist model), and the fast on-device Liquid LFM2 24B — plus a single model with an added elaboration and two multi-agent AI-team configurations. Every answer was graded against the full patient chart by an automated clinical rubric.",
-  "takeaway": "A strong GENERAL single model wins: Gemma 12B (72) tied the full multi-agent team, and Qwen 14B (71) was just behind AND the safest single arm (1 unsafe answer vs Gemma's 3). The surprise: the medical-specialist MedGemma 27B scored BELOW the general models (65) with more unsafe answers (5) — domain fine-tuning did not help here — and the fast on-device Liquid 24B was the weakest and least safe (49, 8 unsafe). Directional results from a single automated judge on a small sample, not a formal benchmark.",
+  "title": "General vs. Medical-Tuned Single Models Baseline",
+  "summary": "Across three HIV/TB and pediatric patients (32 clinical questions, 7 setups), we compared general single models (Gemma 12B, Qwen 14B), medical-tuned MedGemma 27B, Liquid 24B, and AI teams.",
+  "takeaway": "Strong general models beat domain-tuned specialists: solo Gemma 4 12B tied the full AI team for #1 and Qwen 14B led single-model safety, while MedGemma 27B trailed.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
@@ -16,5 +16,11 @@
     "AI team — Standard + checker": "Multi-agent AI team (Standard + checker)",
     "AI team — matched to baseline + in-depth": "Multi-agent AI team (matched + in-depth)"
   },
-  "date": "2026-06-20"
+  "date": "2026-06-20",
+  "subtitle": "Comparing Gemma 12B, Qwen 14B, specialist MedGemma 27B, Liquid 24B, and multi-agent teams on 32 chart questions.",
+  "highlights": [
+    "**Co-Leaders:** Solo Gemma 4 12B and the Standard + Checker AI team tied at 71.8/100.",
+    "**Safest Solo Model:** Alibaba Qwen 2.5 14B scored 70.5/100 with only 1 unsafe answer across 32 questions.",
+    "**Specialist Surprise:** Medical-tuned MedGemma 27B (64.5/100, 5 harms) and Liquid 24B (48.9/100, 8 harms) lagged general models."
+  ]
 }
