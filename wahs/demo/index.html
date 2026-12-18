@@ -977,14 +977,29 @@
           .replace(/"/g, "&quot;");
       }
 
+      function isCoreEnrichersSelected() {
+        const coreSet = new Set(state.coreEnricherIds);
+        return (
+          state.selectedEnrichers.length === coreSet.size &&
+          state.selectedEnrichers.every((id) => coreSet.has(id))
+        );
+      }
+
       function buildWahsPayload() {
         const wahs = {
           enrichers: state.selectedEnrichers.slice(),
         };
         if (state.targetBudgetTokens !== null) {
           wahs.target_budget_tokens = state.targetBudgetTokens;
-        } else {
-          wahs.profile = "core-enriched";
+        }
+        if (isCoreEnrichersSelected()) {
+          if (state.targetBudgetTokens === 4096) {
+            wahs.profile = "fast-enriched";
+          } else if (state.targetBudgetTokens === 8192) {
+            wahs.profile = "balanced-enriched";
+          } else if (state.targetBudgetTokens === null || state.targetBudgetTokens === 16384) {
+            wahs.profile = "core-enriched";
+          }
         }
         if (state.uploadedBundle) {
           wahs.fhir_bundle = state.uploadedBundle;
