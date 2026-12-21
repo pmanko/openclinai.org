@@ -1,7 +1,7 @@
 # Clinical sandbox Checkpoint 4 review: live clinic-SHR-lab exchange and Hub workflow loops
 
 - **Date:** 2026-12-21
-- **Spec:** [../clinical-sandbox.md](../clinical-sandbox.md)
+- **Spec:** [../../environments/README.md](../../environments/README.md) (consolidated from `clinical-sandbox.md`)
 - **Umbrella PR:** `pmanko/openclinai.org#89`
 - **Hub PR:** `pmanko/med-agent-hub#76` (`337823b8bc850925db89b42c35b721ff6dac20fa`)
 - **Baseline Image:** `ghcr.io/pmanko/sandbox-baseline@sha256:003e7aea3da965cbed131a87fbaf22c7b44b0e69025c6ad1e495e8b445882276`

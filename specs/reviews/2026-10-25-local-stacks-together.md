@@ -1,6 +1,6 @@
 # Catalyst on OpenELIS 3.3.0, and both stacks on one Hub (25 October 2026)
 
-Evidence for [local-stacks.md](../local-stacks.md), checkpoints 2 and 3. Everything
+Evidence for `local-stacks.md` (retired into [environments/README.md](../../environments/README.md)), checkpoints 2 and 3. Everything
 ran on one machine: the ChartSearchAI stack from the
 [25 October restart](2026-10-25-local-stack-restart.md), the Catalyst MVP in its
 isolated Compose project, one model router on port 8077. The umbrella pinned

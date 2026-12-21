@@ -259,7 +259,7 @@
 <li><h3>Request and authorization <span class="step-tag">Step 1 · Application</span></h3><p>The host application verifies the signed-in clinician or patient session and forwards the question with a distributed trace header.</p></li>
 <li><h3>Record preparation in code <span class="step-tag">Step 2 · Engine</span></h3><p><code>QueryStore</code> or the FHIR condenser normalizes records, anchors relative dates, folds repeated labs, and fits the token budget while logging omitted counts.</p></li>
 <li><h3>Grounded draft <span class="step-tag">Step 3 · Model Host</span></h3><p>The engine calls an open-weight model over a standard OpenAI <code>/v1/chat/completions</code> interface to draft an answer with bracketed <code>[N]</code> citations.</p></li>
-<li><h3>Deterministic and narrow checks <span class="step-tag">Step 4 · Engine</span></h3><p>Temporal and unit rules (<code>R1</code>–<code>R10</code>), optional small encoders, or cross-model review inspect the draft against retained source records.</p></li>
+<li><h3>Deterministic and narrow checks <span class="step-tag">Step 4 · Engine</span></h3><p>Temporal, dosage, and unit rules, optional compact encoders, or cross-model review inspect the draft against retained source records.</p></li>
 <li><h3>Cited response and findings <span class="step-tag">Step 5 · Application</span></h3><p>The application displays the answer alongside clickable source drawers and any review findings, without silently rewriting clinical prose.</p></li>
 <li><h3>Clinician rating or harness evaluation <span class="step-tag">Step 6 · Post-Turn</span></h3><p>Clinicians submit thumbs or text ratings in the application, or the Validation Harness attaches automated and human rubric scores after an experiment.</p></li>
 </ol>

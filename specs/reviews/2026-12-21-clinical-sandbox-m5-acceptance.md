@@ -1,7 +1,7 @@
 # Clinical sandbox Checkpoint 5 verification: opt-in profiles, setup guide, and acceptance
 
 - **Date:** 2026-12-21
-- **Spec:** [../clinical-sandbox.md](../clinical-sandbox.md)
+- **Spec:** [../../environments/README.md](../../environments/README.md) (consolidated from `clinical-sandbox.md`)
 - **Branch / PR:** `s1/sandbox-acceptance` (`pmanko/openclinai.org#90`)
 - **Baseline Image:** `ghcr.io/pmanko/sandbox-baseline@sha256:003e7aea3da965cbed131a87fbaf22c7b44b0e69025c6ad1e495e8b445882276`
 

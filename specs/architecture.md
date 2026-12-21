@@ -16,7 +16,7 @@ interfaces. The [roadmap](roadmap.md) tracks implementation and delivery.
 | WA Health Summary (`wahs-engine`) | Stateless per-user FHIR R4 condensation, modular deterministic enrichers, HL7 `AI-Provenance` disclosure, and PHI-redacted `MedLog v0.1` emission (`MEDLOG_CONTENT_MODE=redacted` default) |
 | Catalyst | SQL workbench, source/schema context, query execution, Datasets, Widgets, Dashboards and publication |
 | MedLog stack (`compose/medlog.override.yml`) | Optional four-event medical AI audit collector (`FastAPI`, OpenTelemetry Collector, ClickHouse `medlog.medlog_events`, HyperDX UI) pinned via `scripts/medlog-stack.sh` |
-| Consolidated FHIR SHR (`shr-hapi`, planned) | Dedicated HAPI FHIR v8 repository (separate from OpenELIS's private co-resident FHIR sidecar) providing longitudinal FHIR R4 storage, OpenHIE lab order/result exchange, HL7 IPS `$summary`, WHO SMART `L3` CQL evaluation, and REST-hook `Subscription`s ([clinical-sandbox.md](clinical-sandbox.md)) |
+| Consolidated FHIR SHR (`shr-hapi`) | Dedicated HAPI FHIR v8 repository (separate from OpenELIS's private co-resident FHIR sidecar) providing longitudinal FHIR R4 storage, OpenHIE lab order/result exchange, HL7 IPS `$summary`, WHO SMART `L3` CQL evaluation, and REST-hook `Subscription`s ([environments/README.md](../environments/README.md)) |
 
 ChartSearchAI uses QueryStore for clinical context and supports bundled inference
 and configured Med Agent Hub workflows. Catalyst supplies schema context and
@@ -36,7 +36,7 @@ openclinai.org/
   scripts/
   tests/
   landing/
-  site/
+  site-src/
   compose/
     website/
   targets/

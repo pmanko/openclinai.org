@@ -1,6 +1,6 @@
 # Local ChartSearchAI stack restarted at the 25 October pins (25 October 2026)
 
-Evidence for [local-stacks.md](../local-stacks.md), checkpoint 1: the restart-with-data
+Evidence for `local-stacks.md` (retired into [environments/README.md](../../environments/README.md)), checkpoint 1: the restart-with-data
 case of the boot check. The stack built on 20 to 22 October (ChartSearchAI 4baefe82a,
 QueryStore 23cf7fbe2, ESM 72b33a43e, Hub f2add44ce) was rebuilt at the pins umbrella
 [#19](https://github.com/pmanko/openclinai.org/pull/19) merged, with the database and

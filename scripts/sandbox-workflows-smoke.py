@@ -844,7 +844,7 @@ WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
         for line in trace_file.read_text(encoding="utf-8").splitlines():
             if run_id in line:
                 row = json.loads(line)
-                if row.get("level_id") == "lab-laya-subscription-triage":
+                if row.get("level_id") == "lab-threshold-subscription-triage":
                     trace_found = True
                     break
     if not trace_found:

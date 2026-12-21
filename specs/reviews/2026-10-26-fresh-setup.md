@@ -1,6 +1,6 @@
 # Fresh ChartSearchAI setup at the 26 October pins (26 October 2026)
 
-Evidence for [local-stacks.md](../local-stacks.md), checkpoint 1: the fresh-setup
+Evidence for `local-stacks.md` (retired into [environments/README.md](../../environments/README.md)), checkpoint 1: the fresh-setup
 case, and the module upgrade from a database set up on the previous heads. The
 pinned default baseline (`hiv-20261020-231108`,
 `sha256:6d828211…`) was exported on 20 October from the stack then running, so

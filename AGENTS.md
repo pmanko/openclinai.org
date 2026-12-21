@@ -101,25 +101,22 @@
   review. It commits them as tests only when the criterion is a permanent invariant
   listed above.
 
-## Local HIV Environment
+## Local Environments
 
-- `environments/README.md` owns prerequisites, setup/start/stop instructions,
-  account logins and troubleshooting. Keep it aligned with the existing Make targets.
-- Reuse the existing build, HIV import, configuration and account tools. Do not
-  add an environment framework, migration/backup flow or generated service password.
-- Keep one research setup command and one shared start/stop path. Do not retain
-  alternate full-stack launchers or make model evaluations part of startup.
-- Fresh setup must support both rebuilding the HIV index and restoring a matching
-  prepared index. Use Elasticsearch's snapshot API, not raw data-directory copies;
-  restore the corresponding QueryStore completion records with the index. Ordinary
-  restart must not reindex unchanged data.
-- Fresh setup replaces the local database; ordinary startup retains it. Never
+- `environments/README.md` is the single guide for local environments, ports,
+  mutual exclusion, accounts, and troubleshooting. Keep it aligned with the
+  existing Make targets; do not maintain parallel local-environment specs.
+- The Integrated Clinical Sandbox (`make sandbox-up`, pre-baked `datasets-v0.2.0`
+  across OpenMRS 3, OpenELIS 2, and Central HAPI FHIR v8 SHR) is the default
+  research and demo environment. Runtime sandbox passwords live in ignored
+  `artifacts/clinical-sandbox/sandbox.env` (mode `0600`).
+- Legacy standalone stacks (`make local-stack-up`, `make catalyst-mvp-up`) stay
+  available for isolated component pin builds and smokes; do not add new
+  overlapping full-stack launchers or make model evaluations part of startup.
+- Fresh setup/reset restores pre-baked database and Elasticsearch snapshots with
+  zero re-embedding; ordinary startup retains local state unchanged. Never
   generate stock patients or silently change the selected inference provider.
 - Leave other installations alone. Changing someone else's running environment
   or publishing reports/demos requires their approval.
-- Use checked Gemma 4 12B by default. Smaller models are explicit comparisons.
-- Setup proof is a live smoke: log into OpenMRS, inspect known HIV patient records,
-  and open ChartSearchAI on a patient chart. Provisioning checks the seven account
-  logins. Model evaluations, reports and videos are separate functionality work.
-- Keep completed setup instructions in the guide, not a separate implementation
-  roadmap or review diary. Git history and PRs retain the work's past record.
+- Keep completed environment setup documentation in `environments/README.md` and
+  verification records in `specs/reviews/`, not in separate ongoing setup specs.
