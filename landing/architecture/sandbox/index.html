@@ -280,7 +280,7 @@
         <section class="strategy-section" id="how-dataset-is-made" tabindex="-1" aria-labelledby="how-dataset-is-made-heading">
           <h2 id="how-dataset-is-made-heading">How the 5,404-patient dataset is made</h2>
 <p>Public medical AI datasets rarely cover multi-visit HIV care in low-resource clinics. Hospital databases such as MIMIC-IV reflect United States intensive care and carry restricted access agreements that limit sharing. Our starting point is the de-identified OpenMRS/AMPATH HIV cohort from Western Kenya: 5,284 real longitudinal clinic charts from around 2006 with older drug regimens, no routine viral-load histories, and zero free-text visit notes.</p>
-<p>To fill that gap reproducibly, we pair two complementary cohorts inside one standard HL7 FHIR R4 pipeline (<code>datasets-v0.2.0</code>):</p>
+<p>To fill that gap reproducibly, we pair two complementary cohorts inside one standard HL7 FHIR R4 pipeline (<a href="https://github.com/pmanko/clinical-fhir-datasets/releases/tag/datasets-v0.2.0"><code>datasets-v0.2.0</code></a>):</p>
 <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="How the 5,404-patient dataset is made summary">
   <table class="strategy-table">
     <thead><tr><th scope="col">Cohort</th><th scope="col">Origin</th><th scope="col">Patients</th><th scope="col">Visit Notes</th><th scope="col">License</th><th scope="col">Role</th></tr></thead>
@@ -405,7 +405,7 @@ make sandbox-down</code></pre>
 <ul>
 <li><strong>Apple Silicon emulation for OpenELIS:</strong> OpenELIS images publish <code>linux/amd64</code> manifests only. On Apple Silicon laptops, the rest of the core stack boots in about two minutes, or ~50 seconds on warm restart, while emulated OpenELIS takes roughly six to seven minutes. Native <code>linux/amd64</code> hosts avoid that delay.</li>
 <li><strong>Partial vs. full warehouse sync:</strong> Default <code>FHIRDATA_RESOURCELIST</code> includes all 423,942 <code>Observation</code> resources. Pass <code>SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport</code> for a 15-second smoke refresh or leave unset for a full analytical warehouse build.</li>
-<li><strong>Public dataset release gate:</strong> The <code>clinical-fhir-datasets</code> repository and pre-baked <code>sandbox-baseline:v0.2.0</code> GHCR image are complete and verified, currently held private pending final owner sign-off for public open-source release.</li>
+<li><strong>Dataset and image access:</strong> The dataset pipeline and all six <a href="https://github.com/pmanko/clinical-fhir-datasets/releases/tag/datasets-v0.2.0"><code>datasets-v0.2.0</code></a> archives are publicly available at <a href="https://github.com/pmanko/clinical-fhir-datasets">github.com/pmanko/clinical-fhir-datasets</a> under Apache 2.0 for the pipeline and Kenyan Synthea cohorts and MPL 2.0 for the OpenMRS-derived cohorts. Run <code>make sandbox-baseline-bake</code> to reproduce the pre-baked <code>sandbox-baseline:v0.2.0</code> image locally while GHCR package visibility is updated to public in GitHub Packages settings.</li>
 </ul>
 <div class="project-actions" style="margin-top: 24px;"><a class="button button-primary" href="/architecture/index.html">Back to Platform Architecture →</a><a class="button button-secondary" href="/architecture/standards/index.html">Explore Standards &amp; Auditability →</a><a class="button button-secondary" href="https://reports.openclinai.org/">View Evaluation Reports ↗</a></div>
         </section>
