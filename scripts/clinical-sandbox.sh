@@ -32,7 +32,7 @@ WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/clinical-sandbox.sh {up|down|status|smoke} [--profile NAME]... [--volumes]
+Usage: scripts/clinical-sandbox.sh {up|down|status|smoke|project-smoke} [--profile NAME]... [--volumes]
 EOF
 }
 
@@ -71,7 +71,7 @@ while (( $# > 0 )); do
 done
 
 case "${CMD}" in
-  up|down|status|smoke) ;;
+  up|down|status|smoke|project-smoke) ;;
   *)
     usage
     exit 2
@@ -227,6 +227,46 @@ case "${CMD}" in
     compose_cmd ps
     echo ""
     print_endpoints
+    ;;
+  project-smoke)
+    ensure_sandbox_env
+    CORPUS_DIR="${SANDBOX_CORPUS_DIR:-${STATE_DIR}/corpus-smoke-20}"
+    if [[ ! -f "${CORPUS_DIR}/corpus-manifest.json" ]]; then
+      echo "ERROR: corpus directory missing ${CORPUS_DIR}/corpus-manifest.json" >&2
+      echo "Run scripts/build-sandbox-corpus.py build --stratified-smoke-20 ... --output-dir ${CORPUS_DIR} first." >&2
+      exit 1
+    fi
+
+    echo "==> Loading projected OpenMRS overlay into quiescent MariaDB"
+    compose_cmd stop backend >/dev/null
+    # shellcheck disable=SC2016
+    compose_cmd exec -T db sh -c \
+      'mariadb --user=root --password="$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "${MYSQL_DATABASE:-openmrs}"' \
+      < "${CORPUS_DIR}/openmrs-sandbox.sql"
+    compose_cmd start backend >/dev/null
+    compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" backend
+
+    echo "==> Loading projected OpenELIS clinlims overlay"
+    compose_cmd exec -T -e "PGPASSWORD=${OE_DB_PASSWORD}" db.openelis.org \
+      psql --username clinlims --dbname clinlims --set=ON_ERROR_STOP=1 \
+      < "${CORPUS_DIR}/openelis-sandbox.sql" >/dev/null
+
+    echo "==> Loading projected SHR transaction bundles"
+    python3 "${ROOT}/scripts/build-sandbox-corpus.py" load-shr \
+      --ndjson "${CORPUS_DIR}/shr-transactions.ndjson" \
+      --shr-url "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir"
+
+    echo "==> Verifying live three-way projection invariants"
+    python3 "${ROOT}/scripts/build-sandbox-corpus.py" verify-live \
+      --corpus-dir "${CORPUS_DIR}" \
+      --openmrs-db-container "${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-db" \
+      --openmrs-db-name "${OMRS_DB_NAME:-openmrs}" \
+      --openelis-db-container "${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-db" \
+      --openmrs-base-url "http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs" \
+      --shr-base-url "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir" \
+      --openmrs-user "${CHARTSEARCH_ADMIN_USER:-admin}" \
+      --openmrs-password "${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}" \
+      --receipt "${STATE_DIR}/m2-projection-smoke.json"
     ;;
   smoke)
     sync_openelis_docker
