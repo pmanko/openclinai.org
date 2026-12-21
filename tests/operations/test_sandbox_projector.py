@@ -304,3 +304,36 @@ def test_projector_is_deterministic_across_repeated_runs(tmp_path: Path):
     m1 = MOD.project_corpus(inputs, resolver, tmp_path / "run1")
     m2 = MOD.project_corpus(inputs, resolver, tmp_path / "run2")
     assert m1["artifacts"] == m2["artifacts"]
+
+
+def test_projector_avoids_cross_patient_uuid_collisions_for_shared_recipe_ids(tmp_path: Path):
+    """Behavior: identical per-patient recipe resource IDs get distinct UUIDs across patients."""
+    db_path = _make_concept_db(tmp_path / "dict.sqlite")
+    resolver = MOD.OpenMRSConceptResolver(db_path)
+    d = tmp_path / "pts"
+    d.mkdir()
+    for pid, puuid in (("openmrs-100", "11111111-1111-4111-8111-111111111111"), ("openmrs-1002", "22222222-2222-4222-8222-222222222222")):
+        bundle = {
+            "resourceType": "Bundle",
+            "type": "collection",
+            "entry": [
+                {"resource": {"resourceType": "Patient", "id": pid, "identifier": [{"system": MOD.PERSON_UUID_SYSTEM, "value": puuid}], "gender": "female", "birthDate": "1990-01-01"}},
+                {"resource": {"resourceType": "Encounter", "id": f"{pid}-enc-1", "period": {"start": "2026-01-01T09:00:00+03:00"}}},
+                {"resource": {"resourceType": "MedicationRequest", "id": "openmrs-med-switch-j05ar27-1", "status": "active", "medicationCodeableConcept": {"coding": [{"system": MOD.CIEL_SYSTEM, "code": "170671"}], "text": "TLD"}, "subject": {"reference": f"Patient/{pid}"}, "encounter": {"reference": f"Encounter/{pid}-enc-1"}, "authoredOn": "2026-01-01T09:00:00+03:00"}},
+            ],
+        }
+        manifest = {"patient_id": pid, "bundle_file": f"{pid}.json", "applied_recipes": [], "withheld_facts": []}
+        (d / f"{pid}.json").write_text(json.dumps(bundle), encoding="utf-8")
+        (d / f"{pid}.manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    inputs = MOD.load_cohort_inputs(d, "openmrs")
+    out_dir = tmp_path / "out"
+    MOD.project_corpus(inputs, resolver, out_dir)
+    shr_lines = (out_dir / "shr-transactions.ndjson").read_text(encoding="utf-8").splitlines()
+    med_ids = [
+        e["resource"]["id"]
+        for line in shr_lines[1:]
+        for e in json.loads(line)["entry"]
+        if e["resource"]["resourceType"] == "MedicationRequest"
+    ]
+    assert len(med_ids) == 2 and len(set(med_ids)) == 2

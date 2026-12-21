@@ -876,13 +876,14 @@ def _openelis_preamble_sql() -> list[str]:
             [
                 f"  IF NOT EXISTS (SELECT 1 FROM clinlims.test WHERE guid = {pg_str(guid)}) THEN",
                 "    v_loc_id := nextval('clinlims.localization_seq');",
-                f"    INSERT INTO clinlims.localization (id, description, english, french, lastupdated) VALUES (v_loc_id, {pg_str(name)}, {pg_str(name)}, {pg_str(name)}, now());",
+                f"    INSERT INTO clinlims.localization (id, description, lastupdated) VALUES (v_loc_id, {pg_str(name)}, now());",
+                f"    INSERT INTO clinlims.localization_value (id, localization_id, locale, value, last_updated) VALUES (nextval('clinlims.localization_value_seq'), v_loc_id, 'en', {pg_str(name)}, now());",
                 "    v_test_id := nextval('clinlims.test_seq');",
                 f"    INSERT INTO clinlims.test (id, description, loinc, reporting_description, is_active, is_reportable, lastupdated, test_section_id, name, orderable, guid, name_localization_id, reporting_name_localization_id) "
                 f"VALUES (v_test_id, {pg_str(name)}, {pg_str(loinc)}, {pg_str(name)}, 'Y', 'Y', now(), v_sec_id, {pg_str(name)}, true, {pg_str(guid)}, v_loc_id, v_loc_id);",
                 f"    SELECT id INTO v_tos_id FROM clinlims.type_of_sample WHERE display_key = {pg_str(sample_key)} AND is_active = true LIMIT 1;",
                 "    IF v_tos_id IS NOT NULL THEN",
-                "      INSERT INTO clinlims.sampletype_test (id, sample_type_id, test_id, is_panel) VALUES (nextval('clinlims.sampletype_test_seq'), v_tos_id, v_test_id, false);",
+                "      INSERT INTO clinlims.sampletype_test (id, sample_type_id, test_id, is_panel) VALUES (nextval('clinlims.sample_type_test_seq'), v_tos_id, v_test_id, false);",
                 "    END IF;",
                 "  END IF;",
             ]
@@ -1039,13 +1040,16 @@ def project_corpus(
                             new_uuid = str(ident["value"]).lower()
                             break
                 if new_uuid is None:
-                    new_uuid = oid.lower() if is_uuid(oid) else deterministic_uuid(rt, oid)
+                    new_uuid = oid.lower() if is_uuid(oid) else deterministic_uuid(
+                        rt if rt in ("Practitioner", "Organization") else f"{dataset_id}:{rt}",
+                        oid,
+                    )
                 ref_map[f"{rt}/{oid}"] = f"{rt}/{new_uuid}"
                 res_uuid_map[(rt, oid)] = new_uuid
 
             for t_obs in transfer_obs_raw:
                 oid = str(t_obs["id"])
-                new_uuid = deterministic_uuid("Observation", f"transfer-outside:{oid}")
+                new_uuid = deterministic_uuid(f"{dataset_id}:Observation", f"transfer-outside:{oid}")
                 ref_map[f"Observation/{oid}"] = f"Observation/{new_uuid}"
                 res_uuid_map[("Observation", oid)] = new_uuid
 
@@ -1070,7 +1074,7 @@ def project_corpus(
                     f"VALUES ({omrs_pid}, {sql_str(omrs_gender)}, {sql_str(birth_date)}, 0, {dead}, {sql_str(death_date)}, 1, '2025-01-01 00:00:00', 0, {sql_str(pat_uuid)});\n"
                 )
                 omrs_fh.write(
-                    f"INSERT INTO person_name (preferred, person_id, given_name, family_name, creator, date_created, voided, uuid) "
+                    f"INSERT IGNORE INTO person_name (preferred, person_id, given_name, family_name, creator, date_created, voided, uuid) "
                     f"VALUES (1, {omrs_pid}, {sql_str(given_name, max_len=50)}, {sql_str(family_name, max_len=50)}, 1, '2025-01-01 00:00:00', 0, {sql_str(deterministic_uuid('PersonName', dataset_id))});\n"
                 )
                 omrs_fh.write(
@@ -1078,7 +1082,7 @@ def project_corpus(
                     f"VALUES ({omrs_pid}, 1, '2025-01-01 00:00:00', 0, 'Unknown');\n"
                 )
                 omrs_fh.write(
-                    f"INSERT INTO patient_identifier (patient_id, identifier, identifier_type, preferred, location_id, creator, date_created, voided, uuid) "
+                    f"INSERT IGNORE INTO patient_identifier (patient_id, identifier, identifier_type, preferred, location_id, creator, date_created, voided, uuid) "
                     f"VALUES ({omrs_pid}, {sql_str(chart_number, max_len=50)}, 2, 1, 5, 1, '2025-01-01 00:00:00', 0, {sql_str(deterministic_uuid('PatientIdentifier', dataset_id))});\n"
                 )
             else:

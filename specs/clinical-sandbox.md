@@ -1,7 +1,7 @@
 # Integrated clinical sandbox: OpenMRS, OpenELIS, and Consolidated FHIR SHR
 
 **Thread:** one pre-baked local clinical sandbox booting all 5,404 `v0.2.0` HIV patients across OpenMRS 3, OpenELIS Global 2, and a dedicated Central HAPI FHIR v8 Consolidated Repository (SHR), served by one shared Med Agent Hub ·
-**Status:** Checkpoint 1 verified ([2026-12-20-clinical-sandbox-m1-shr-topology.md](reviews/2026-12-20-clinical-sandbox-m1-shr-topology.md)); next: Checkpoint 2 (three-way projector and static launchpad) ·
+**Status:** Checkpoint 2 verified ([2026-12-20-clinical-sandbox-m2-projector.md](reviews/2026-12-20-clinical-sandbox-m2-projector.md)); next: Checkpoint 3 (pre-baked GHCR multi-store baseline and ~90-second clean reset) ·
 **Owners:** umbrella (compose, baseline image, projector, smokes), Hub (SHR and subscription workflows), datasets repo (canonical `v0.2.0` releases)
 
 ## Goal
@@ -100,9 +100,9 @@ Each checkpoint is ticked only with a link to its evidence: a merged PR or a dat
 
 ### Checkpoint 2: Deterministic three-way projector and static scenario launchpad
 
-- [ ] Build `scripts/build-sandbox-corpus.py` projecting `datasets-v0.2.0` (`5,284` OpenMRS + `120` Kenyan Synthea bundles) with shared UUIDv5 IDs into MariaDB rows (including `CIEL:162169` visit-note observations and returned-lab cutoffs), `clinlims` SQL (preserving collection-to-release lags), and Central SHR transaction bundles (including `Task` / `ServiceRequest` and transfer-in outside history).
-- [ ] Generate static `sandbox.html` from the release manifests with pathway filters, deep links into OpenMRS, OpenELIS, and Central SHR, and an optional ground-truth manifest peek drawer.
-- [ ] Verify projection invariants on a 20-patient smoke slice (matching UUIDs, zero leaked unreturned labs in OpenMRS, matching pending `Task`s in SHR and OpenELIS).
+- [x] Build `scripts/build-sandbox-corpus.py` projecting `datasets-v0.2.0` (`5,284` OpenMRS + `120` Kenyan Synthea bundles) with shared UUIDv5 IDs into MariaDB rows (including `CIEL:162169` visit-note observations and returned-lab cutoffs), `clinlims` SQL (preserving collection-to-release lags), and Central SHR transaction bundles (including `Task` / `ServiceRequest` and transfer-in outside history). ([review](reviews/2026-12-20-clinical-sandbox-m2-projector.md))
+- [x] Generate static `sandbox.html` from the release manifests with pathway filters, deep links into OpenMRS, OpenELIS, and Central SHR, and an optional ground-truth manifest peek drawer. ([review](reviews/2026-12-20-clinical-sandbox-m2-projector.md))
+- [x] Verify projection invariants on a 20-patient smoke slice (matching UUIDs, zero leaked unreturned labs in OpenMRS, matching pending `Task`s in SHR and OpenELIS). ([review](reviews/2026-12-20-clinical-sandbox-m2-projector.md))
 
 ### Checkpoint 3: Pre-baked GHCR multi-store baseline and ~90-second clean reset
 
