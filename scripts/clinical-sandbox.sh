@@ -1,0 +1,524 @@
+#!/usr/bin/env bash
+# scripts/clinical-sandbox.sh
+# Manage the integrated local clinical sandbox: OpenMRS 3 + QueryStore,
+# stock OpenELIS Global 2 (with its private fhir.openelis.org sidecar isolated
+# on an internal network), a dedicated Central HAPI FHIR v8 Consolidated SHR,
+# and one shared Med Agent Hub.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "${ROOT}"
+
+COMPOSE_FILE="${ROOT}/compose/clinical-sandbox.yml"
+STATE_DIR="${ROOT}/artifacts/clinical-sandbox"
+SANDBOX_ENV_FILE="${SANDBOX_ENV_FILE:-${STATE_DIR}/sandbox.env}"
+OPENELIS_DOCKER_DIR="${STATE_DIR}/openelis-docker"
+OPENELIS_DOCKER_REPO="${OPENELIS_DOCKER_REPO:-https://github.com/DIGI-UW/openelis-docker.git}"
+OPENELIS_DOCKER_REF="${OPENELIS_DOCKER_REF:-cf6017cf41866941e5889b5f1c7090a98442b406}"
+OPENELIS_COMMON_PROPS="${STATE_DIR}/openelis-common.properties"
+SHR_INTERNAL_URL="http://shr-hapi:8080/fhir/"
+SMOKE_RECEIPT="${SANDBOX_SMOKE_OUTPUT:-${STATE_DIR}/m1-smoke.json}"
+
+PROFILES=()
+if [[ -n "${SANDBOX_PROFILES:-}" ]]; then
+  IFS=',' read -r -a raw_profiles <<< "${SANDBOX_PROFILES}"
+  for p in ${raw_profiles[@]+"${raw_profiles[@]}"}; do
+    [[ -n "${p}" ]] && PROFILES+=("${p}")
+  done
+fi
+
+PURGE="${SANDBOX_PURGE:-0}"
+WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: scripts/clinical-sandbox.sh {up|down|status|smoke} [--profile NAME]... [--volumes]
+EOF
+}
+
+if (( $# < 1 )); then
+  usage
+  exit 2
+fi
+
+CMD="$1"
+shift
+
+while (( $# > 0 )); do
+  case "$1" in
+    --profile)
+      if (( $# < 2 )); then
+        usage
+        exit 2
+      fi
+      PROFILES+=("$2")
+      shift 2
+      ;;
+    --profile=*)
+      PROFILES+=("${1#*=}")
+      shift
+      ;;
+    --volumes)
+      PURGE=1
+      shift
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+case "${CMD}" in
+  up|down|status|smoke) ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac
+
+if [[ "${CMD}" == "up" && "$(id -u)" == "0" ]]; then
+  echo "ERROR: clinical-sandbox.sh up must run as a non-root host user." >&2
+  exit 1
+fi
+
+sync_openelis_docker() {
+  if [[ ! -d "${OPENELIS_DOCKER_DIR}/.git" && ! -f "${OPENELIS_DOCKER_DIR}/.git" ]]; then
+    mkdir -p "${STATE_DIR}"
+    git clone --filter=blob:none --no-checkout "${OPENELIS_DOCKER_REPO}" "${OPENELIS_DOCKER_DIR}"
+    git -C "${OPENELIS_DOCKER_DIR}" fetch --depth 1 origin "${OPENELIS_DOCKER_REF}"
+    git -C "${OPENELIS_DOCKER_DIR}" checkout --quiet --detach FETCH_HEAD
+  fi
+
+  local actual_sha
+  actual_sha="$(git -C "${OPENELIS_DOCKER_DIR}" rev-parse HEAD)"
+  if [[ "${actual_sha}" != "${OPENELIS_DOCKER_REF}" ]]; then
+    git -C "${OPENELIS_DOCKER_DIR}" fetch --depth 1 origin "${OPENELIS_DOCKER_REF}"
+    git -C "${OPENELIS_DOCKER_DIR}" checkout --quiet --detach FETCH_HEAD
+  fi
+
+  mkdir -p \
+    "${OPENELIS_DOCKER_DIR}/configs/plugins" \
+    "${OPENELIS_DOCKER_DIR}/configs/logs/oeLogs" \
+    "${OPENELIS_DOCKER_DIR}/configs/logs/tomcatLogs" \
+    "${OPENELIS_DOCKER_DIR}/configs/properties" \
+    "${OPENELIS_DOCKER_DIR}/configs/programs" \
+    "${OPENELIS_DOCKER_DIR}/configs/configuration" \
+    "${OPENELIS_DOCKER_DIR}/configs/branding" \
+    "${OPENELIS_DOCKER_DIR}/configs/nce-attachments" \
+    "${OPENELIS_DOCKER_DIR}/configs/translation" \
+    "${ROOT}/artifacts/openmrs/modules" \
+    "${ROOT}/artifacts/openmrs/spa-custom" \
+    "${ROOT}/artifacts/openmrs/backend-logs" \
+    "${ROOT}/artifacts/hub-trace" \
+    "${STATE_DIR}/superset/outbox" \
+    "${STATE_DIR}/superset/receipts"
+
+  python3 "${ROOT}/scripts/sandbox_openelis_properties.py" \
+    --input "${OPENELIS_DOCKER_DIR}/configs/properties/common.properties" \
+    --output "${OPENELIS_COMMON_PROPS}" \
+    --shr-url "${SHR_INTERNAL_URL}"
+}
+
+ensure_sandbox_env() {
+  mkdir -p "${STATE_DIR}"
+  if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
+    python3 - "${SANDBOX_ENV_FILE}" <<'PY'
+import os
+from pathlib import Path
+from secrets import token_hex
+import sys
+
+env_path = Path(sys.argv[1])
+keys = {
+    "OMRS_DB_PASSWORD": token_hex(16),
+    "MYSQL_ROOT_PASSWORD": token_hex(16),
+    "SHR_DB_PASSWORD": token_hex(16),
+    "OE_DB_PASSWORD": token_hex(16),
+    "OPENELIS_DB_INIT_PASSWORD": token_hex(16),
+    "OPENELIS_DB_SUPERUSER_PASSWORD": token_hex(16),
+    "OPENELIS_DEFAULT_PW": f"Sandbox!{token_hex(8)}",
+    "SSL_KEYSTORE_PASSWORD": token_hex(16),
+    "SSL_TRUSTSTORE_PASSWORD": token_hex(16),
+    "OE_ENCRYPTION_PASSWORD": token_hex(16),
+    "SUPERSET_METADATA_PASSWORD": token_hex(16),
+    "SUPERSET_SECRET_KEY": token_hex(24),
+    "SUPERSET_ADMIN_PASSWORD": token_hex(16),
+}
+lines = [f"{k}={v}" for k, v in keys.items()]
+env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+os.chmod(env_path, 0o600)
+PY
+    echo "Generated sandbox runtime credentials at ${SANDBOX_ENV_FILE}"
+  fi
+
+  set -a
+  # shellcheck disable=SC1090
+  . "${SANDBOX_ENV_FILE}"
+  set +a
+
+  export MED_AGENT_HUB_UID="${MED_AGENT_HUB_UID:-$(id -u)}"
+  export MED_AGENT_HUB_GID="${MED_AGENT_HUB_GID:-$(id -g)}"
+  if [[ -z "${HUB_BUILD_REVISION:-}" ]]; then
+    HUB_BUILD_REVISION="$(git -C "${ROOT}/targets/med-agent-hub" rev-parse HEAD)"
+    export HUB_BUILD_REVISION
+  fi
+}
+
+compose_cmd() {
+  local args=(docker compose --env-file "${SANDBOX_ENV_FILE}" -f "${COMPOSE_FILE}")
+  for p in ${PROFILES[@]+"${PROFILES[@]}"}; do
+    args+=(--profile "${p}")
+  done
+  "${args[@]}" "$@"
+}
+
+print_endpoints() {
+  cat <<EOF
+Clinical sandbox endpoints (loopback only):
+  OpenMRS 3 UI:      http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs/spa
+  OpenMRS FHIR2 R4:  http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs/ws/fhir2/R4/
+  Central SHR (R4):  http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir/metadata
+  OpenELIS 2 UI:     https://127.0.0.1:${SANDBOX_OPENELIS_HTTPS_PORT:-28443}/
+  OpenELIS 2 App:    https://127.0.0.1:${SANDBOX_OPENELIS_APP_PORT:-28445}/OpenELIS-Global/
+  Med Agent Hub:     http://127.0.0.1:${SANDBOX_HUB_PORT:-18081}/health
+EOF
+}
+
+case "${CMD}" in
+  up)
+    sync_openelis_docker
+    ensure_sandbox_env
+    compose_cmd config --quiet
+
+    build_args=()
+    if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
+      if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
+        && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
+        build_args+=(--no-build)
+      fi
+    fi
+
+    echo "==> Starting clinical sandbox (wait timeout: ${WAIT_TIMEOUT_SECONDS}s)"
+    compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
+    compose_cmd ps
+    echo ""
+    print_endpoints
+    ;;
+  down)
+    if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
+      echo "Sandbox env file not present (${SANDBOX_ENV_FILE}); nothing to stop."
+      exit 0
+    fi
+    ensure_sandbox_env
+    if [[ "${PURGE}" == "1" ]]; then
+      compose_cmd down --volumes --remove-orphans
+    else
+      compose_cmd down --remove-orphans
+    fi
+    ;;
+  status)
+    if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
+      echo "Sandbox is not initialized (${SANDBOX_ENV_FILE} missing)."
+      exit 0
+    fi
+    ensure_sandbox_env
+    compose_cmd ps
+    echo ""
+    print_endpoints
+    ;;
+  smoke)
+    sync_openelis_docker
+    ensure_sandbox_env
+
+    echo "==> Validating opt-in analytics and ips profiles resolve cleanly"
+    docker compose --env-file "${SANDBOX_ENV_FILE}" -f "${COMPOSE_FILE}" \
+      --profile analytics --profile ips config --quiet
+
+    echo "==> Verifying OpenELIS mounted /run/secrets/common.properties"
+    compose_cmd exec -T oe.openelis.org cat /run/secrets/common.properties \
+      | python3 "${ROOT}/scripts/sandbox_openelis_properties.py" --verify - --shr-url "${SHR_INTERNAL_URL}"
+
+    echo "==> Running integrated sandbox live smoke checks"
+    SANDBOX_PROJECT="${SANDBOX_PROJECT_NAME:-clinical-sandbox}" \
+    SHR_PORT="${SHR_FHIR_PORT:-8090}" \
+    OPENMRS_PORT="${SANDBOX_OPENMRS_PORT:-8088}" \
+    OPENELIS_HTTPS_PORT="${SANDBOX_OPENELIS_HTTPS_PORT:-28443}" \
+    OPENELIS_APP_PORT="${SANDBOX_OPENELIS_APP_PORT:-28445}" \
+    HUB_PORT="${SANDBOX_HUB_PORT:-18081}" \
+    SSL_KEYSTORE_PASSWORD="${SSL_KEYSTORE_PASSWORD}" \
+    SANDBOX_ENV_FILE="${SANDBOX_ENV_FILE}" \
+    COMPOSE_FILE="${COMPOSE_FILE}" \
+    SMOKE_RECEIPT="${SMOKE_RECEIPT}" \
+    python3 - <<'PY'
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import ssl
+import subprocess
+import urllib.error
+import urllib.request
+
+env_file = os.environ["SANDBOX_ENV_FILE"]
+compose_file = os.environ["COMPOSE_FILE"]
+shr_base = f"http://127.0.0.1:{os.environ['SHR_PORT']}/fhir"
+openmrs_base = f"http://127.0.0.1:{os.environ['OPENMRS_PORT']}"
+openelis_ui_url = f"https://127.0.0.1:{os.environ['OPENELIS_HTTPS_PORT']}/"
+openelis_app_url = f"https://127.0.0.1:{os.environ['OPENELIS_APP_PORT']}/OpenELIS-Global/"
+hub_base = f"http://127.0.0.1:{os.environ['HUB_PORT']}"
+receipt_path = Path(os.environ["SMOKE_RECEIPT"])
+keystore_pw = os.environ["SSL_KEYSTORE_PASSWORD"]
+
+compose = ["docker", "compose", "--env-file", env_file, "-f", compose_file]
+insecure_ssl = ssl._create_unverified_context()
+
+
+def http_request(url, method="GET", body=None, headers=None, context=None, timeout=30):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req_headers = {"Accept": "application/fhir+json, application/json, */*"}
+    if body is not None:
+        req_headers["Content-Type"] = "application/fhir+json"
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    with urllib.request.urlopen(req, context=context, timeout=timeout) as resp:
+        return resp.status, resp.read().decode("utf-8", errors="replace")
+
+
+# 1. Running containers: loopback-only published ports & no profile-gated services
+ps_raw = subprocess.check_output([*compose, "ps", "--format", "json"], text=True)
+running_services = []
+for line in ps_raw.splitlines():
+    line = line.strip()
+    if not line:
+        continue
+    row = json.loads(line)
+    running_services.append(row)
+
+service_names = sorted({row.get("Service", "") for row in running_services})
+forbidden_default = {
+    "spark-thriftserver",
+    "fhir-data-pipes",
+    "superset-metadata-db",
+    "superset-init",
+    "superset",
+    "catalyst-gateway",
+    "catalyst-ui",
+    "wahs-ips",
+}
+leaked = sorted(forbidden_default & set(service_names))
+assert not leaked, f"Profile-gated services running by default: {leaked}"
+
+non_loopback = []
+for row in running_services:
+    for pub in row.get("Publishers") or []:
+        url = pub.get("URL") or ""
+        published = pub.get("PublishedPort") or 0
+        if published and url != "127.0.0.1":
+            non_loopback.append((row.get("Service"), url, published))
+assert not non_loopback, f"Non-loopback published ports detected: {non_loopback}"
+
+# 2. Central HAPI FHIR v8 SHR CapabilityStatement & live round-trips
+status, meta_raw = http_request(f"{shr_base}/metadata")
+assert status == 200, f"SHR metadata returned {status}"
+meta = json.loads(meta_raw)
+assert meta.get("resourceType") == "CapabilityStatement"
+assert meta.get("fhirVersion") == "4.0.1", meta.get("fhirVersion")
+
+server_ops = set()
+resource_types = set()
+patient_ops = set()
+all_ops = set()
+for rest in meta.get("rest", []):
+    for op in rest.get("operation", []):
+        server_ops.add(op.get("name"))
+        all_ops.add(op.get("name"))
+    for res in rest.get("resource", []):
+        rtype = res.get("type")
+        resource_types.add(rtype)
+        for op in res.get("operation", []):
+            all_ops.add(op.get("name"))
+            if rtype == "Patient":
+                patient_ops.add(op.get("name"))
+
+assert "summary" in patient_ops, f"IPS $summary missing from Patient ops: {sorted(patient_ops)}"
+assert "Subscription" in resource_types, "Subscription resource missing from SHR CapabilityStatement"
+cr_candidates = {"evaluate-measure", "care-gaps", "apply", "evaluate", "data-requirements", "package"}
+cr_ops_found = sorted(cr_candidates & all_ops)
+assert cr_ops_found, f"CR/CQL operations missing from SHR CapabilityStatement; saw {sorted(all_ops)}"
+
+# Live client_id_strategy=ANY + IPS $summary round-trip
+test_patient_id = "sandbox-smoke-uuidv5-check"
+test_sub_id = "sandbox-smoke-resthook"
+patient_payload = {
+    "resourceType": "Patient",
+    "id": test_patient_id,
+    "active": True,
+    "name": [{"family": "Smoke", "given": ["Sandbox"]}],
+    "gender": "female",
+    "birthDate": "1990-01-15",
+}
+try:
+    p_status, p_body = http_request(f"{shr_base}/Patient/{test_patient_id}", method="PUT", body=patient_payload)
+    assert p_status in (200, 201), f"PUT Patient returned {p_status}: {p_body}"
+    p_json = json.loads(p_body)
+    assert p_json.get("id") == test_patient_id, f"Expected client-assigned id {test_patient_id}, got {p_json.get('id')}"
+
+    s_status, s_body = http_request(f"{shr_base}/Patient/{test_patient_id}/$summary", timeout=60)
+    assert s_status == 200, f"$summary returned {s_status}: {s_body}"
+    s_json = json.loads(s_body)
+    assert s_json.get("resourceType") == "Bundle" and s_json.get("type") == "document", s_json.get("type")
+    first_type = (s_json.get("entry") or [{}])[0].get("resource", {}).get("resourceType")
+    assert first_type == "Composition", f"Expected Composition entry first in IPS Bundle, got {first_type}"
+
+    sub_payload = {
+        "resourceType": "Subscription",
+        "id": test_sub_id,
+        "status": "requested",
+        "reason": "Clinical sandbox M1 REST-hook capability smoke",
+        "criteria": "Observation?code=http://loinc.org|25836-8",
+        "channel": {
+            "type": "rest-hook",
+            "endpoint": "http://med-agent-hub:8080/health",
+            "payload": "application/fhir+json",
+        },
+    }
+    sub_status, sub_body = http_request(f"{shr_base}/Subscription/{test_sub_id}", method="PUT", body=sub_payload)
+    assert sub_status in (200, 201), f"PUT Subscription returned {sub_status}: {sub_body}"
+finally:
+    for path in (f"Subscription/{test_sub_id}", f"Patient/{test_patient_id}"):
+        try:
+            http_request(f"{shr_base}/{path}", method="DELETE")
+        except urllib.error.HTTPError:
+            pass
+
+# 3. Stock OpenELIS HTTPS UI + Tomcat + internal private sidecar & SHR reachability
+oe_ui_status, _ = http_request(openelis_ui_url, context=insecure_ssl)
+assert oe_ui_status == 200, f"OpenELIS UI returned {oe_ui_status}"
+oe_app_status, _ = http_request(openelis_app_url, context=insecure_ssl)
+assert oe_app_status in (200, 302), f"OpenELIS app returned {oe_app_status}"
+
+oe_shr_status = subprocess.check_output(
+    [
+        *compose,
+        "exec",
+        "-T",
+        "oe.openelis.org",
+        "curl",
+        "-fsS",
+        "-o",
+        "/dev/null",
+        "-w",
+        "%{http_code}",
+        "http://shr-hapi:8080/fhir/metadata",
+    ],
+    text=True,
+).strip()
+assert oe_shr_status == "200", f"OpenELIS -> shr-hapi returned {oe_shr_status}"
+
+oe_sidecar_status = subprocess.check_output(
+    [
+        *compose,
+        "exec",
+        "-T",
+        "-e",
+        f"KEYSTORE_PW={keystore_pw}",
+        "oe.openelis.org",
+        "sh",
+        "-ec",
+        (
+            "openssl pkcs12 -legacy -in /etc/openelis-global/client_facing_keystore "
+            "-out /tmp/oe-sidecar-client.pem -nodes -passin env:KEYSTORE_PW >/dev/null 2>&1 "
+            "&& trap 'rm -f /tmp/oe-sidecar-client.pem' EXIT "
+            "&& curl -kfsS --cert /tmp/oe-sidecar-client.pem -o /dev/null -w '%{http_code}' "
+            "https://fhir.openelis.org:8443/fhir/metadata"
+        ),
+    ],
+    text=True,
+).strip()
+assert oe_sidecar_status == "200", f"OpenELIS -> private fhir.openelis.org returned {oe_sidecar_status}"
+
+# 4. Shared Med Agent Hub: reaches shr-hapi & OpenMRS backend, CANNOT resolve private fhir.openelis.org
+hub_health_status, _ = http_request(f"{hub_base}/health")
+assert hub_health_status == 200, f"Hub health returned {hub_health_status}"
+
+hub_probe_raw = subprocess.check_output(
+    [
+        *compose,
+        "exec",
+        "-T",
+        "med-agent-hub",
+        "python",
+        "-c",
+        (
+            "import json, socket, urllib.request\n"
+            "res = {}\n"
+            "with urllib.request.urlopen('http://shr-hapi:8080/fhir/metadata', timeout=10) as r:\n"
+            "    res['shr_status'] = r.status\n"
+            "with urllib.request.urlopen('http://backend:8080/openmrs', timeout=10) as r:\n"
+            "    res['openmrs_status'] = r.status\n"
+            "try:\n"
+            "    socket.getaddrinfo('fhir.openelis.org', 8443)\n"
+            "    res['sidecar_dns_blocked'] = False\n"
+            "except socket.gaierror:\n"
+            "    res['sidecar_dns_blocked'] = True\n"
+            "print(json.dumps(res))\n"
+        ),
+    ],
+    text=True,
+).strip()
+hub_probe = json.loads(hub_probe_raw)
+assert hub_probe["shr_status"] == 200, hub_probe
+assert hub_probe["openmrs_status"] in (200, 302), hub_probe
+assert hub_probe["sidecar_dns_blocked"] is True, f"med-agent-hub unexpectedly resolved private fhir.openelis.org: {hub_probe}"
+
+# 5. OpenMRS proxy & FHIR2
+omrs_proxy_status, _ = http_request(f"{openmrs_base}/__proxy_health")
+assert omrs_proxy_status == 200, f"OpenMRS proxy health returned {omrs_proxy_status}"
+try:
+    omrs_fhir_status, _ = http_request(f"{openmrs_base}/openmrs/ws/fhir2/R4/metadata", timeout=30)
+except urllib.error.HTTPError as exc:
+    omrs_fhir_status = exc.code
+assert omrs_fhir_status == 200, f"OpenMRS FHIR2 metadata returned {omrs_fhir_status}"
+
+receipt = {
+    "timestamp_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    "result": "pass",
+    "running_services": service_names,
+    "leaked_profile_services": leaked,
+    "non_loopback_ports": non_loopback,
+    "shr": {
+        "fhir_version": meta.get("fhirVersion"),
+        "software": meta.get("software", {}),
+        "patient_summary_op": "summary" in patient_ops,
+        "cr_ops_found": cr_ops_found,
+        "subscription_resource": "Subscription" in resource_types,
+        "client_id_any_put_status": p_status,
+        "ips_summary_bundle_type": s_json.get("type"),
+        "ips_summary_first_entry": first_type,
+        "resthook_subscription_put_status": sub_status,
+    },
+    "openelis": {
+        "ui_status": oe_ui_status,
+        "app_status": oe_app_status,
+        "shr_internal_status": int(oe_shr_status),
+        "private_sidecar_mtls_status": int(oe_sidecar_status),
+    },
+    "med_agent_hub": {
+        "health_status": hub_health_status,
+        **hub_probe,
+    },
+    "openmrs": {
+        "proxy_health_status": omrs_proxy_status,
+        "fhir2_metadata_status": omrs_fhir_status,
+    },
+}
+receipt_path.parent.mkdir(parents=True, exist_ok=True)
+receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+print(json.dumps(receipt, indent=2))
+print(f"OK: clinical sandbox smoke passed (receipt: {receipt_path})")
+PY
+    ;;
+esac

@@ -1,0 +1,702 @@
+# Integrated clinical sandbox: OpenMRS 3 + QueryStore, stock OpenELIS Global 2
+# (with its private co-resident fhir.openelis.org sidecar isolated on an internal
+# network), a dedicated Central HAPI FHIR v8 Consolidated SHR, and one shared
+# Med Agent Hub.
+#
+# All host ports bind strictly to 127.0.0.1. Heavy analytics services sit behind
+# `--profile analytics` and the WAHS IPS viewer sits behind `--profile ips`.
+# Manage with `scripts/clinical-sandbox.sh` or `make sandbox-{up,down,status,smoke}`.
+
+name: ${SANDBOX_PROJECT_NAME:-clinical-sandbox}
+
+services:
+  # --- OpenMRS 3 + QueryStore ---
+  proxy:
+    image: caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-proxy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}:80"
+      - "127.0.0.1:${SANDBOX_OPENMRS_HTTPS_PORT:-18443}:443"
+    environment:
+      CADDY_SITE: ":80"
+      CADDY_SITE_OPENMRS: ":8090"
+      CADDY_EMAIL: "nobody@example.com"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - sandbox-caddy-data:/data
+      - sandbox-caddy-config:/config
+      - ../artifacts/openmrs/spa-custom:/srv/spa-custom:ro
+    networks:
+      - sandbox-net
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --header='Host: localhost' http://127.0.0.1/__proxy_health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  gateway:
+    image: openmrs/openmrs-reference-application-3-gateway:nightly-chartsearch@sha256:37b90415f83472106cf18ea0e4ffb2f2978deda1de0af7fbab5994fd0fc49c43
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-gateway
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    expose:
+      - "80"
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/openmrs >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  frontend:
+    image: openmrs/openmrs-reference-application-3-frontend:nightly-chartsearch@sha256:7a1810630a979c0df6575125c21690cb2208bba1e41d63c1136acda4f140f2b0
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-frontend
+    restart: unless-stopped
+    environment:
+      SPA_PATH: /openmrs/spa
+      API_URL: /openmrs
+      SPA_CONFIG_URLS: /openmrs/spa/config-core_demo.json
+      SPA_DEFAULT_LOCALE: ""
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    image: harness-openmrs-backend:92cd19c480b5-temurin
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        OPENMRS_BACKEND_IMAGE: openmrs/openmrs-reference-application-3-backend:nightly-chartsearch@sha256:92cd19c480b5416a353682d6b3a8a018b21524d9051ce8817b215836328dce70
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      OMRS_CONFIG_MODULE_WEB_ADMIN: "true"
+      OMRS_CONFIG_AUTO_UPDATE_DATABASE: "true"
+      OMRS_CONFIG_CREATE_TABLES: ${OMRS_CONFIG_CREATE_TABLES:-true}
+      OMRS_EXTRA_OPTIMIZED_STARTUP: "false"
+      OMRS_CONFIG_CONNECTION_SERVER: db
+      OMRS_CONFIG_CONNECTION_DATABASE: ${OMRS_DB_NAME:-openmrs}
+      OMRS_CONFIG_CONNECTION_USERNAME: ${OMRS_DB_USER:-openmrs}
+      OMRS_CONFIG_CONNECTION_PASSWORD: ${OMRS_DB_PASSWORD:?set OMRS_DB_PASSWORD}
+      OMRS_EXTRA_CHARTSEARCHAI_HUB_APIKEY: ${CHARTSEARCH_HUB_API_KEY:-}
+      CHARTSEARCHAI_REFERENCE_DATE: ${CHARTSEARCHAI_REFERENCE_DATE:-${HUB_ANCHOR:-}}
+      OMRS_EXTRA_QUERYSTORE_ELASTICSEARCH_URI: http://elasticsearch:9200
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/openmrs"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 600s
+    volumes:
+      - sandbox-openmrs-data:/openmrs/data
+      - ../artifacts/openmrs/modules:/openmrs/data/modules
+      - ../artifacts/openmrs/backend-logs:/usr/local/tomcat/logs
+
+  db:
+    image: mariadb:10.11.7@sha256:27292753bb759cd22be72e3c8192f1259ef47010c8634b5da0bc886845efe9fd
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-db
+    restart: unless-stopped
+    command: "mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci"
+    environment:
+      MYSQL_DATABASE: ${OMRS_DB_NAME:-openmrs}
+      MYSQL_USER: ${OMRS_DB_USER:-openmrs}
+      MYSQL_PASSWORD: ${OMRS_DB_PASSWORD:?set OMRS_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${SANDBOX_OPENMRS_DB_PORT:-13307}:3306"
+    volumes:
+      - sandbox-openmrs-db-data:/var/lib/mysql
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb --user=\"$${MYSQL_USER}\" --password=\"$${MYSQL_PASSWORD}\" --execute 'SHOW DATABASES;'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4@sha256:dfd318b417be1356d9c7fdd6a5577c8a45553ac9d34354929a416c69c85daa9f
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-querystore-es
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      path.repo: /usr/share/elasticsearch/snapshots
+    ports:
+      - "127.0.0.1:${SANDBOX_ES_PORT:-19200}:9200"
+    volumes:
+      - sandbox-es-data:/usr/share/elasticsearch/data
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
+
+  # --- Dedicated Central HAPI FHIR v8 Consolidated SHR ---
+  shr-db:
+    image: postgres:16.9-alpine3.22@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-shr-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SHR_DB_NAME:-shr}
+      POSTGRES_USER: ${SHR_DB_USER:-shr}
+      POSTGRES_PASSWORD: ${SHR_DB_PASSWORD:?set SHR_DB_PASSWORD}
+    volumes:
+      - sandbox-shr-db-data:/var/lib/postgresql/data
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  shr-hapi:
+    image: hapiproject/hapi:v8.0.0@sha256:bf6ecbb4492361ae258a2bde6d4daf4c505b1a98e0925745aa0689e95b2d157e
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-shr-hapi
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SHR_FHIR_PORT:-8090}:8080"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms512m -Xmx2048m -XX:MaxMetaspaceSize=512m"
+      spring.datasource.url: jdbc:postgresql://shr-db:5432/${SHR_DB_NAME:-shr}
+      spring.datasource.username: ${SHR_DB_USER:-shr}
+      spring.datasource.password: ${SHR_DB_PASSWORD:?set SHR_DB_PASSWORD}
+      spring.datasource.driverClassName: org.postgresql.Driver
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+      hapi.fhir.fhir_version: R4
+      hapi.fhir.server_address: http://shr-hapi:8080/fhir
+      hapi.fhir.client_id_strategy: ANY
+      hapi.fhir.allow_cascading_deletes: "true"
+      hapi.fhir.enforce_referential_integrity_on_write: "false"
+      hapi.fhir.ips_enabled: "true"
+      hapi.fhir.cr.enabled: "true"
+      hapi.fhir.subscription.resthook_enabled: "true"
+      management.endpoints.web.exposure.include: health,info
+    volumes:
+      - ./wahs-cloud/config/hapi/HealthCheck.java:/opt/health/HealthCheck.java:ro
+    networks:
+      - sandbox-net
+    depends_on:
+      shr-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "java", "/opt/health/HealthCheck.java"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 90s
+
+  # --- Stock OpenELIS Global 2 (private co-resident FHIR sidecar untouched) ---
+  certs:
+    image: itechuw/certgen@sha256:e27a8194300ba73309e835a4070e9ce531687eb3ee604895de781f3061791635
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-certs
+    platform: linux/amd64
+    restart: "no"
+    environment:
+      KEYSTORE_PW: ${SSL_KEYSTORE_PASSWORD:?set SSL_KEYSTORE_PASSWORD}
+      TRUSTSTORE_PW: ${SSL_TRUSTSTORE_PASSWORD:?set SSL_TRUSTSTORE_PASSWORD}
+    command: ["/bin/bash", "/opt/openelis/ensure-stores.sh"]
+    networks:
+      - openelis-internal
+    volumes:
+      - sandbox-openelis-key-trust-store:/etc/openelis-global
+      - sandbox-openelis-keys:/etc/ssl/private/
+      - sandbox-openelis-certs:/etc/ssl/certs/
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/certs/ensure-stores.sh:/opt/openelis/ensure-stores.sh:ro
+
+  db.openelis.org:
+    image: itechuw/openelis-global-2-database@sha256:4a85cb299cfaa769657b91b7a629f49e9987f65f7ffd702582e28bdcfbdc906e
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-db
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${OPENELIS_DB_INIT_PASSWORD:?set OPENELIS_DB_INIT_PASSWORD}
+      POSTGRES_DB: clinlims
+      POSTGRES_INITDB_ARGS: "--auth-host=md5"
+      DB_PASSWORD: ${OE_DB_PASSWORD:?set OE_DB_PASSWORD}
+      DB_SUPERUSER_PASSWORD: ${OPENELIS_DB_SUPERUSER_PASSWORD:?set OPENELIS_DB_SUPERUSER_PASSWORD}
+    volumes:
+      - sandbox-openelis-db-data:/var/lib/postgresql/data
+    networks:
+      - openelis-internal
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-d", "clinlims", "-U", "clinlims"]
+      timeout: 45s
+      interval: 10s
+      retries: 10
+
+  oe.openelis.org:
+    image: itechuw/openelis-global-2@sha256:b69b2cb7f75642f6be97896ad368767ac5c6383d718a3189be0580eeb2b5171e
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-app
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      db.openelis.org:
+        condition: service_healthy
+      certs:
+        condition: service_completed_successfully
+      shr-hapi:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SANDBOX_OPENELIS_APP_PORT:-28445}:8443"
+    networks:
+      openelis-internal:
+        ipv4_address: ${SANDBOX_OPENELIS_IPV4:-192.168.168.121}
+      sandbox-net:
+    environment:
+      DEFAULT_PW: ${OPENELIS_DEFAULT_PW:?set OPENELIS_DEFAULT_PW}
+      TZ: ${SANDBOX_TZ:-UTC}
+      CATALINA_OPTS: "-Ddatasource.url=jdbc:postgresql://db.openelis.org:5432/clinlims -Ddatasource.username=clinlims -Ddatasource.password=${OE_DB_PASSWORD:?set OE_DB_PASSWORD} -Doe.ssl.truststorepath=${SSL_TRUSTSTORE_PATH:-/etc/openelis-global/truststore} -Doe.ssl.truststorepassword=${SSL_TRUSTSTORE_PASSWORD:?set SSL_TRUSTSTORE_PASSWORD} -Doe.ssl.keystorepath=${SSL_KEYSTORE_PATH:-/etc/openelis-global/keystore} -Doe.ssl.keystorepassword=${SSL_KEYSTORE_PASSWORD:?set SSL_KEYSTORE_PASSWORD}"
+      SSL_KEYSTORE_PATH: ${SSL_KEYSTORE_PATH:-/etc/openelis-global/keystore}
+      SSL_KEYSTORE_PASSWORD: ${SSL_KEYSTORE_PASSWORD:?set SSL_KEYSTORE_PASSWORD}
+      SSL_TRUSTSTORE_PATH: ${SSL_TRUSTSTORE_PATH:-/etc/openelis-global/truststore}
+      SSL_TRUSTSTORE_PASSWORD: ${SSL_TRUSTSTORE_PASSWORD:?set SSL_TRUSTSTORE_PASSWORD}
+      OE_ENCRYPTION_PASSWORD: ${OE_ENCRYPTION_PASSWORD:?set OE_ENCRYPTION_PASSWORD}
+    volumes:
+      - sandbox-openelis-key-trust-store:/etc/openelis-global
+      - sandbox-openelis-lucene:/var/lib/lucene_index
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/plugins:/var/lib/openelis-global/plugins
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/logs/oeLogs:/var/lib/openelis-global/logs
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/logs/tomcatLogs:/usr/local/tomcat/logs
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/properties:/var/lib/openelis-global/properties
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/analyzer/analyzer-test-map.csv:/var/lib/openelis-global/analyzer/analyzer-test-map.csv
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/odoo/odoo-test-product-mapping.csv:/var/lib/openelis-global/odoo/odoo-test-product-mapping.csv
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/programs:/var/lib/openelis-global/programs
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/configuration:/var/lib/openelis-global/configuration
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/menu/menu_config.json:/var/lib/openelis-global/menu/menu_config.json
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/branding:/var/lib/openelis-global/branding
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/nce-attachments:/var/lib/openelis-global/nce-attachments
+    secrets:
+      - source: openelis_common_properties
+        target: common.properties
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://127.0.0.1:8443/OpenELIS-Global/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 120s
+
+  fhir.openelis.org:
+    image: itechuw/openelis-global-2-fhir@sha256:d224b8dec7f3bfa5d176b1409e9d4d24025356a82069eaa5adbd3cf966411b95
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-private-fhir
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      db.openelis.org:
+        condition: service_healthy
+      certs:
+        condition: service_completed_successfully
+    # Strictly internal to openelis-internal: never attached to sandbox-net and
+    # never published on the host.
+    networks:
+      - openelis-internal
+    environment:
+      TZ: ${SANDBOX_TZ:-UTC}
+      JAVA_OPTS: "-Djavax.net.ssl.trustStore=${SSL_TRUSTSTORE_PATH:-/etc/openelis-global/truststore} -Djavax.net.ssl.trustStorePassword=${SSL_TRUSTSTORE_PASSWORD:?set SSL_TRUSTSTORE_PASSWORD} -Djavax.net.ssl.trustStoreType=pkcs12 -Djavax.net.ssl.keyStore=${SSL_KEYSTORE_PATH:-/etc/openelis-global/keystore} -Djavax.net.ssl.keyStorePassword=${SSL_KEYSTORE_PASSWORD:?set SSL_KEYSTORE_PASSWORD} -Djavax.net.ssl.keyStoreType=pkcs12"
+      CATALINA_OPTS: "-Dhapi.ssl.truststorepath=${SSL_TRUSTSTORE_PATH:-/etc/openelis-global/truststore} -Dhapi.ssl.truststorepassword=${SSL_TRUSTSTORE_PASSWORD:?set SSL_TRUSTSTORE_PASSWORD} -Dhapi.ssl.keystorepath=${SSL_KEYSTORE_PATH:-/etc/openelis-global/keystore} -Dhapi.ssl.keystorepassword=${SSL_KEYSTORE_PASSWORD:?set SSL_KEYSTORE_PASSWORD}"
+      FHIR_DATASOURCE_URL: "jdbc:postgresql://db.openelis.org:5432/clinlims?currentSchema=clinlims"
+      FHIR_DATASOURCE_USERNAME: "clinlims"
+      FHIR_DATASOURCE_PASSWORD: ${OE_DB_PASSWORD:?set OE_DB_PASSWORD}
+      FHIR_SERVER_ADRESS: "http://fhir.openelis.org:8080/fhir/"
+    volumes:
+      - sandbox-openelis-key-trust-store:/etc/openelis-global
+
+  frontend.openelis.org:
+    image: itechuw/openelis-global-2-frontend:3.3.0@sha256:2e9a288a493788d7de1437153c760f6321217325dbe44e4fdd49a69b4de48c20
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-frontend
+    platform: linux/amd64
+    restart: unless-stopped
+    networks:
+      - openelis-internal
+    volumes:
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/translation:/usr/share/nginx/html/translation:ro
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+    tty: true
+
+  openelis-proxy:
+    image: itechuw/openelis-global-2-proxy:3.3.0@sha256:1cdb0a5aa8529c6ddb88ff5fe634c3ca206c9599deb7a0a4decb8d1d6d33185a
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-proxy
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SANDBOX_OPENELIS_HTTPS_PORT:-28443}:443"
+    environment:
+      OE_NGINX_CERT: apache-selfsigned.crt
+      OE_NGINX_KEY: apache-selfsigned.key
+    command:
+      - /bin/sh
+      - -c
+      - "envsubst '$$OE_NGINX_CERT $$OE_NGINX_KEY' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf && exec nginx -g 'daemon off;'"
+    volumes:
+      - sandbox-openelis-certs:/etc/nginx/certs/:ro
+      - sandbox-openelis-keys:/etc/nginx/keys/:ro
+      - ../artifacts/clinical-sandbox/openelis-docker/configs/nginx/nginx.conf:/etc/nginx/nginx.conf.template:ro
+    networks:
+      - openelis-internal
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      frontend.openelis.org:
+        condition: service_started
+      oe.openelis.org:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate -qO /dev/null https://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  # --- Shared Med Agent Hub ---
+  med-agent-hub:
+    image: med-agent-hub:dev
+    build:
+      context: ../targets/med-agent-hub
+      args:
+        HUB_BUILD_REVISION: ${HUB_BUILD_REVISION:?set HUB_BUILD_REVISION to the med-agent-hub commit}
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-med-agent-hub
+    restart: unless-stopped
+    user: "${MED_AGENT_HUB_UID:-65532}:${MED_AGENT_HUB_GID:-65532}"
+    ports:
+      - "127.0.0.1:${SANDBOX_HUB_PORT:-18081}:8080"
+    environment:
+      LLM_BASE_URL: ${MED_AGENT_LLM_BASE_URL:-http://host.docker.internal:8077}
+      LLM_API_KEY: ${HUB_LLM_API_KEY:-}
+      LLM_TEMPERATURE: ${MED_AGENT_TEMPERATURE:-0.0}
+      MED_AGENT_ROUTER_CONCURRENCY: ${MED_AGENT_ROUTER_CONCURRENCY:-1}
+      MED_AGENT_ROUTER_VRAM_BUDGET_MIB: ${MED_AGENT_ROUTER_VRAM_BUDGET_MIB:-}
+      LLM_TOKENIZER_TIMEOUT_SECONDS: ${LLM_TOKENIZER_TIMEOUT_SECONDS:-120}
+      LLAMA_MODEL_DIR: /app/models
+      LLAMA_MODELS_MANIFEST: /app/server/llama-router.models.tsv
+      HUB_SSE_HEARTBEAT_SECONDS: ${HUB_SSE_HEARTBEAT_SECONDS:-0.5}
+      HUB_ANCHOR: ${HUB_ANCHOR:-}
+      HUB_TIMEZONE: ${HUB_TIMEZONE:-UTC}
+      QUERYSTORE_BASE_URL: ${QUERYSTORE_BASE_URL:-}
+      QUERYSTORE_USERNAME: ${QUERYSTORE_USERNAME:-}
+      QUERYSTORE_PASSWORD: ${QUERYSTORE_PASSWORD:-}
+      SHR_FHIR_BASE_URL: http://shr-hapi:8080/fhir
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../targets/med-agent-hub/server/prompts:/app/server/prompts:ro
+      - ../targets/med-agent-hub/server/levels.yaml:/app/server/levels.yaml:ro
+      - ../scripts/llama-router.models.tsv:/app/server/llama-router.models.tsv:ro
+      - ../landing/wahs/demo:/app/server/static/wahs_demo:ro
+      - ${LLAMA_MODEL_DIR:-${HOME}/.cache/llama-router-models}:/app/models:rw
+      - ../artifacts/hub-trace:/app/trace:rw
+    networks:
+      - sandbox-net
+    depends_on:
+      shr-hapi:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  # --- Opt-in Analytics Profile (--profile analytics) ---
+  spark-thriftserver:
+    profiles: ["analytics"]
+    image: docker.io/bitnamilegacy/spark:4.0.0@sha256:8112420cfd8c553528e50e6452b9d3a09f4d1d436b7186527070c121b01bde49
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-spark-thriftserver
+    restart: unless-stopped
+    command:
+      - sbin/start-thriftserver.sh
+      - --driver-memory
+      - "${SPARK_DRIVER_MEMORY:-5g}"
+    environment:
+      HIVE_SERVER2_THRIFT_PORT: "10000"
+    ports:
+      - "127.0.0.1:${SANDBOX_SPARK_THRIFT_PORT:-10001}:10000"
+    volumes:
+      - sandbox-data-pipes-dwh:/dwh:ro
+      - sandbox-spark-home:/opt/bitnami/spark
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD-SHELL", "beeline help || exit 1"]
+      interval: 10s
+      retries: 10
+      start_period: 5s
+      timeout: 60s
+
+  fhir-data-pipes:
+    profiles: ["analytics"]
+    image: catalyst/fhir-data-pipes-controller:sha-3d3656e-native
+    build:
+      context: ../targets/catalyst/docker
+      dockerfile: fhir-data-pipes.Dockerfile
+      args:
+        DATA_PIPES_SOURCE_IMAGE: itechuw/ohs-fhir-data-pipes-controller:sha-3d3656e@sha256:2f9caef7c3c940f8a0e1241551213954c1ea205371166eb8f1d40bd0311fda1a
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-fhir-data-pipes
+    restart: "on-failure:10"
+    environment:
+      JAVA_OPTS: "-Xms512m -Xmx${DATA_PIPES_MAX_HEAP:-2g}"
+      FHIRDATA_GENERATEPARQUETFILES: "true"
+      FHIRDATA_CREATEHIVERESOURCETABLES: "true"
+      FHIRDATA_CREATEPARQUETVIEWS: "true"
+      FHIRDATA_THRIFTSERVERHIVECONFIG: "config/thriftserver-hive-config.json"
+      FHIRDATA_NUMTHREADS: "1"
+    ports:
+      - "127.0.0.1:${SANDBOX_DATA_PIPES_PORT:-18090}:8080"
+    volumes:
+      - ../targets/catalyst/analytics/config:/app/config:ro
+      - sandbox-data-pipes-dwh:/dwh
+    networks:
+      - sandbox-net
+    depends_on:
+      spark-thriftserver:
+        condition: service_healthy
+      shr-hapi:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/actuator/health', timeout=3)\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  superset-metadata-db:
+    profiles: ["analytics"]
+    image: postgres:16.9-alpine3.22@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-superset-metadata-db
+    environment:
+      POSTGRES_DB: ${SUPERSET_METADATA_DB:-catalyst_superset_metadata}
+      POSTGRES_USER: ${SUPERSET_METADATA_USER:-catalyst_superset}
+      POSTGRES_PASSWORD: ${SUPERSET_METADATA_PASSWORD:?set SUPERSET_METADATA_PASSWORD}
+    volumes:
+      - sandbox-superset-metadata-data:/var/lib/postgresql/data
+    networks:
+      - sandbox-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  superset-init:
+    profiles: ["analytics"]
+    image: catalyst/superset:hive
+    build:
+      context: ../targets/catalyst/superset
+      dockerfile: Dockerfile
+      args:
+        SUPERSET_IMAGE: apache/superset:6.1.0-dev@sha256:5822dff49c41fd745ce33e38af502f9c64df30d133aeba148c5d89b35a1004ef
+        SUPERSET_DRIVER_REVISION: "pyhive[hive_pure_sasl]==0.7.0"
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-superset-init
+    command: ["/bin/bash", "/opt/catalyst/superset-init.sh"]
+    environment: &sandbox-superset-env
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_APP_ROOT: ""
+      CATALYST_SUPERSET_PUBLIC_URL: "http://127.0.0.1:${SANDBOX_SUPERSET_PORT:-18088}"
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?set SUPERSET_SECRET_KEY}
+      CATALYST_SUPERSET_METADATA_DSN: "postgresql+psycopg2://${SUPERSET_METADATA_USER:-catalyst_superset}:${SUPERSET_METADATA_PASSWORD:?set SUPERSET_METADATA_PASSWORD}@superset-metadata-db:5432/${SUPERSET_METADATA_DB:-catalyst_superset_metadata}"
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?set SUPERSET_ADMIN_PASSWORD}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@sandbox.local}
+    volumes:
+      - ../targets/catalyst/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ../targets/catalyst/scripts/superset-init.sh:/opt/catalyst/superset-init.sh:ro
+      - sandbox-superset-home:/app/superset_home
+    networks:
+      - sandbox-net
+    depends_on:
+      superset-metadata-db:
+        condition: service_healthy
+    restart: "no"
+
+  superset:
+    profiles: ["analytics"]
+    image: catalyst/superset:hive
+    build:
+      context: ../targets/catalyst/superset
+      dockerfile: Dockerfile
+      args:
+        SUPERSET_IMAGE: apache/superset:6.1.0-dev@sha256:5822dff49c41fd745ce33e38af502f9c64df30d133aeba148c5d89b35a1004ef
+        SUPERSET_DRIVER_REVISION: "pyhive[hive_pure_sasl]==0.7.0"
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-superset
+    command: ["/app/docker/entrypoints/run-server.sh"]
+    environment: *sandbox-superset-env
+    ports:
+      - "127.0.0.1:${SANDBOX_SUPERSET_PORT:-18088}:8088"
+    volumes:
+      - ../targets/catalyst/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - sandbox-superset-home:/app/superset_home
+    networks:
+      - sandbox-net
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8088/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  catalyst-gateway:
+    profiles: ["analytics"]
+    build:
+      context: ../targets/catalyst
+      dockerfile: catalyst-gateway/Dockerfile
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-catalyst-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SANDBOX_CATALYST_GATEWAY_PORT:-18000}:8000"
+    environment:
+      MED_AGENT_HUB_BASE_URL: "http://med-agent-hub:8080"
+      CATALYST_QUERY_PROFILE_ID: ${CATALYST_QUERY_PROFILE_ID:-catalyst-query-e4b-qwen14b}
+      CATALYST_CONNECTION_URI: "hive2://catalyst@spark-thriftserver:10000/openelis"
+      CATALYST_DIALECT: "spark"
+      CATALYST_PREVIEW_STORE_PATH: "/app/state/previews.sqlite3"
+      CATALYST_IMPORT_DATABASE_URI: ""
+      CATALYST_IMPORT_SUPERSET_URI: ""
+      CATALYST_IMPORT_DIRECTORY: "/app/state/imports"
+      CATALYST_SUPERSET_OUTBOX: "/app/superset-outbox"
+      CATALYST_SUPERSET_RECEIPTS: "/app/superset-receipts"
+      CATALYST_SUPERSET_ANALYTICS_URI: "hive://catalyst@spark-thriftserver:10000/openelis"
+      CATALYST_QUERY_MAX_ROWS: ${CATALYST_QUERY_MAX_ROWS:-100}
+      CATALYST_STATEMENT_TIMEOUT_MS: ${CATALYST_STATEMENT_TIMEOUT_MS:-10000}
+      CATALYST_EXECUTION_LEASE_SECONDS: ${CATALYST_EXECUTION_LEASE_SECONDS:-60}
+    volumes:
+      - ../targets/catalyst/docs/contracts:/docs/contracts:ro
+      - sandbox-catalyst-gateway-state:/app/state
+      - ../artifacts/clinical-sandbox/superset/outbox:/app/superset-outbox
+      - ../artifacts/clinical-sandbox/superset/receipts:/app/superset-receipts:ro
+    networks:
+      - sandbox-net
+    depends_on:
+      spark-thriftserver:
+        condition: service_healthy
+      med-agent-hub:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  catalyst-ui:
+    profiles: ["analytics"]
+    build:
+      context: ../targets/catalyst/catalyst-ui
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-catalyst-ui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SANDBOX_CATALYST_UI_PORT:-13000}:8080"
+    networks:
+      - sandbox-net
+    depends_on:
+      catalyst-gateway:
+        condition: service_healthy
+
+  # --- Opt-in WAHS IPS Viewer Profile (--profile ips) ---
+  wahs-ips:
+    profiles: ["ips"]
+    image: ghcr.io/uwcirg/shl-ips:main@sha256:4274185b4591e2440a48619478fef0d71f1d754a3e23ae83a976706b62ea340f
+    platform: linux/amd64
+    container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-wahs-ips
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SANDBOX_IPS_PORT:-14000}:4000"
+    environment:
+      PORT: "4000"
+      HOST: "0.0.0.0"
+      ORIGIN: "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}"
+      VITE_INSTANCE_ID: "ClinicalSandboxIPS"
+      VITE_APP_VERSION_STRING: "clinical-sandbox"
+      VITE_INTERMEDIATE_FHIR_SERVER_BASE: "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir"
+    networks:
+      - sandbox-net
+    depends_on:
+      shr-hapi:
+        condition: service_healthy
+
+secrets:
+  openelis_common_properties:
+    file: ../artifacts/clinical-sandbox/openelis-common.properties
+
+networks:
+  sandbox-net:
+    name: ${SANDBOX_NETWORK_NAME:-clinical-sandbox-net}
+    driver: bridge
+  openelis-internal:
+    name: ${SANDBOX_OPENELIS_NETWORK_NAME:-clinical-sandbox-openelis-internal}
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${SANDBOX_OPENELIS_SUBNET:-192.168.168.0/24}
+
+volumes:
+  sandbox-caddy-data:
+  sandbox-caddy-config:
+  sandbox-openmrs-data:
+  sandbox-openmrs-db-data:
+  sandbox-es-data:
+  sandbox-shr-db-data:
+  sandbox-openelis-db-data:
+  sandbox-openelis-key-trust-store:
+  sandbox-openelis-keys:
+  sandbox-openelis-certs:
+  sandbox-openelis-lucene:
+  sandbox-data-pipes-dwh:
+  sandbox-spark-home:
+  sandbox-superset-metadata-data:
+  sandbox-superset-home:
+  sandbox-catalyst-gateway-state:
