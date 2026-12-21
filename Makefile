@@ -10,7 +10,7 @@ CORPUS_PROVENANCE ?= $(wildcard $(CURDIR)/artifacts/chartsearchai-local/corpus-p
 UV_PROJECT_ENVIRONMENT ?= $(CURDIR)/$(HARNESS)/.venv
 export UV_PROJECT_ENVIRONMENT
 
-.PHONY: review review-replies review-hooks-install up down local-stack-up local-stack-down reset status logs medlog-up medlog-down medlog-status medlog-smoke sandbox-up sandbox-down sandbox-status sandbox-smoke sandbox-project-smoke catalyst-mvp-up catalyst-mvp-external catalyst-mvp-seed catalyst-mvp-warm catalyst-mvp-health catalyst-smoke catalyst-mvp-restart catalyst-mvp-down catalyst-mvp-reset catalyst-superset-status catalyst-superset-import reset-transform sqlmesh-status loadtest-up loadtest-down dump-loaded chartsearch-build querystore-build openmrs-source-pair-build openmrs-source-pair-test repository-lines-check repository-lines-pr-check deployed-sources-check chartsearch-esm-build chartsearch-esm-dev llama-router-up llama-router-down llama-router-models llama-router-small-model-proof med-agent-hub-build med-agent-hub-up med-agent-hub-logs med-agent-hub-restart med-agent-hub-test chartsearch-test querystore-test querystore-test-integration chartsearch-configure querystore-configure querystore-reindex querystore-recreate-index chartsearch-backend chartsearch-doctor seed validate-preflight validate-dashboard validate-run load-test orphan-fk-check import-smoke completeness-check test
+.PHONY: review review-replies review-hooks-install up down local-stack-up local-stack-down reset status logs medlog-up medlog-down medlog-status medlog-smoke sandbox-up sandbox-down sandbox-status sandbox-reset sandbox-smoke sandbox-project-smoke sandbox-baseline-bake sandbox-baseline-export sandbox-baseline-publish catalyst-mvp-up catalyst-mvp-external catalyst-mvp-seed catalyst-mvp-warm catalyst-mvp-health catalyst-smoke catalyst-mvp-restart catalyst-mvp-down catalyst-mvp-reset catalyst-superset-status catalyst-superset-import reset-transform sqlmesh-status loadtest-up loadtest-down dump-loaded chartsearch-build querystore-build openmrs-source-pair-build openmrs-source-pair-test repository-lines-check repository-lines-pr-check deployed-sources-check chartsearch-esm-build chartsearch-esm-dev llama-router-up llama-router-down llama-router-models llama-router-small-model-proof med-agent-hub-build med-agent-hub-up med-agent-hub-logs med-agent-hub-restart med-agent-hub-test chartsearch-test querystore-test querystore-test-integration chartsearch-configure querystore-configure querystore-reindex querystore-recreate-index chartsearch-backend chartsearch-doctor seed validate-preflight validate-dashboard validate-run load-test orphan-fk-check import-smoke completeness-check test
 
 # --- compose lifecycle ---
 up:
@@ -60,11 +60,23 @@ sandbox-down:
 sandbox-status:
 	./scripts/clinical-sandbox.sh status
 
+sandbox-reset:
+	./scripts/clinical-sandbox.sh reset
+
 sandbox-smoke:
 	./scripts/clinical-sandbox.sh smoke
 
 sandbox-project-smoke:
 	./scripts/clinical-sandbox.sh project-smoke
+
+sandbox-baseline-bake:
+	./scripts/clinical-sandbox.sh bake
+
+sandbox-baseline-export:
+	./scripts/clinical-sandbox.sh baseline-export
+
+sandbox-baseline-publish:
+	NAME=$(NAME) ./scripts/clinical-sandbox.sh baseline-publish
 
 catalyst-mvp-up:
 	./scripts/catalyst-mvp.sh up

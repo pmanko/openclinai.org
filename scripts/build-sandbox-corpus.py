@@ -1995,6 +1995,7 @@ def main(argv: list[str] | None = None) -> int:
     p_load_shr = sub.add_parser("load-shr", help="POST all transaction bundles in shr-transactions.ndjson to SHR.")
     p_load_shr.add_argument("--ndjson", type=Path, required=True)
     p_load_shr.add_argument("--shr-url", default="http://127.0.0.1:8090/fhir")
+    p_load_shr.add_argument("--workers", type=int, default=1, help="Parallel worker threads for patient bundles (line 1 runs first synchronously).")
 
     p_verify = sub.add_parser("verify-live", help="Verify cross-store projection invariants against running sandbox.")
     p_verify.add_argument("--corpus-dir", type=Path, required=True)
@@ -2033,18 +2034,57 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "load-shr":
-        count = 0
+        import concurrent.futures
+        import time
+
+        shr_url = args.shr_url.rstrip("/")
+        workers = max(1, int(args.workers))
+
+        def post_bundle(item: tuple[int, str]) -> int:
+            idx, raw_line = item
+            bundle = json.loads(raw_line)
+            last_err: Exception | None = None
+            for attempt in range(1, 4):
+                try:
+                    status, _ = _http_json(shr_url, method="POST", payload=bundle, timeout=180)
+                    if status not in (200, 201):
+                        raise RuntimeError(f"SHR transaction line {idx} failed with HTTP {status}")
+                    return idx
+                except Exception as exc:  # retry transient HTTP 5xx or connection resets
+                    last_err = exc
+                    if attempt == 3:
+                        break
+                    time.sleep(0.5 * (2 ** (attempt - 1)))
+            raise RuntimeError(f"SHR transaction line {idx} failed after 3 attempts: {last_err}") from last_err
+
+        lines: list[tuple[int, str]] = []
         with args.ndjson.open("r", encoding="utf-8") as fh:
             for idx, line in enumerate(fh, 1):
-                line = line.strip()
-                if not line:
-                    continue
-                bundle = json.loads(line)
-                status, _ = _http_json(args.shr_url.rstrip("/"), method="POST", payload=bundle, timeout=120)
-                if status not in (200, 201):
-                    raise RuntimeError(f"SHR transaction line {idx} failed with HTTP {status}")
-                count += 1
-        print(f"OK: loaded {count} transaction bundle(s) into {args.shr_url}")
+                stripped = line.strip()
+                if stripped:
+                    lines.append((idx, stripped))
+        if not lines:
+            print(f"OK: loaded 0 transaction bundle(s) into {args.shr_url}")
+            return 0
+
+        # Line 1 holds shared Organization/Practitioner resources; commit it first.
+        post_bundle(lines[0])
+        loaded = 1
+        total = len(lines)
+        remaining = lines[1:]
+        if workers == 1 or len(remaining) <= 1:
+            for item in remaining:
+                post_bundle(item)
+                loaded += 1
+                if loaded % 500 == 0 or loaded == total:
+                    print(f"  loaded {loaded}/{total} SHR transaction bundles", flush=True)
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                for _ in pool.map(post_bundle, remaining):
+                    loaded += 1
+                    if loaded % 500 == 0 or loaded == total:
+                        print(f"  loaded {loaded}/{total} SHR transaction bundles", flush=True)
+        print(f"OK: loaded {loaded} transaction bundle(s) into {args.shr_url}")
         return 0
 
     if args.command == "verify-live":

@@ -18,6 +18,10 @@ OPENELIS_DOCKER_REF="${OPENELIS_DOCKER_REF:-cf6017cf41866941e5889b5f1c7090a98442
 OPENELIS_COMMON_PROPS="${STATE_DIR}/openelis-common.properties"
 SHR_INTERNAL_URL="http://shr-hapi:8080/fhir/"
 SMOKE_RECEIPT="${SANDBOX_SMOKE_OUTPUT:-${STATE_DIR}/m1-smoke.json}"
+SANDBOX_PIN_FILE="${ROOT}/environments/clinical-sandbox/sandbox-baseline.json"
+SANDBOX_CORPUS_FULL_DIR="${SANDBOX_CORPUS_FULL_DIR:-${STATE_DIR}/corpus-full}"
+SANDBOX_BASE_OPENMRS_DUMP="${SANDBOX_BASE_OPENMRS_DUMP:-${ROOT}/artifacts/hiv-baseline/openmrs.sql.gz}"
+SANDBOX_EXPORT_DIR="${SANDBOX_EXPORT_DIR:-${STATE_DIR}/baseline-export}"
 
 PROFILES=()
 if [[ -n "${SANDBOX_PROFILES:-}" ]]; then
@@ -32,7 +36,7 @@ WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/clinical-sandbox.sh {up|down|status|smoke|project-smoke} [--profile NAME]... [--volumes]
+Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
 EOF
 }
 
@@ -71,17 +75,63 @@ while (( $# > 0 )); do
 done
 
 case "${CMD}" in
-  up|down|status|smoke|project-smoke) ;;
+  up|down|status|reset|smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
   *)
     usage
     exit 2
     ;;
 esac
 
-if [[ "${CMD}" == "up" && "$(id -u)" == "0" ]]; then
-  echo "ERROR: clinical-sandbox.sh up must run as a non-root host user." >&2
+if [[ ( "${CMD}" == "up" || "${CMD}" == "reset" || "${CMD}" == "bake" ) && "$(id -u)" == "0" ]]; then
+  echo "ERROR: clinical-sandbox.sh ${CMD} must run as a non-root host user." >&2
   exit 1
 fi
+
+ensure_openmrs_modules() {
+  if [[ "${SANDBOX_SKIP_MODULE_BUILD:-0}" == "1" ]]; then
+    return 0
+  fi
+  if [[ ! -f "${ROOT}/artifacts/openmrs/modules/querystore-1.0.0-SNAPSHOT.omod" \
+     || ! -f "${ROOT}/artifacts/openmrs/modules/chartsearchai-1.0.0-SNAPSHOT.omod" ]]; then
+    echo "==> Building pinned OpenMRS ChartSearchAI + QueryStore modules"
+    make openmrs-source-pair-build
+  fi
+}
+
+run_sandbox_reset() {
+  local build_args=()
+  sync_openelis_docker
+  ensure_sandbox_env
+  ensure_openmrs_modules
+  compose_cmd config --quiet
+
+  python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox check
+
+  if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
+    if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
+      && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
+      build_args+=(--no-build)
+    fi
+  fi
+
+  echo "==> Preparing data and cert services for clean multi-store restore"
+  compose_cmd stop proxy gateway backend shr-hapi fhir.openelis.org oe.openelis.org >/dev/null 2>&1 || true
+  compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+    db elasticsearch shr-db db.openelis.org certs
+  compose_cmd create ${build_args[@]+"${build_args[@]}"} backend >/dev/null
+
+  echo "==> Restoring pre-baked multi-store baseline"
+  python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox restore
+
+  echo "==> Starting clinical sandbox on restored baseline"
+  OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
+
+  echo "==> Verifying restored baseline across all 3 stores (0 re-embedding)"
+  python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox verify
+  compose_cmd ps
+  echo ""
+  print_endpoints
+}
 
 sync_openelis_docker() {
   if [[ ! -d "${OPENELIS_DOCKER_DIR}/.git" && ! -f "${OPENELIS_DOCKER_DIR}/.git" ]]; then
@@ -188,8 +238,16 @@ EOF
 
 case "${CMD}" in
   up)
+    if [[ ! -f "${STATE_DIR}/corpus-provenance.json" \
+       && "${SANDBOX_EMPTY:-0}" != "1" \
+       && ( -n "${BASELINE:-}" || -n "${SANDBOX_BASELINE:-}" || -f "${SANDBOX_PIN_FILE}" ) ]]; then
+      run_sandbox_reset
+      exit 0
+    fi
+
     sync_openelis_docker
     ensure_sandbox_env
+    ensure_openmrs_modules
     compose_cmd config --quiet
 
     build_args=()
@@ -200,11 +258,174 @@ case "${CMD}" in
       fi
     fi
 
+    if [[ -f "${STATE_DIR}/corpus-provenance.json" ]]; then
+      export OMRS_CONFIG_CREATE_TABLES=false
+    fi
+
     echo "==> Starting clinical sandbox (wait timeout: ${WAIT_TIMEOUT_SECONDS}s)"
     compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
     compose_cmd ps
     echo ""
     print_endpoints
+    ;;
+  reset)
+    run_sandbox_reset
+    ;;
+  bake)
+    if [[ ! -f "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" ]]; then
+      echo "ERROR: full corpus missing ${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" >&2
+      exit 1
+    fi
+    if [[ ! -f "${SANDBOX_BASE_OPENMRS_DUMP}" ]]; then
+      echo "ERROR: base OpenMRS SQL dump missing at ${SANDBOX_BASE_OPENMRS_DUMP}" >&2
+      echo "Set SANDBOX_BASE_OPENMRS_DUMP=/path/to/openmrs.sql.gz" >&2
+      exit 1
+    fi
+
+    sync_openelis_docker
+    ensure_sandbox_env
+    ensure_openmrs_modules
+    compose_cmd config --quiet
+
+    echo "==> Resetting sandbox volumes for clean baseline bake"
+    compose_cmd down --volumes --remove-orphans >/dev/null 2>&1 || true
+
+    build_args=()
+    if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
+      if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
+        && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
+        build_args+=(--no-build)
+      fi
+    fi
+
+    echo "==> Starting data and cert containers"
+    compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+      db elasticsearch shr-db db.openelis.org certs
+
+    echo "==> Loading base OpenMRS dictionary + full 5,404-patient overlay"
+    # shellcheck disable=SC2016
+    gunzip -c "${SANDBOX_BASE_OPENMRS_DUMP}" | compose_cmd exec -T db sh -c \
+      'mariadb --user=root --password="$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "${MYSQL_DATABASE:-openmrs}"'
+    # shellcheck disable=SC2016
+    compose_cmd exec -T db sh -c \
+      'mariadb --user=root --password="$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "${MYSQL_DATABASE:-openmrs}"' \
+      < "${SANDBOX_CORPUS_FULL_DIR}/openmrs-sandbox.sql"
+    # shellcheck disable=SC2016
+    compose_cmd exec -T db sh -c \
+      'mariadb --user=root --password="$MYSQL_ROOT_PASSWORD" "${MYSQL_DATABASE:-openmrs}" -e "
+        DELETE FROM querystore_bootstrap_progress;
+        INSERT INTO global_property (property, property_value, uuid) VALUES
+          ('\''querystore.backend'\'', '\''elasticsearch'\'', UUID()),
+          ('\''querystore.bootstrap.autostart'\'', '\''true'\'', UUID()),
+          ('\''querystore.embedding.modelFilePath'\'', '\''chartsearchai/model.onnx'\'', UUID()),
+          ('\''querystore.embedding.vocabFilePath'\'', '\''chartsearchai/vocab.txt'\'', UUID())
+        ON DUPLICATE KEY UPDATE property_value=VALUES(property_value);"'
+
+    echo "==> Starting OpenELIS and Central SHR to migrate schemas and load corpus"
+    OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+      shr-hapi oe.openelis.org fhir.openelis.org
+    compose_cmd stop oe.openelis.org fhir.openelis.org >/dev/null
+
+    echo "==> Loading full 5,404-patient OpenELIS clinlims overlay"
+    compose_cmd exec -T -e "PGPASSWORD=${OE_DB_PASSWORD}" db.openelis.org \
+      psql --username clinlims --dbname clinlims --set=ON_ERROR_STOP=1 \
+      < "${SANDBOX_CORPUS_FULL_DIR}/openelis-sandbox.sql" >/dev/null
+
+    echo "==> Loading full 5,404-patient Central SHR NDJSON (workers=${SANDBOX_SHR_WORKERS:-8})"
+    python3 "${ROOT}/scripts/build-sandbox-corpus.py" load-shr \
+      --ndjson "${SANDBOX_CORPUS_FULL_DIR}/shr-transactions.ndjson" \
+      --shr-url "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir" \
+      --workers "${SANDBOX_SHR_WORKERS:-8}"
+    compose_cmd stop shr-hapi >/dev/null
+
+    echo "==> Starting OpenMRS backend to run QueryStore ONNX embedding & Lucene indexing"
+    OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+      backend frontend gateway proxy
+
+    OPENMRS_BASE="http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs"
+    OMRS_USER="${CHARTSEARCH_ADMIN_USER:-admin}"
+    OMRS_PASS="${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"
+
+    echo "==> Provisioning eval-* accounts and configuring ChartSearchAI/QueryStore"
+    CHARTSEARCH_BASE_URL="${OPENMRS_BASE}" \
+    CHARTSEARCH_ADMIN_USER="${OMRS_USER}" \
+    CHARTSEARCH_ADMIN_PASSWORD="${OMRS_PASS}" \
+      python3 "${ROOT}/scripts/provision-evaluation-users.py"
+    CHARTSEARCH_BASE_URL="${OPENMRS_BASE}" \
+    CHARTSEARCH_ADMIN_USER="${OMRS_USER}" \
+    CHARTSEARCH_ADMIN_PASSWORD="${OMRS_PASS}" \
+      "${ROOT}/scripts/querystore-configure.sh"
+
+    echo "==> Triggering OpenMRS Lucene searchindexupdate"
+    curl -fsS -u "${OMRS_USER}:${OMRS_PASS}" -X POST "${OPENMRS_BASE}/ws/rest/v1/searchindexupdate" >/dev/null
+
+    echo "==> Waiting for full QueryStore ONNX index completion and drift check"
+    OPENMRS_BASE="${OPENMRS_BASE}" OMRS_USER="${OMRS_USER}" OMRS_PASS="${OMRS_PASS}" \
+      python3 - <<'PY'
+import base64, json, os, sys, time, urllib.request
+base = os.environ["OPENMRS_BASE"]
+auth = "Basic " + base64.b64encode(f"{os.environ['OMRS_USER']}:{os.environ['OMRS_PASS']}".encode()).decode()
+def get_json(path):
+    req = urllib.request.Request(f"{base}/ws/rest/v1/{path}", headers={"Authorization": auth})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode())
+deadline = time.monotonic() + 14400
+attempt = 0
+while time.monotonic() < deadline:
+    attempt += 1
+    try:
+        st = get_json("querystore/indexingstatus")
+    except Exception as exc:
+        print(f"  [{attempt}] indexingstatus error: {exc}", flush=True)
+        time.sleep(15)
+        continue
+    rows = st.get("types") or []
+    failed = [row for row in rows if row.get("status") == "FAILED"]
+    if failed:
+        for row in failed:
+            print(f"ERROR: {row.get('resourceType')} FAILED: {row.get('failureMessage')}", file=sys.stderr)
+        raise SystemExit(1)
+    if st.get("complete") is True:
+        print("  QueryStore indexing complete!", flush=True)
+        break
+    if attempt == 1 or attempt % 4 == 0:
+        summary = ", ".join(f"{r.get('resourceType')}:{r.get('status')}({r.get('indexedCount', 0)})" for r in rows)
+        print(f"  [{attempt}] {summary}", flush=True)
+    time.sleep(15)
+else:
+    raise SystemExit("ERROR: QueryStore indexing timed out after 4 hours")
+PY
+
+    drift_report="$(mktemp)"
+    if curl -fsS --max-time 60 -u "${OMRS_USER}:${OMRS_PASS}" "${OPENMRS_BASE}/ws/rest/v1/querystore/drift" \
+        | python3 "${ROOT}/scripts/check-querystore-drift.py" > "${drift_report}"; then
+      cat "${drift_report}"
+    else
+      cat "${drift_report}" >&2 || true
+      rm -f "${drift_report}"
+      exit 1
+    fi
+    rm -f "${drift_report}"
+
+    echo "==> Starting SHR briefly for export counts and exporting sandbox-baseline:local"
+    compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" shr-hapi
+    python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox export \
+      --output "${SANDBOX_EXPORT_DIR}" \
+      --launchpad "${SANDBOX_CORPUS_FULL_DIR}/sandbox.html" \
+      --corpus-manifest "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" \
+      --leave-stopped
+    ;;
+  baseline-export)
+    ensure_sandbox_env
+    python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox export \
+      --output "${SANDBOX_EXPORT_DIR}" \
+      --launchpad "${SANDBOX_CORPUS_FULL_DIR}/sandbox.html" \
+      --corpus-manifest "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json"
+    ;;
+  baseline-publish)
+    python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox publish \
+      --output "${SANDBOX_EXPORT_DIR}" \
+      ${NAME:+--name "${NAME}"}
     ;;
   down)
     if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
