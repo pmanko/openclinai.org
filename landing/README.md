@@ -25,6 +25,7 @@ contribution resources rather than expanding the homepage.
 | `/projects/` | Applied Projects & Clinical Collaborations catalog (WA Health Summary, WHO SMART Guidelines L2→L3) |
 | `/wahs/`, `/wahs/llm-strategy/`, `/wahs/walkthrough/` | WA Health Summary project overview, plain-language AI strategy overview for the whole team, and Explorer sandbox walkthrough (`wahs.openclinai.org` redirects 308 to `/wahs/*`) |
 | `/wahs/architecture/` | Engine reference for developers: service flow, worked example, session and scope layers, wire contract, build record, and engine internals (`#engine-internals`). The strategy page keeps compatibility anchors for old `#pilot-architecture`, `#worked-query-example`, `#session-and-scope-model`, `#wire-contract-details`, `#action-plan`, `#engine-internals`, and `#clinical-entity-graph-details` links. Both pages share `/wahs/strategy.css` and `/wahs/toc.js` |
+| `/architecture/`, `/architecture/standards/`, `/architecture/sandbox/` | Platform architecture overview, MedLog/FHIR/SMART standards mapping, and the 5,404-patient integrated clinical sandbox & dataset guide (compiled from `site-src/architecture/`) |
 | `/docs/openmrs-upstream/` | Dated OpenMRS upstream pull-request stacks and review evidence |
 
 Product-native documentation owns application contracts. The native OpenELIS

@@ -6,7 +6,7 @@ subnav_active: "overview"
 kicker: "Platform Architecture · Overview"
 h1: "How OpenClinAI fits together"
 lead: "OpenClinAI prepares clinical records and checks claims in plain code around open-weight language model calls. Clinical applications enforce user access, stateless engines run context assembly and verification, and an external harness grades captured runs offline."
-meta_line: "Next: [Standards & Auditability →](/architecture/standards/index.html) · Live benchmarks: [Evaluation Reports ↗](https://reports.openclinai.org/)"
+meta_line: "Next: [Standards & Auditability →](/architecture/standards/index.html) · Sandbox: [Clinical Sandbox & Datasets →](/architecture/sandbox/index.html) · Live benchmarks: [Evaluation Reports ↗](https://reports.openclinai.org/)"
 breadcrumbs:
   - "Architecture"
 toc_more: "Wire & audit contracts: [Standards & Auditability →](/architecture/standards/index.html)"

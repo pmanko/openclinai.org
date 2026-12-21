@@ -40,6 +40,6 @@ def test_architecture_tables_have_accessible_scroll_regions_and_header_scopes():
         assert '<svg class="audit-arch-svg"' in rendered
         assert '<th scope="col">' in rendered
         assert '<th scope="row">' in rendered
-        # Subnav lists only the two /architecture/* sibling pages
+        # Subnav lists only the /architecture/* sibling pages
         assert '<a href="/med-agent-hub/index.html">Med Agent Hub</a>\n      </nav>' not in rendered
 

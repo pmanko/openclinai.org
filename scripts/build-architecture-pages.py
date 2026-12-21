@@ -16,11 +16,13 @@ LANDING_DIR = ROOT / "landing"
 PAGE_TARGETS: tuple[tuple[str, str], ...] = (
     ("index.md", "architecture/index.html"),
     ("standards.md", "architecture/standards/index.html"),
+    ("sandbox.md", "architecture/sandbox/index.html"),
 )
 
 SUBNAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("overview", "Overview", "/architecture/index.html"),
     ("standards", "Standards & Auditability", "/architecture/standards/index.html"),
+    ("sandbox", "Clinical Sandbox & Datasets", "/architecture/sandbox/index.html"),
 )
 
 
