@@ -675,7 +675,7 @@ services:
       PORT: "4000"
       HOST: "0.0.0.0"
       ORIGIN: "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}"
-      VITE_INSTANCE_ID: "ClinicalSandboxIPS"
+      VITE_INSTANCE_ID: "WAHealthSummary"
       VITE_APP_VERSION_STRING: "clinical-sandbox"
       VITE_INTERMEDIATE_FHIR_SERVER_BASE: "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir"
       VITE_SYSTEM_URL: "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}"
@@ -690,8 +690,8 @@ services:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
-      retries: 15
-      start_period: 10s
+      retries: 20
+      start_period: 180s
 
 secrets:
   openelis_common_properties:

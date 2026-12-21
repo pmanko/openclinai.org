@@ -99,10 +99,26 @@ def check_ips_profile(
     root_status, _, _ = _http_get(f"{ips_base}/")
     assert root_status == 200, f"WAHS IPS / returned {root_status}"
 
-    env_status, _, env_js = _http_get(f"{ips_base}/window.env.js")
-    assert env_status == 200, f"WAHS IPS /window.env.js returned {env_status}"
-    expected_fhir = f'VITE_INTERMEDIATE_FHIR_SERVER_BASE: "{shr_base}"'
-    assert expected_fhir in env_js, f"Expected {expected_fhir!r} in window.env.js; got {env_js!r}"
+    env_source = ""
+    try:
+        env_status, _, env_js = _http_get(f"{ips_base}/window.env.js")
+        expected_fhir = f'VITE_INTERMEDIATE_FHIR_SERVER_BASE: "{shr_base}"'
+        if env_status == 200 and expected_fhir in env_js:
+            env_source = "window.env.js"
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+    if not env_source:
+        grep_res = subprocess.run(
+            [*compose, "exec", "-T", "wahs-ips", "grep", "-r", "-l", shr_base, "/opt/app/build/client"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert grep_res.returncode == 0 and grep_res.stdout.strip(), (
+            f"Expected {shr_base!r} baked into /opt/app/build/client (prod-dynamic build); got rc={grep_res.returncode}"
+        )
+        env_source = "vite_build_inline"
 
     viewer_status, _, _ = _http_get(f"{ips_base}/ips")
     assert viewer_status == 200, f"WAHS IPS /ips returned {viewer_status}"
@@ -149,8 +165,8 @@ def check_ips_profile(
 
     return {
         "root_status": root_status,
-        "window_env_status": env_status,
-        "window_env_fhir_base": shr_base,
+        "fhir_base_source": env_source,
+        "fhir_base": shr_base,
         "ips_route_status": viewer_status,
         "summary_status": summary_status,
         "summary_entry_count": len(entries),
@@ -259,11 +275,16 @@ def check_analytics_profile(
         views.append(parts[1] if len(parts) > 1 else parts[0])
     assert "patient_flat" in views, f"Expected patient_flat in Spark views: {views}"
 
-    count_lines = _beeline_query(compose, "SELECT count(*) FROM openelis.patient_flat;")
+    count_lines = _beeline_query(
+        compose,
+        "SELECT count(*), count(DISTINCT id) FROM openelis.patient_flat;",
+    )
     assert len(count_lines) >= 2, f"Unexpected Spark count output: {count_lines}"
-    patient_count = int(count_lines[1].strip())
+    row_parts = count_lines[1].split("\t")
+    patient_flat_rows = int(row_parts[0].strip())
+    patient_count = int(row_parts[1].strip())
     assert patient_count == expected_patient_count, (
-        f"Expected {expected_patient_count} rows in openelis.patient_flat, got {patient_count}"
+        f"Expected {expected_patient_count} distinct patient IDs in openelis.patient_flat, got {patient_count}"
     )
 
     # 3. Superset + Catalyst Gateway + Catalyst UI
@@ -280,6 +301,11 @@ def check_analytics_profile(
     gw_health_status, _, gw_health_raw = _http_get(f"{gw_base}/health")
     assert gw_health_status == 200, f"Catalyst Gateway /health returned {gw_health_status}"
     gw_health = json.loads(gw_health_raw)
+    gw_checks = gw_health.get("checks") or {}
+    for required_check in ("catalyst", "hub", "analytics", "execution"):
+        assert (gw_checks.get(required_check) or {}).get("ready") is True, (
+            f"Catalyst Gateway check {required_check!r} not ready: {gw_checks}"
+        )
 
     gw_opts_status, _, gw_opts_raw = _http_get(f"{gw_base}/v1/catalyst/query-options")
     assert gw_opts_status == 200, f"Catalyst Gateway /v1/catalyst/query-options returned {gw_opts_status}"
@@ -302,7 +328,8 @@ def check_analytics_profile(
         },
         "spark": {
             "views": sorted(views),
-            "patient_flat_count": patient_count,
+            "patient_flat_rows": patient_flat_rows,
+            "distinct_patient_count": patient_count,
         },
         "superset": {
             "health_status": superset_status,

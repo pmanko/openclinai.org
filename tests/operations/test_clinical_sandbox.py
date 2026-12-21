@@ -212,6 +212,7 @@ def test_opt_in_profiles_wire_shr_cors_and_smoke_compiles():
 
     ips = SERVICES["wahs-ips"]
     assert "healthcheck" in ips
+    assert ips["environment"]["VITE_INSTANCE_ID"] == "WAHealthSummary"
     assert ips["environment"]["VITE_INTERMEDIATE_FHIR_SERVER_BASE"] == "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir"
     assert ips["environment"]["VITE_VIEWER_BASE"] == "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}/ips#"
 
