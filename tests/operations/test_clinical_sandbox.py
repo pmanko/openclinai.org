@@ -176,6 +176,10 @@ def test_hub_service_wires_querystore_shr_and_medlog_endpoints_without_default_s
     assert env["MEDLOG_ENDPOINT"] == "${MEDLOG_ENDPOINT:-http://host.docker.internal:15000}"
     assert env["QUERYSTORE_PASSWORD"] == "${QUERYSTORE_PASSWORD:-}"
     assert env["MEDLOG_API_KEY"] == "${MEDLOG_API_KEY:-}"
+    shr_env = SERVICES["shr-hapi"]["environment"]
+    assert shr_env["hapi.fhir.cr.enabled"] == "true"
+    assert shr_env["hapi.fhir.cr.cql.data.search_parameter_mode"] == "AUTO"
+    assert shr_env["hapi.fhir.cr.cql.data.profile_mode"] == "OFF"
 
 
 def test_who_smart_hiv_cql_bundle_contains_library_and_plan_definition():
@@ -194,4 +198,5 @@ def test_who_smart_hiv_cql_bundle_contains_library_and_plan_definition():
     assert "HasUnsuppressedViralLoad" in cql_text
     assert "HasLowLevelViremia" in cql_text
     assert "HasPendingLabTask" in cql_text
-    assert by_type["PlanDefinition"]["library"] == [by_type["Library"]["url"]]
+    expected_canonical = f"{by_type['Library']['url']}|{by_type['Library']['version']}"
+    assert by_type["PlanDefinition"]["library"] == [expected_canonical]

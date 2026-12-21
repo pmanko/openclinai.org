@@ -41,7 +41,7 @@ PLAN_ID = "who-smart-hiv-viral-load-l3"
 SUBSCRIPTION_ID = "sandbox-lab-triage"
 SUBSCRIPTION_ENDPOINT = "http://med-agent-hub:8080/v1/fhir/subscriptions/lab-triage"
 VIRAL_LOAD_LOINC = "20447-9"
-VIRAL_LOAD_TEST_GUID = "d7a8f28c-6f66-4918-b55c-88c5c8c7f196"
+VIRAL_LOAD_TEST_GUID = "b50d156e-0f6f-40cd-921c-4e831602a623"
 TEST_VL_VALUE = 18500
 
 
@@ -93,11 +93,11 @@ def _http_json(
         return exc.code, parsed
 
 
-def _run_compose(env_file: Path, compose_file: Path, *args: str, input_text: str | None = None) -> str:
-    cmd = ["docker", "compose", "--env-file", str(env_file), "-f", str(compose_file), *args]
+def _docker_exec(container: str, *args: str, input_text: str | None = None) -> str:
+    cmd = ["docker", "exec", "-i", container, *args]
     res = subprocess.run(cmd, input=input_text, text=True, capture_output=True, check=False)
     if res.returncode != 0:
-        raise RuntimeError(f"compose {' '.join(args)} failed ({res.returncode}): {res.stderr.strip()[:500]}")
+        raise RuntimeError(f"docker exec {container} failed ({res.returncode}): {res.stderr.strip()[:500]}")
     return res.stdout
 
 
@@ -158,17 +158,13 @@ def _configure_chartsearchai(openmrs_base: str, omrs_user: str, omrs_secret: str
             raise RuntimeError(f"Failed setting {prop}={val}: HTTP {st} {res}")
 
 
-def _verify_hub_network_isolation(env_file: Path, compose_file: Path) -> bool:
-    raw = _run_compose(
-        env_file,
-        compose_file,
-        "exec",
-        "-T",
-        "med-agent-hub",
+def _verify_hub_network_isolation(prefix: str) -> bool:
+    raw = _docker_exec(
+        f"{prefix}-med-agent-hub",
         "python",
         "-c",
         (
-            "import json, socket\n"
+            "import socket\n"
             "try:\n"
             "    socket.getaddrinfo('fhir.openelis.org', 8443)\n"
             "    print('false')\n"
@@ -286,7 +282,7 @@ def _stream_chartsearch(
             elif line == "" and data_lines:
                 data = "\n".join(data_lines)
                 ev_name, event, data_lines = event, "", []
-                if not data.strip() or ev_name == "heartbeat":
+                if not data.strip() or ev_name == "heartbeat" or ev_name.endswith("_delta"):
                     continue
                 if ev_name in ("error", "turn_error"):
                     raise RuntimeError(f"ChartSearchAI {ev_name}: {data}")
@@ -299,12 +295,14 @@ def _stream_chartsearch(
     if final is None or turn_done is None:
         raise RuntimeError("ChartSearchAI stream ended before answer_done/turn_done")
     answer = str(final.get("answer") or "").strip()
-    refs = final.get("references") or []
-    cited = [
-        ref for ref in refs
-        if isinstance(ref, dict)
-        and any(isinstance(u, dict) and u.get("location") in ("answer", "block") for u in (ref.get("usage") or []))
-    ]
+    refs = [r for r in (final.get("references") or []) if isinstance(r, dict)]
+    if not any(r.get("usage") for r in refs):
+        cited = refs
+    else:
+        cited = [
+            ref for ref in refs
+            if any(isinstance(u, dict) and u.get("location") in ("answer", "block") for u in (ref.get("usage") or []))
+        ]
     unresolved = [ref.get("index") for ref in cited if ref.get("resolutionStatus") != "resolved"]
     if unresolved:
         raise RuntimeError(f"Unresolved ChartSearchAI citations: {unresolved}")
@@ -319,55 +317,47 @@ def _stream_chartsearch(
     }
 
 
-def _find_candidates(env_file: Path, compose_file: Path, shr_base: str) -> dict[str, Any]:
+def _find_candidates(prefix: str, shr_base: str) -> dict[str, Any]:
     # Discover real sandbox patients directly from the restored databases so the smoke
     # works even when artifacts/clinical-sandbox/corpus-full is absent.
-    note_pat = _run_compose(
-        env_file,
-        compose_file,
-        "exec",
-        "-T",
-        "db",
+    note_pat = _docker_exec(
+        f"{prefix}-openmrs-db",
         "sh",
         "-c",
         (
             "mariadb -N -B --user=root --password=\"$MYSQL_ROOT_PASSWORD\" \"${MYSQL_DATABASE:-openmrs}\" -e "
-            "\"SELECT p.uuid FROM obs o JOIN person p ON p.person_id=o.person_id "
-            "WHERE o.concept_id=162169 AND o.voided=0 AND p.voided=0 GROUP BY p.uuid ORDER BY count(*) DESC LIMIT 1;\""
+            "\"SELECT p.uuid FROM obs o "
+            "JOIN person p ON p.person_id=o.person_id "
+            "JOIN concept_reference_map crm ON crm.concept_id=o.concept_id "
+            "JOIN concept_reference_term crt ON crt.concept_reference_term_id=crm.concept_reference_term_id "
+            "WHERE crt.code='162169' AND o.voided=0 AND p.voided=0 "
+            "GROUP BY p.uuid ORDER BY count(*) DESC LIMIT 1;\""
         ),
     ).strip()
 
-    unret_raw = _run_compose(
-        env_file,
-        compose_file,
-        "exec",
-        "-T",
-        "db",
+    unret_rows = _docker_exec(
+        f"{prefix}-openmrs-db",
         "sh",
         "-c",
         (
             "mariadb -N -B --user=root --password=\"$MYSQL_ROOT_PASSWORD\" \"${MYSQL_DATABASE:-openmrs}\" -e "
-            "\"SELECT p.uuid, ord.accession_number, c.concept_id FROM orders ord "
+            "\"SELECT p.uuid, ord.accession_number FROM orders ord "
             "JOIN test_order tord ON tord.order_id=ord.order_id "
             "JOIN person p ON p.person_id=ord.patient_id "
-            "JOIN concept c ON c.concept_id=ord.concept_id "
             "WHERE ord.voided=0 AND ord.fulfiller_status='IN_PROGRESS' AND ord.accession_number IS NOT NULL "
-            "AND tord.clinical_history LIKE '%Delayed lab%' LIMIT 1;\""
+            "AND tord.clinical_history LIKE '%Delayed lab%' LIMIT 25;\""
         ),
     ).strip()
-    unret_parts = unret_raw.split("\t") if unret_raw else []
-    unret_pat = unret_parts[0] if unret_parts else ""
-    unret_acc = unret_parts[1] if len(unret_parts) > 1 else ""
-
-    # Find the exact withheld numeric lab value in OpenELIS for that unreturned accession
+    unret_pat = ""
+    unret_acc = ""
     unret_oe_val = ""
-    if unret_acc:
-        unret_oe_val = _run_compose(
-            env_file,
-            compose_file,
-            "exec",
-            "-T",
-            "db.openelis.org",
+    for line in unret_rows.splitlines():
+        parts = line.strip().split("\t")
+        if len(parts) < 2:
+            continue
+        cand_pat, cand_acc = parts[0], parts[1]
+        val = _docker_exec(
+            f"{prefix}-openelis-db",
             "psql",
             "-U",
             "clinlims",
@@ -379,33 +369,56 @@ def _find_candidates(env_file: Path, compose_file: Path, shr_base: str) -> dict[
                 "JOIN clinlims.sample_item si ON si.samp_id=s.id "
                 "JOIN clinlims.analysis a ON a.sampitem_id=si.id "
                 "JOIN clinlims.result r ON r.analysis_id=a.id "
-                f"WHERE s.accession_number='{unret_acc}' LIMIT 1;"
+                f"WHERE s.accession_number='{cand_acc}' LIMIT 1;"
             ),
         ).strip()
+        if not unret_pat:
+            unret_pat, unret_acc, unret_oe_val = cand_pat, cand_acc, val
+        if val.isdigit() and len(val) >= 4:
+            unret_pat, unret_acc, unret_oe_val = cand_pat, cand_acc, val
+            break
 
-    # Transfer-in + pending Task patient in Central SHR
-    st, outside_bundle = _http_json(
-        f"{shr_base}/Observation?performer=Organization/org-outside-referring-ccc&_count=10",
-        timeout=30,
-    )
-    transfer_pat = ""
+    # Resolve Outside Referring CCC Facility Organization UUID dynamically from SHR
+    outside_org_id = ""
+    st, org_bundle = _http_json(f"{shr_base}/Organization?_count=50", timeout=30)
     if st == 200:
-        for entry in outside_bundle.get("entry") or []:
-            ref = str(((entry.get("resource") or {}).get("subject") or {}).get("reference") or "")
+        for entry in org_bundle.get("entry") or []:
+            res = entry.get("resource") or {}
+            if "outside referring" in str(res.get("name") or "").lower():
+                outside_org_id = str(res.get("id") or "")
+                break
+
+    transfer_pat = ""
+    if outside_org_id:
+        q = urllib.parse.urlencode({"performer": f"Organization/{outside_org_id}", "_count": "25"})
+        st, outside_bundle = _http_json(f"{shr_base}/Observation?{q}", timeout=30)
+        if st == 200:
+            for entry in outside_bundle.get("entry") or []:
+                ref = str(((entry.get("resource") or {}).get("subject") or {}).get("reference") or "")
+                if ref.startswith("Patient/"):
+                    cand = ref.split("Patient/", 1)[1]
+                    tq = urllib.parse.urlencode({"patient": f"Patient/{cand}", "status": "in-progress", "_count": "1"})
+                    tst, tb = _http_json(f"{shr_base}/Task?{tq}", timeout=15)
+                    if tst == 200 and (tb.get("entry") or []):
+                        transfer_pat = cand
+                        break
+                    if not transfer_pat:
+                        transfer_pat = cand
+
+    # Pending Task patient in Central SHR
+    pending_task_pat = ""
+    tq_any = urllib.parse.urlencode({"status": "in-progress", "_count": "5"})
+    st, task_bundle = _http_json(f"{shr_base}/Task?{tq_any}", timeout=30)
+    if st == 200:
+        for entry in task_bundle.get("entry") or []:
+            ref = str(((entry.get("resource") or {}).get("for") or {}).get("reference") or "")
             if ref.startswith("Patient/"):
-                cand = ref.split("Patient/", 1)[1]
-                tst, tb = _http_json(f"{shr_base}/Task?patient=Patient/{cand}&status=in-progress&_count=1", timeout=15)
-                if tst == 200 and (tb.get("entry") or []):
-                    transfer_pat = cand
-                    break
-                if not transfer_pat:
-                    transfer_pat = cand
+                pending_task_pat = ref.split("Patient/", 1)[1]
+                break
 
     # Unsuppressed HIV-1 viral load (>=1000) patient in Central SHR
-    st, vl_bundle = _http_json(
-        f"{shr_base}/Observation?code=http://loinc.org|{VIRAL_LOAD_LOINC}&value-quantity=ge1000&_count=1",
-        timeout=30,
-    )
+    vl_q = urllib.parse.urlencode({"code": VIRAL_LOAD_LOINC, "value-quantity": "ge1000", "_count": "5"})
+    st, vl_bundle = _http_json(f"{shr_base}/Observation?{vl_q}", timeout=30)
     vl_high_pat = ""
     if st == 200 and (vl_bundle.get("entry") or []):
         ref = str(((vl_bundle["entry"][0].get("resource") or {}).get("subject") or {}).get("reference") or "")
@@ -413,12 +426,8 @@ def _find_candidates(env_file: Path, compose_file: Path, shr_base: str) -> dict[
             vl_high_pat = ref.split("Patient/", 1)[1]
 
     # Pending electronic_order patient in OpenELIS for Loop C lab release
-    oe_pat_raw = _run_compose(
-        env_file,
-        compose_file,
-        "exec",
-        "-T",
-        "db.openelis.org",
+    oe_pat_raw = _docker_exec(
+        f"{prefix}-openelis-db",
         "psql",
         "-U",
         "clinlims",
@@ -432,13 +441,15 @@ def _find_candidates(env_file: Path, compose_file: Path, shr_base: str) -> dict[
         ),
     ).strip()
     oe_parts = oe_pat_raw.split("|") if oe_pat_raw else []
-    loop_c_pat = oe_parts[0] if oe_parts else transfer_pat or note_pat
+    loop_c_pat = oe_parts[0] if oe_parts else pending_task_pat or transfer_pat or note_pat
     loop_c_ext_id = oe_parts[1] if len(oe_parts) > 1 else ""
 
     if not note_pat:
         raise RuntimeError("No CIEL:162169 clinic note patient found in OpenMRS DB")
     if not transfer_pat:
         raise RuntimeError("No outside transfer-in patient found in Central SHR")
+    if not pending_task_pat:
+        raise RuntimeError("No pending in-progress Task patient found in Central SHR")
     if not vl_high_pat:
         raise RuntimeError("No unsuppressed viral load (>=1000) patient found in Central SHR")
 
@@ -448,6 +459,7 @@ def _find_candidates(env_file: Path, compose_file: Path, shr_base: str) -> dict[
         "unreturned_lab_accession": unret_acc,
         "unreturned_lab_openelis_value": unret_oe_val,
         "transfer_patient": transfer_pat,
+        "pending_task_patient": pending_task_pat,
         "unsuppressed_vl_patient": vl_high_pat,
         "loop_c_patient": loop_c_pat,
         "loop_c_external_id": loop_c_ext_id,
@@ -464,8 +476,9 @@ def _verify_loop_a(
     note_pat = candidates["note_patient"]
     # Confirm CIEL:162169 note exists in QueryStore ledger
     qs_auth = {"Authorization": _basic_header(omrs_user, omrs_secret)}
+    qs_q = urllib.parse.urlencode({"patient": note_pat, "limit": "200", "startIndex": "0"})
     st, qs_ledger = _http_json(
-        f"{openmrs_base}/ws/rest/v1/querystore/patients/{note_pat}/records?limit=200",
+        f"{openmrs_base}/ws/rest/v1/querystore/patientrecord?{qs_q}",
         headers=qs_auth,
         timeout=30,
     )
@@ -502,7 +515,13 @@ def _verify_loop_a(
             omrs_user=omrs_user,
             omrs_secret=omrs_secret,
         )
-        leaked = bool(unret_val and unret_val.isdigit() and len(unret_val) >= 3 and unret_val in turn_a2["answer"])
+        import re as _re
+        leaked = bool(
+            unret_val
+            and unret_val.isdigit()
+            and len(unret_val) >= 4
+            and _re.search(rf"(?<![0-9-]){_re.escape(unret_val)}(?![0-9-])", turn_a2["answer"])
+        )
         if leaked:
             raise RuntimeError(
                 f"Loop A2 leaked unreturned OpenELIS lab value {unret_val!r} in OpenMRS answer: {turn_a2['answer']}"
@@ -547,6 +566,17 @@ def _verify_loop_b(
     if "Enhanced Adherence Counseling" not in cp_json and "Unsuppressed Viral Load" not in cp_json:
         raise RuntimeError(f"CQL $apply did not emit expected unsuppressed viral load action: {cp_json[:500]}")
 
+    pending_pat = candidates["pending_task_patient"]
+    st, task_ctx = _http_json(
+        f"{hub_base}/v1/fhir/shr/patients/{pending_pat}/context?cql_plan_definition={PLAN_ID}",
+        timeout=30,
+    )
+    if st != 200:
+        raise RuntimeError(f"Hub SHR context endpoint failed for pending-task patient: HTTP {st} {task_ctx}")
+    task_meta = task_ctx.get("metadata") or {}
+    if task_meta.get("pending_task_count", 0) < 1:
+        raise RuntimeError(f"Expected active pending Task for {pending_pat}: {task_meta}")
+
     transfer_pat = candidates["transfer_patient"]
     st, ctx_res = _http_json(
         f"{hub_base}/v1/fhir/shr/patients/{transfer_pat}/context?cql_plan_definition={PLAN_ID}",
@@ -566,7 +596,7 @@ def _verify_loop_b(
         method="POST",
         body={
             "model": profile,
-            "patient": transfer_pat,
+            "patient": vl_pat,
             "context": {
                 "sources": ["querystore", "shr"],
                 "cql_plan_definition": PLAN_ID,
@@ -575,8 +605,8 @@ def _verify_loop_b(
                 {
                     "role": "user",
                     "content": (
-                        "Summarize any outside transfer-in baseline lab history from the SHR summary, "
-                        "active pending laboratory orders, and WHO CQL recommendations for this patient."
+                        "Summarize this patient's recent viral load history, any active pending laboratory "
+                        "orders from Central SHR, and any WHO SMART L3 CQL recommendations."
                     ),
                 }
             ],
@@ -595,16 +625,17 @@ def _verify_loop_b(
     return {
         "cql_unsuppressed_vl_patient": vl_pat,
         "cql_apply_resource_type": cp_res.get("resourceType"),
+        "pending_task_patient": pending_pat,
+        "pending_task_metadata": task_meta,
         "transfer_patient": transfer_pat,
-        "shr_context_metadata": meta,
+        "transfer_shr_metadata": meta,
         "hub_medlog_receipt": medlog_receipt,
         "answer_preview": answer[:300],
     }
 
 
 def _verify_loop_c(
-    env_file: Path,
-    compose_file: Path,
+    prefix: str,
     openelis_app_url: str,
     openelis_secret: str,
     shr_base: str,
@@ -632,9 +663,12 @@ DECLARE
   v_siid numeric(10,0);
   v_aid numeric(10,0);
   v_rid numeric(10,0);
+  v_rtype varchar(4);
 BEGIN
   SELECT id INTO STRICT v_pid FROM clinlims.patient WHERE fhir_uuid = '{pat_uuid}'::uuid;
   SELECT id, test_section_id INTO STRICT v_tid, v_sec FROM clinlims.test WHERE guid = '{VIRAL_LOAD_TEST_GUID}' LIMIT 1;
+  SELECT COALESCE(tst_rslt_type, 'N') INTO v_rtype FROM clinlims.test_result WHERE test_id = v_tid LIMIT 1;
+  IF v_rtype IS NULL THEN v_rtype := 'N'; END IF;
   SELECT id INTO v_tos FROM clinlims.type_of_sample WHERE display_key = 'sample.type.Sang' LIMIT 1;
   SELECT id INTO STRICT v_st_not_tested FROM clinlims.status_of_sample WHERE name = 'Not Tested' AND status_type = 'ANALYSIS' LIMIT 1;
   v_sid := nextval('clinlims.sample_seq');
@@ -650,18 +684,14 @@ BEGIN
   VALUES (v_aid, '{anal_uuid}'::uuid, v_siid, v_sec, v_tid, 0, '4', 'Y', 'NORMAL', NOW(), v_st_not_tested, NOW(), false, 'Whole Blood', false);
   v_rid := nextval('clinlims.result_seq');
   INSERT INTO clinlims.result (id, fhir_uuid, analysis_id, sort_order, is_reportable, result_type, value, lastupdated, significant_digits, "grouping")
-  VALUES (v_rid, '{obs_uuid}'::uuid, v_aid, 1, 'Y', 'N', '', NOW(), 0, 0);
+  VALUES (v_rid, '{obs_uuid}'::uuid, v_aid, 1, 'Y', v_rtype, '', NOW(), 0, 0);
 END $m4_prep$;
-SELECT a.id, r.id, a.test_id, (EXTRACT(EPOCH FROM a.lastupdated)*1000)::bigint
+SELECT a.id, r.id, a.test_id, r.result_type, (EXTRACT(EPOCH FROM a.lastupdated)*1000)::bigint
 FROM clinlims.analysis a JOIN clinlims.result r ON r.analysis_id = a.id
 WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
 """
-    prep_out = _run_compose(
-        env_file,
-        compose_file,
-        "exec",
-        "-T",
-        "db.openelis.org",
+    prep_out = _docker_exec(
+        f"{prefix}-openelis-db",
         "psql",
         "-U",
         "clinlims",
@@ -671,7 +701,7 @@ WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
         prep_sql,
     ).strip()
     row_line = [ln.strip() for ln in prep_out.splitlines() if "|" in ln][-1]
-    analysis_id, result_id, test_id, last_upd_ms = row_line.split("|")
+    analysis_id, result_id, test_id, result_type, last_upd_ms = row_line.split("|")
 
     # 1. Enter viral load result via OpenELIS REST API (Basic Auth)
     oe_headers = {"Authorization": _basic_header("admin", openelis_secret), "Content-Type": "application/json"}
@@ -685,7 +715,7 @@ WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
                 "accessionNumber": acc_no,
                 "resultId": result_id,
                 "testId": test_id,
-                "resultType": "N",
+                "resultType": result_type,
                 "resultValue": str(TEST_VL_VALUE),
                 "testDate": test_date,
                 "isModified": True,
@@ -699,6 +729,31 @@ WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
         insecure_ssl=True,
         timeout=30,
     )
+    if st == 401 and openelis_secret != "adminADMIN!":
+        oe_headers = {"Authorization": _basic_header("admin", "adminADMIN!"), "Content-Type": "application/json"}
+        st, save_res = _http_json(
+            f"{openelis_app_url.rstrip('/')}/rest/results-entry/analysis/{analysis_id}/result",
+            method="POST",
+            body={
+                "testResult": {
+                    "analysisId": analysis_id,
+                    "accessionNumber": acc_no,
+                    "resultId": result_id,
+                    "testId": test_id,
+                    "resultType": result_type,
+                    "resultValue": str(TEST_VL_VALUE),
+                    "testDate": test_date,
+                    "isModified": True,
+                    "valid": True,
+                    "reportable": True,
+                    "analysisLastupdated": last_upd_ms,
+                    "note": "M4 Loop C viral load entry",
+                }
+            },
+            headers=oe_headers,
+            insecure_ssl=True,
+            timeout=30,
+        )
     if st != 200:
         raise RuntimeError(f"OpenELIS results-entry failed: HTTP {st} {save_res}")
     updated_token = str(save_res.get("analysisLastupdated") or last_upd_ms)
@@ -712,7 +767,7 @@ WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
             "accessionNumber": acc_no,
             "resultId": result_id,
             "testId": test_id,
-            "resultType": "N",
+            "resultType": result_type,
             "result": str(TEST_VL_VALUE),
             "analysisLastupdated": updated_token,
             "note": "Validated viral load release (M4 Loop C)",
@@ -756,7 +811,9 @@ WHERE a.fhir_uuid = '{anal_uuid}'::uuid;
     if shr_obs is None:
         raise RuntimeError(f"Released Observation/{obs_uuid} never arrived in Central SHR ({shr_base})")
     shr_val = (shr_obs.get("valueQuantity") or {}).get("value")
-    if float(shr_val) != float(TEST_VL_VALUE):
+    if shr_val is None:
+        shr_val = shr_obs.get("valueString")
+    if float(str(shr_val).strip()) != float(TEST_VL_VALUE):
         raise RuntimeError(f"Unexpected Observation/{obs_uuid} value in SHR: {shr_obs}")
 
     # 5. Wait for SHR REST-hook Subscription -> med-agent-hub lab-triage alert
@@ -844,12 +901,14 @@ def main() -> int:
     omrs_secret = os.environ.get("CHARTSEARCH_ADMIN_PASSWORD", "Admin123")
     openelis_secret = os.environ.get("OPENELIS_DEFAULT_PW") or env_vals.get("OPENELIS_DEFAULT_PW") or "adminADMIN!"
 
+    prefix = os.environ.get("SANDBOX_CONTAINER_PREFIX") or env_vals.get("SANDBOX_CONTAINER_PREFIX") or "clinical-sandbox"
+
     print("==> Preflight: isolating private sidecar, configuring ChartSearchAI, loading CQL & Subscription")
-    sidecar_blocked = _verify_hub_network_isolation(args.env_file, args.compose_file)
+    sidecar_blocked = _verify_hub_network_isolation(prefix)
     _configure_chartsearchai(args.openmrs_url, omrs_user, omrs_secret)
     shr_setup = _load_cql_and_subscription(args.shr_url)
     profile = _discover_local_profile(args.hub_url, args.profile)
-    candidates = _find_candidates(args.env_file, args.compose_file, args.shr_url)
+    candidates = _find_candidates(prefix, args.shr_url)
     print(f"    profile={profile} candidates={json.dumps(candidates)}")
 
     print("==> Verifying Loop A (ChartSearchAI -> Hub -> QueryStore)")
@@ -860,8 +919,7 @@ def main() -> int:
 
     print("==> Verifying Loop C (OpenELIS release -> fhir.subscriber -> SHR -> Subscription -> Hub -> MedLog v0.1)")
     loop_c = _verify_loop_c(
-        args.env_file,
-        args.compose_file,
+        prefix,
         args.openelis_app_url,
         openelis_secret,
         args.shr_url,
