@@ -181,7 +181,7 @@ services:
     networks:
       - sandbox-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -257,7 +257,7 @@ services:
     networks:
       - openelis-internal
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-d", "clinlims", "-U", "clinlims"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-q", "-d", "clinlims", "-U", "clinlims"]
       timeout: 45s
       interval: 10s
       retries: 10
@@ -524,7 +524,7 @@ services:
     networks:
       - sandbox-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
       interval: 5s
       timeout: 5s
       retries: 30
