@@ -219,6 +219,14 @@ def to_mysql_dt(raw: str | None, fallback: str = "2025-01-01 09:00:00") -> str:
         return fallback
 
 
+MIN_AUDIT_DT = "1970-01-02 00:00:00"
+
+
+def safe_audit_dt(dt_str: str) -> str:
+    """Clamp administrative date_created >= Unix epoch so ES EXTERNAL_GTE versions stay positive."""
+    return MIN_AUDIT_DT if dt_str < MIN_AUDIT_DT else dt_str
+
+
 def to_pg_ts(raw: str | None, fallback: str = "2025-01-01 09:00:00") -> str:
     return to_mysql_dt(raw, fallback=fallback)
 
@@ -461,6 +469,10 @@ class OpenMRSConceptResolver:
         if other_rc is None:
             raise RuntimeError("Required OpenMRS fallback concept CIEL:5622 (Other) not found in dictionary")
         self.other_concept_id = other_rc.concept_id
+        yes_rc = self.resolve_ciel("1065")
+        no_rc = self.resolve_ciel("1066")
+        self.yes_concept_id = yes_rc.concept_id if yes_rc else None
+        self.no_concept_id = no_rc.concept_id if no_rc else None
 
     def resolve_ciel(self, code: str) -> ResolvedConcept | None:
         cleaned = str(code).strip()
@@ -959,7 +971,7 @@ def project_corpus(
         shr_ndjson_path.open("w", encoding="utf-8") as shr_fh,
     ):
         # OpenMRS header + scoped cleanup for only the projected patients
-        omrs_fh.write("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n")
+        omrs_fh.write("SET NAMES utf8mb4;\nSET autocommit=0;\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n")
         if projected_omrs_pids:
             for chunk_start in range(0, len(projected_omrs_pids), 500):
                 id_csv = ",".join(str(x) for x in projected_omrs_pids[chunk_start : chunk_start + 500])
@@ -1129,15 +1141,15 @@ def project_corpus(
                     fallback_enc_dt = start_dt
                 omrs_fh.write(
                     f"INSERT INTO visit (visit_id, patient_id, visit_type_id, date_started, date_stopped, location_id, creator, date_created, voided, uuid) "
-                    f"VALUES ({vid}, {omrs_pid}, 1, {sql_str(start_dt)}, {sql_str(end_dt)}, 5, 1, {sql_str(start_dt)}, 0, {sql_str(deterministic_uuid('Visit', enc_uuid))});\n"
+                    f"VALUES ({vid}, {omrs_pid}, 1, {sql_str(start_dt)}, {sql_str(end_dt)}, 5, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {sql_str(deterministic_uuid('Visit', enc_uuid))});\n"
                 )
                 omrs_fh.write(
                     f"INSERT INTO encounter (encounter_id, encounter_type, patient_id, location_id, encounter_datetime, creator, date_created, voided, visit_id, uuid) "
-                    f"VALUES ({eid}, 2, {omrs_pid}, 5, {sql_str(start_dt)}, 1, {sql_str(start_dt)}, 0, {vid}, {sql_str(enc_uuid)});\n"
+                    f"VALUES ({eid}, 2, {omrs_pid}, 5, {sql_str(start_dt)}, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {vid}, {sql_str(enc_uuid)});\n"
                 )
                 omrs_fh.write(
                     f"INSERT INTO encounter_provider (encounter_provider_id, encounter_id, provider_id, encounter_role_id, creator, date_created, voided, uuid) "
-                    f"VALUES ({epid}, {eid}, 1, 2, 1, {sql_str(start_dt)}, 0, {sql_str(deterministic_uuid('EncounterProvider', enc_uuid))});\n"
+                    f"VALUES ({epid}, {eid}, 1, 2, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {sql_str(deterministic_uuid('EncounterProvider', enc_uuid))});\n"
                 )
                 totals["encounters"] += 1
 
@@ -1216,7 +1228,7 @@ def project_corpus(
                         next_obs_id += 1
                         omrs_fh.write(
                             f"INSERT INTO obs (obs_id, person_id, concept_id, encounter_id, obs_datetime, location_id, value_text, creator, date_created, voided, uuid, status) "
-                            f"VALUES ({obs_id}, {omrs_pid}, {resolver.visit_note_concept_id}, {eid}, {sql_str(obs_dt)}, 5, {sql_str(note_text)}, 1, {sql_str(obs_dt)}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
+                            f"VALUES ({obs_id}, {omrs_pid}, {resolver.visit_note_concept_id}, {eid}, {sql_str(obs_dt)}, 5, {sql_str(note_text)}, 1, {sql_str(safe_audit_dt(obs_dt))}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
                         )
                         note_obs_uuids.append(new_uuid)
                         totals["notes"] += 1
@@ -1289,7 +1301,7 @@ def project_corpus(
                             ord_uuid = deterministic_uuid("UnreturnedOrder", new_uuid)
                             omrs_fh.write(
                                 f"INSERT INTO orders (order_id, order_type_id, concept_id, orderer, encounter_id, date_activated, creator, date_created, voided, patient_id, accession_number, uuid, urgency, order_number, order_action, care_setting, fulfiller_status) "
-                                f"VALUES ({ord_id}, 3, {cid}, 1, {eid}, {sql_str(obs_dt)}, 1, {sql_str(obs_dt)}, 0, {omrs_pid}, {sql_str(acc_no)}, {sql_str(ord_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1, 'IN_PROGRESS');\n"
+                                f"VALUES ({ord_id}, 3, {cid}, 1, {eid}, {sql_str(obs_dt)}, 1, {sql_str(safe_audit_dt(obs_dt))}, 0, {omrs_pid}, {sql_str(acc_no)}, {sql_str(ord_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1, 'IN_PROGRESS');\n"
                             )
                             omrs_fh.write(
                                 f"INSERT INTO test_order (order_id, clinical_history) VALUES ({ord_id}, {sql_str('Delayed lab result pending release in OpenELIS')});\n"
@@ -1320,7 +1332,7 @@ def project_corpus(
                                     val_text = sql_str(res_val)
                             omrs_fh.write(
                                 f"INSERT INTO obs (obs_id, person_id, concept_id, encounter_id, obs_datetime, location_id, accession_number, value_coded, value_numeric, value_text, creator, date_created, voided, uuid, status) "
-                                f"VALUES ({obs_id}, {omrs_pid}, {cid}, {eid}, {sql_str(obs_dt)}, 5, {sql_str(acc_no)}, {val_coded}, {val_num}, {val_text}, 1, {sql_str(obs_dt)}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
+                                f"VALUES ({obs_id}, {omrs_pid}, {cid}, {eid}, {sql_str(obs_dt)}, 5, {sql_str(acc_no)}, {val_coded}, {val_num}, {val_text}, 1, {sql_str(safe_audit_dt(obs_dt))}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
                             )
                             returned_lab_uuids.append(new_uuid)
                             totals["returned_labs"] += 1
@@ -1335,7 +1347,7 @@ def project_corpus(
                                 cuuid = deterministic_uuid("BPComponent", f"{new_uuid}:{idx}")
                                 omrs_fh.write(
                                     f"INSERT INTO obs (obs_id, person_id, concept_id, encounter_id, obs_datetime, location_id, value_numeric, creator, date_created, voided, uuid, status) "
-                                    f"VALUES ({obs_id}, {omrs_pid}, {rc.concept_id}, {eid}, {sql_str(obs_dt)}, 5, {sql_num(vq['value'])}, 1, {sql_str(obs_dt)}, 0, {sql_str(cuuid)}, 'FINAL');\n"
+                                    f"VALUES ({obs_id}, {omrs_pid}, {rc.concept_id}, {eid}, {sql_str(obs_dt)}, 5, {sql_num(vq['value'])}, 1, {sql_str(safe_audit_dt(obs_dt))}, 0, {sql_str(cuuid)}, 'FINAL');\n"
                                 )
                     else:
                         rc, _ = resolver.resolve(res.get("code"))
@@ -1356,13 +1368,20 @@ def project_corpus(
                                 val_coded = str(vrc.concept_id)
                             else:
                                 val_text = sql_str(vcc.get("text") or "")
+                        elif isinstance(res.get("valueBoolean"), bool):
+                            bval = res["valueBoolean"]
+                            bcid = resolver.yes_concept_id if bval else resolver.no_concept_id
+                            if bcid is not None:
+                                val_coded = str(bcid)
+                            else:
+                                val_text = sql_str("Yes" if bval else "No")
                         elif res.get("valueDateTime"):
                             val_dt = sql_str(to_mysql_dt(res.get("valueDateTime")))
                         elif res.get("valueString") is not None:
                             val_text = sql_str(res.get("valueString"))
                         omrs_fh.write(
                             f"INSERT INTO obs (obs_id, person_id, concept_id, encounter_id, obs_datetime, location_id, value_coded, value_numeric, value_datetime, value_text, creator, date_created, voided, uuid, status) "
-                            f"VALUES ({obs_id}, {omrs_pid}, {cid}, {eid}, {sql_str(obs_dt)}, 5, {val_coded}, {val_num}, {val_dt}, {val_text}, 1, {sql_str(obs_dt)}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
+                            f"VALUES ({obs_id}, {omrs_pid}, {cid}, {eid}, {sql_str(obs_dt)}, 5, {val_coded}, {val_num}, {val_dt}, {val_text}, 1, {sql_str(safe_audit_dt(obs_dt))}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
                         )
 
                 elif rt == "Condition":
@@ -1378,7 +1397,7 @@ def project_corpus(
                     next_cond_id += 1
                     omrs_fh.write(
                         f"INSERT INTO conditions (condition_id, condition_coded, condition_non_coded, clinical_status, onset_date, end_date, date_created, voided, uuid, creator, patient_id, encounter_id) "
-                        f"VALUES ({cond_pk}, {cid_val}, {non_coded}, {sql_str(status)}, {sql_str(onset)}, {sql_str(abatement)}, {sql_str(onset)}, 0, {sql_str(new_uuid)}, 1, {omrs_pid}, {eid});\n"
+                        f"VALUES ({cond_pk}, {cid_val}, {non_coded}, {sql_str(status)}, {sql_str(onset)}, {sql_str(abatement)}, {sql_str(safe_audit_dt(onset))}, 0, {sql_str(new_uuid)}, 1, {omrs_pid}, {eid});\n"
                     )
                     totals["conditions"] += 1
 
@@ -1394,7 +1413,7 @@ def project_corpus(
                     next_allergy_id += 1
                     omrs_fh.write(
                         f"INSERT INTO allergy (allergy_id, patient_id, coded_allergen, non_coded_allergen, allergen_type, creator, date_created, voided, uuid, encounter_id) "
-                        f"VALUES ({allergy_pk}, {omrs_pid}, {coded_allergen}, {non_coded}, {sql_str(atype)}, 1, {sql_str(recorded)}, 0, {sql_str(new_uuid)}, {eid});\n"
+                        f"VALUES ({allergy_pk}, {omrs_pid}, {coded_allergen}, {non_coded}, {sql_str(atype)}, 1, {sql_str(safe_audit_dt(recorded))}, 0, {sql_str(new_uuid)}, {eid});\n"
                     )
                     totals["allergies"] += 1
 
@@ -1413,7 +1432,7 @@ def project_corpus(
                         dosing = str(dosage[0]["text"])
                     omrs_fh.write(
                         f"INSERT INTO orders (order_id, order_type_id, concept_id, orderer, encounter_id, date_activated, creator, date_created, voided, patient_id, uuid, urgency, order_number, order_action, care_setting) "
-                        f"VALUES ({ord_id}, 2, {cid}, 1, {eid}, {sql_str(authored)}, 1, {sql_str(authored)}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1);\n"
+                        f"VALUES ({ord_id}, 2, {cid}, 1, {eid}, {sql_str(authored)}, 1, {sql_str(safe_audit_dt(authored))}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1);\n"
                     )
                     omrs_fh.write(
                         f"INSERT INTO drug_order (order_id, drug_inventory_id, dosing_instructions, drug_non_coded) "
@@ -1431,7 +1450,7 @@ def project_corpus(
                     next_order_id += 1
                     omrs_fh.write(
                         f"INSERT INTO orders (order_id, order_type_id, concept_id, orderer, encounter_id, date_activated, creator, date_created, voided, patient_id, uuid, urgency, order_number, order_action, care_setting, fulfiller_status) "
-                        f"VALUES ({ord_id}, 3, {cid}, 1, {eid}, {sql_str(authored)}, 1, {sql_str(authored)}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1, 'IN_PROGRESS');\n"
+                        f"VALUES ({ord_id}, 3, {cid}, 1, {eid}, {sql_str(authored)}, 1, {sql_str(safe_audit_dt(authored))}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1, 'IN_PROGRESS');\n"
                     )
                     omrs_fh.write(
                         f"INSERT INTO test_order (order_id, clinical_history) VALUES ({ord_id}, {sql_str(res.get('code', {}).get('text') or 'Ordered lab')});\n"
@@ -1535,7 +1554,7 @@ def project_corpus(
 
         omrs_fh.write(
             "\nDELETE FROM querystore_bootstrap_progress;\n"
-            "SET UNIQUE_CHECKS=1;\nSET FOREIGN_KEY_CHECKS=1;\n"
+            "COMMIT;\nSET autocommit=1;\nSET UNIQUE_CHECKS=1;\nSET FOREIGN_KEY_CHECKS=1;\n"
         )
         oe_fh.write("\nCOMMIT;\n")
 
@@ -1995,6 +2014,7 @@ def main(argv: list[str] | None = None) -> int:
     p_load_shr = sub.add_parser("load-shr", help="POST all transaction bundles in shr-transactions.ndjson to SHR.")
     p_load_shr.add_argument("--ndjson", type=Path, required=True)
     p_load_shr.add_argument("--shr-url", default="http://127.0.0.1:8090/fhir")
+    p_load_shr.add_argument("--workers", type=int, default=1, help="Parallel worker threads for patient bundles (line 1 runs first synchronously).")
 
     p_verify = sub.add_parser("verify-live", help="Verify cross-store projection invariants against running sandbox.")
     p_verify.add_argument("--corpus-dir", type=Path, required=True)
@@ -2033,18 +2053,57 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "load-shr":
-        count = 0
+        import concurrent.futures
+        import time
+
+        shr_url = args.shr_url.rstrip("/")
+        workers = max(1, int(args.workers))
+
+        def post_bundle(item: tuple[int, str]) -> int:
+            idx, raw_line = item
+            bundle = json.loads(raw_line)
+            last_err: Exception | None = None
+            for attempt in range(1, 4):
+                try:
+                    status, _ = _http_json(shr_url, method="POST", payload=bundle, timeout=180)
+                    if status not in (200, 201):
+                        raise RuntimeError(f"SHR transaction line {idx} failed with HTTP {status}")
+                    return idx
+                except Exception as exc:  # retry transient HTTP 5xx or connection resets
+                    last_err = exc
+                    if attempt == 3:
+                        break
+                    time.sleep(0.5 * (2 ** (attempt - 1)))
+            raise RuntimeError(f"SHR transaction line {idx} failed after 3 attempts: {last_err}") from last_err
+
+        lines: list[tuple[int, str]] = []
         with args.ndjson.open("r", encoding="utf-8") as fh:
             for idx, line in enumerate(fh, 1):
-                line = line.strip()
-                if not line:
-                    continue
-                bundle = json.loads(line)
-                status, _ = _http_json(args.shr_url.rstrip("/"), method="POST", payload=bundle, timeout=120)
-                if status not in (200, 201):
-                    raise RuntimeError(f"SHR transaction line {idx} failed with HTTP {status}")
-                count += 1
-        print(f"OK: loaded {count} transaction bundle(s) into {args.shr_url}")
+                stripped = line.strip()
+                if stripped:
+                    lines.append((idx, stripped))
+        if not lines:
+            print(f"OK: loaded 0 transaction bundle(s) into {args.shr_url}")
+            return 0
+
+        # Line 1 holds shared Organization/Practitioner resources; commit it first.
+        post_bundle(lines[0])
+        loaded = 1
+        total = len(lines)
+        remaining = lines[1:]
+        if workers == 1 or len(remaining) <= 1:
+            for item in remaining:
+                post_bundle(item)
+                loaded += 1
+                if loaded % 500 == 0 or loaded == total:
+                    print(f"  loaded {loaded}/{total} SHR transaction bundles", flush=True)
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                for _ in pool.map(post_bundle, remaining):
+                    loaded += 1
+                    if loaded % 500 == 0 or loaded == total:
+                        print(f"  loaded {loaded}/{total} SHR transaction bundles", flush=True)
+        print(f"OK: loaded {loaded} transaction bundle(s) into {args.shr_url}")
         return 0
 
     if args.command == "verify-live":
