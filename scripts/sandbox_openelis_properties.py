@@ -20,6 +20,7 @@ REMOTE_SOURCE_KEY = "org.openelisglobal.remote.source.uri"
 REMOTE_UPDATE_KEY = "org.openelisglobal.remote.source.updateStatus"
 SUBSCRIBER_KEY = "org.openelisglobal.fhir.subscriber"
 SUBSCRIBER_HTTP_KEY = "org.openelisglobal.fhir.subscriber.allowHTTP"
+SUBSCRIBER_BACKUP_INTERVAL_KEY = "org.openelisglobal.fhir.subscriber.backup.interval"
 
 
 def normalize_fhir_url(url: str) -> str:
@@ -64,6 +65,7 @@ def render_properties(source_text: str, shr_fhir_url: str = DEFAULT_SHR_FHIR_URL
         REMOTE_UPDATE_KEY: "true",
         SUBSCRIBER_KEY: shr_url,
         SUBSCRIBER_HTTP_KEY: "true",
+        SUBSCRIBER_BACKUP_INTERVAL_KEY: "1",
     }
     seen: set[str] = set()
     lines: list[str] = []
@@ -101,6 +103,7 @@ def verify_properties(rendered_text: str, shr_fhir_url: str = DEFAULT_SHR_FHIR_U
         REMOTE_UPDATE_KEY: "true",
         SUBSCRIBER_KEY: shr_url,
         SUBSCRIBER_HTTP_KEY: "true",
+        SUBSCRIBER_BACKUP_INTERVAL_KEY: "1",
     }
     for key, wanted in expected.items():
         actual = props.get(key)

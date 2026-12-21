@@ -36,7 +36,7 @@ WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
+Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|workflows-smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
 EOF
 }
 
@@ -75,7 +75,7 @@ while (( $# > 0 )); do
 done
 
 case "${CMD}" in
-  up|down|status|reset|smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
+  up|down|status|reset|smoke|workflows-smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
   *)
     usage
     exit 2
@@ -98,33 +98,37 @@ ensure_openmrs_modules() {
   fi
 }
 
+ensure_sandbox_images() {
+  if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! med_agent_hub_image_matches_pin; then
+    echo "==> Building med-agent-hub:dev at ${HUB_BUILD_REVISION}"
+    compose_cmd build med-agent-hub
+  fi
+  if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1; then
+    echo "==> Building OpenMRS backend image"
+    compose_cmd build backend
+  fi
+}
+
 run_sandbox_reset() {
-  local build_args=()
   sync_openelis_docker
   ensure_sandbox_env
   ensure_openmrs_modules
   compose_cmd config --quiet
 
   python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox check
-
-  if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
-    if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
-      && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
-      build_args+=(--no-build)
-    fi
-  fi
+  ensure_sandbox_images
 
   echo "==> Preparing data and cert services for clean multi-store restore"
   compose_cmd stop proxy gateway backend shr-hapi fhir.openelis.org oe.openelis.org >/dev/null 2>&1 || true
-  compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+  compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
     db elasticsearch shr-db db.openelis.org certs
-  OMRS_CONFIG_CREATE_TABLES=false compose_cmd create ${build_args[@]+"${build_args[@]}"} backend >/dev/null
+  OMRS_CONFIG_CREATE_TABLES=false compose_cmd create --no-build backend >/dev/null
 
   echo "==> Restoring pre-baked multi-store baseline"
   python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox restore
 
   echo "==> Starting clinical sandbox on restored baseline"
-  OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
+  OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
 
   echo "==> Verifying restored baseline across all 3 stores (0 re-embedding)"
   python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox verify
@@ -171,6 +175,12 @@ sync_openelis_docker() {
     --shr-url "${SHR_INTERNAL_URL}"
 }
 
+med_agent_hub_image_matches_pin() {
+  local current_rev
+  current_rev="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "med-agent-hub:dev" 2>/dev/null || true)"
+  [[ -n "${HUB_BUILD_REVISION:-}" && "${current_rev}" == "${HUB_BUILD_REVISION}" ]]
+}
+
 ensure_sandbox_env() {
   mkdir -p "${STATE_DIR}"
   if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
@@ -210,6 +220,10 @@ PY
 
   export MED_AGENT_HUB_UID="${MED_AGENT_HUB_UID:-$(id -u)}"
   export MED_AGENT_HUB_GID="${MED_AGENT_HUB_GID:-$(id -g)}"
+  export QUERYSTORE_BASE_URL="${QUERYSTORE_BASE_URL:-http://backend:8080/openmrs}"
+  export QUERYSTORE_USERNAME="${QUERYSTORE_USERNAME:-${CHARTSEARCH_ADMIN_USER:-admin}}"
+  export QUERYSTORE_PASSWORD="${QUERYSTORE_PASSWORD:-${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}}"
+  export MEDLOG_API_KEY="${MEDLOG_API_KEY:-openclinai-medlog-local-dev}"
   if [[ -z "${HUB_BUILD_REVISION:-}" ]]; then
     HUB_BUILD_REVISION="$(git -C "${ROOT}/targets/med-agent-hub" rev-parse HEAD)"
     export HUB_BUILD_REVISION
@@ -249,27 +263,28 @@ case "${CMD}" in
     ensure_sandbox_env
     ensure_openmrs_modules
     compose_cmd config --quiet
-
-    build_args=()
-    if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
-      if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
-        && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
-        build_args+=(--no-build)
-      fi
-    fi
+    ensure_sandbox_images
 
     if [[ -f "${STATE_DIR}/corpus-provenance.json" ]]; then
       export OMRS_CONFIG_CREATE_TABLES=false
     fi
 
     echo "==> Starting clinical sandbox (wait timeout: ${WAIT_TIMEOUT_SECONDS}s)"
-    compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
+    compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
     compose_cmd ps
     echo ""
     print_endpoints
     ;;
   reset)
     run_sandbox_reset
+    ;;
+  workflows-smoke)
+    sync_openelis_docker
+    ensure_sandbox_env
+    python3 "${ROOT}/scripts/sandbox-workflows-smoke.py" \
+      --env-file "${SANDBOX_ENV_FILE}" \
+      --compose-file "${COMPOSE_FILE}" \
+      --output "${SANDBOX_WORKFLOWS_SMOKE_OUTPUT:-${STATE_DIR}/m4-workflows-smoke.json}"
     ;;
   bake)
     if [[ ! -f "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" ]]; then
@@ -289,17 +304,10 @@ case "${CMD}" in
 
     echo "==> Resetting sandbox volumes for clean baseline bake"
     compose_cmd down --volumes --remove-orphans >/dev/null 2>&1 || true
-
-    build_args=()
-    if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
-      if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
-        && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
-        build_args+=(--no-build)
-      fi
-    fi
+    ensure_sandbox_images
 
     echo "==> Starting data and cert containers"
-    compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+    compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
       db elasticsearch shr-db db.openelis.org certs
 
     echo "==> Loading base OpenMRS dictionary + full 5,404-patient overlay"
@@ -322,7 +330,7 @@ case "${CMD}" in
         ON DUPLICATE KEY UPDATE property_value=VALUES(property_value);"'
 
     echo "==> Starting OpenELIS and Central SHR to migrate schemas and load corpus"
-    OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+    OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
       shr-hapi oe.openelis.org fhir.openelis.org
     compose_cmd stop oe.openelis.org fhir.openelis.org >/dev/null
 
@@ -339,7 +347,7 @@ case "${CMD}" in
     compose_cmd stop shr-hapi >/dev/null
 
     echo "==> Starting OpenMRS backend to run QueryStore ONNX embedding & Lucene indexing"
-    OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
+    OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
       backend frontend gateway proxy
 
     OPENMRS_BASE="http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs"

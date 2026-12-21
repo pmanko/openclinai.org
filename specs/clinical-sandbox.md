@@ -1,7 +1,7 @@
 # Integrated clinical sandbox: OpenMRS, OpenELIS, and Consolidated FHIR SHR
 
 **Thread:** one pre-baked local clinical sandbox booting all 5,404 `v0.2.0` HIV patients across OpenMRS 3, OpenELIS Global 2, and a dedicated Central HAPI FHIR v8 Consolidated Repository (SHR), served by one shared Med Agent Hub ·
-**Status:** Checkpoint 3 verified ([2026-12-20-clinical-sandbox-m3-baseline-image.md](reviews/2026-12-20-clinical-sandbox-m3-baseline-image.md)); next: Checkpoint 4 (live clinic-SHR-lab exchange and three Hub workflow loops) ·
+**Status:** Checkpoint 4 verified ([2026-12-21-clinical-sandbox-m4-ai-workflows.md](reviews/2026-12-21-clinical-sandbox-m4-ai-workflows.md)); next: Checkpoint 5 (opt-in profiles, setup guide, and acceptance record) ·
 **Owners:** umbrella (compose, baseline image, projector, smokes), Hub (SHR and subscription workflows), datasets repo (canonical `v0.2.0` releases)
 
 ## Goal
@@ -112,9 +112,9 @@ Each checkpoint is ticked only with a link to its evidence: a merged PR or a dat
 
 ### Checkpoint 4: Live clinic-SHR-lab exchange and three Hub workflow loops
 
-- [ ] Verify Loop A (`ChartSearchAI` over OpenMRS `QueryStore` on upgraded `v0.2.0` charts with `CIEL:162169` notes and returned-lab lags).
-- [ ] Verify Loop B (`med-agent-hub` reading `Task` status, `Patient/$summary`, and one WHO SMART `L3` CQL `PlanDefinition/$apply` call from Central HAPI v8).
-- [ ] Verify Loop C (releasing a lab result in OpenELIS pushes to `shr-hapi` via `fhir.subscriber`, fires a REST-hook `Subscription` to `med-agent-hub`, and records a correlated `MedLog v0.1` event).
+- [x] Verify Loop A (`ChartSearchAI` over OpenMRS `QueryStore` on upgraded `v0.2.0` charts with `CIEL:162169` notes and returned-lab lags). ([review](reviews/2026-12-21-clinical-sandbox-m4-ai-workflows.md))
+- [x] Verify Loop B (`med-agent-hub` reading `Task` status, `Patient/$summary`, and one WHO SMART `L3` CQL `PlanDefinition/$apply` call from Central HAPI v8). ([review](reviews/2026-12-21-clinical-sandbox-m4-ai-workflows.md))
+- [x] Verify Loop C (releasing a lab result in OpenELIS pushes to `shr-hapi` via `fhir.subscriber`, fires a REST-hook `Subscription` to `med-agent-hub`, and records a correlated `MedLog v0.1` event). ([review](reviews/2026-12-21-clinical-sandbox-m4-ai-workflows.md))
 
 ### Checkpoint 5: Opt-in profiles, setup guide, and acceptance record
 

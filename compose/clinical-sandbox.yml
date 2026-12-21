@@ -181,7 +181,7 @@ services:
     networks:
       - sandbox-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -206,6 +206,8 @@ services:
       hapi.fhir.enforce_referential_integrity_on_write: "false"
       hapi.fhir.ips_enabled: "true"
       hapi.fhir.cr.enabled: "true"
+      hapi.fhir.cr.cql.data.search_parameter_mode: AUTO
+      hapi.fhir.cr.cql.data.profile_mode: "OFF"
       hapi.fhir.subscription.resthook_enabled: "true"
       management.endpoints.web.exposure.include: health,info
     volumes:
@@ -257,7 +259,7 @@ services:
     networks:
       - openelis-internal
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-d", "clinlims", "-U", "clinlims"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-q", "-d", "clinlims", "-U", "clinlims"]
       timeout: 45s
       interval: 10s
       retries: 10
@@ -409,10 +411,15 @@ services:
       HUB_SSE_HEARTBEAT_SECONDS: ${HUB_SSE_HEARTBEAT_SECONDS:-0.5}
       HUB_ANCHOR: ${HUB_ANCHOR:-}
       HUB_TIMEZONE: ${HUB_TIMEZONE:-UTC}
-      QUERYSTORE_BASE_URL: ${QUERYSTORE_BASE_URL:-}
+      QUERYSTORE_BASE_URL: ${QUERYSTORE_BASE_URL:-http://backend:8080/openmrs}
       QUERYSTORE_USERNAME: ${QUERYSTORE_USERNAME:-}
       QUERYSTORE_PASSWORD: ${QUERYSTORE_PASSWORD:-}
-      SHR_FHIR_BASE_URL: http://shr-hapi:8080/fhir
+      SHR_FHIR_BASE_URL: ${SHR_FHIR_BASE_URL:-http://shr-hapi:8080/fhir}
+      SHR_DEFAULT_CQL_PLAN_DEFINITION: ${SHR_DEFAULT_CQL_PLAN_DEFINITION:-who-smart-hiv-viral-load-l3}
+      TEAM_TRACE_DIR: /app/trace
+      MEDLOG_ENDPOINT: ${MEDLOG_ENDPOINT:-http://host.docker.internal:15000}
+      MEDLOG_API_KEY: ${MEDLOG_API_KEY:-}
+      MEDLOG_CONTENT_MODE: ${MEDLOG_CONTENT_MODE:-full}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -519,7 +526,7 @@ services:
     networks:
       - sandbox-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -q -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
       interval: 5s
       timeout: 5s
       retries: 30
