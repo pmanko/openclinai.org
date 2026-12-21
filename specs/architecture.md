@@ -16,6 +16,7 @@ interfaces. The [roadmap](roadmap.md) tracks implementation and delivery.
 | WA Health Summary (`wahs-engine`) | Stateless per-user FHIR R4 condensation, modular deterministic enrichers, HL7 `AI-Provenance` disclosure, and PHI-redacted `MedLog v0.1` emission (`MEDLOG_CONTENT_MODE=redacted` default) |
 | Catalyst | SQL workbench, source/schema context, query execution, Datasets, Widgets, Dashboards and publication |
 | MedLog stack (`compose/medlog.override.yml`) | Optional four-event medical AI audit collector (`FastAPI`, OpenTelemetry Collector, ClickHouse `medlog.medlog_events`, HyperDX UI) pinned via `scripts/medlog-stack.sh` |
+| Consolidated FHIR SHR (`shr-hapi`, planned) | Dedicated HAPI FHIR v8 repository (separate from OpenELIS's private co-resident FHIR sidecar) providing longitudinal FHIR R4 storage, OpenHIE lab order/result exchange, HL7 IPS `$summary`, WHO SMART `L3` CQL evaluation, and REST-hook `Subscription`s ([clinical-sandbox.md](clinical-sandbox.md)) |
 
 ChartSearchAI uses QueryStore for clinical context and supports bundled inference
 and configured Med Agent Hub workflows. Catalyst supplies schema context and
@@ -110,6 +111,8 @@ evaluator services unavailable.
 | ChartSearchAI → QueryStore | Clinical-record retrieval and selected context with provenance and completeness metadata |
 | ChartSearchAI → Med Agent Hub | Configured clinical profile execution with streamed answer, evidence, `x_medlog` receipt events, and asynchronous clinician feedback relay |
 | Catalyst → Med Agent Hub | Configured model roles for Catalyst's application-controlled SQL workflow |
+| OpenMRS / OpenELIS ↔ Consolidated SHR | Shared patient UUIDv5 exchange for encounters, `Task` / `ServiceRequest` lab orders, and `DiagnosticReport` results (`remote.source.uri` and `fhir.subscriber` keep OpenELIS's private sidecar isolated) |
+| Med Agent Hub ↔ Consolidated SHR | FHIR R4 read, HL7 IPS `$summary`, WHO SMART `L3` CQL (`$apply`), and REST-hook `Subscription` lab-triage triggers |
 
 Product contracts define clinical and application behavior. Experiment contracts
 define execution, evidence, scoring, sampling and review semantics. The umbrella
