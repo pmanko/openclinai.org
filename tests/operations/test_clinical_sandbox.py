@@ -200,3 +200,24 @@ def test_who_smart_hiv_cql_bundle_contains_library_and_plan_definition():
     assert "HasPendingLabTask" in cql_text
     expected_canonical = f"{by_type['Library']['url']}|{by_type['Library']['version']}"
     assert by_type["PlanDefinition"]["library"] == [expected_canonical]
+
+
+def test_opt_in_profiles_wire_shr_cors_and_smoke_compiles():
+    """Invariant: analytics points at shr-hapi, wahs-ips carries healthcheck, and profiles smoke parses."""
+    import ast
+
+    dp_env = SERVICES["fhir-data-pipes"]["environment"]
+    assert dp_env["FHIRDATA_FHIRSERVERURL"] == "http://shr-hapi:8080/fhir"
+    assert "../targets/catalyst/analytics/config:/app/config:ro" in SERVICES["fhir-data-pipes"]["volumes"]
+
+    ips = SERVICES["wahs-ips"]
+    assert "healthcheck" in ips
+    assert ips["environment"]["VITE_INTERMEDIATE_FHIR_SERVER_BASE"] == "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir"
+    assert ips["environment"]["VITE_VIEWER_BASE"] == "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}/ips#"
+
+    shr_env = SERVICES["shr-hapi"]["environment"]
+    assert shr_env["hapi.fhir.cors.allow_credentials"] == "false"
+    assert shr_env["hapi.fhir.cors.allowed_origin"] == "*"
+
+    smoke_path = ROOT / "scripts" / "sandbox-profiles-smoke.py"
+    ast.parse(smoke_path.read_text(encoding="utf-8"), filename=str(smoke_path))
