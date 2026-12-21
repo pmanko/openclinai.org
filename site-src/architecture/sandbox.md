@@ -55,7 +55,7 @@ Runs on `https://127.0.0.1:28443` and exchanges orders and released results with
 
 Public medical AI datasets rarely cover multi-visit HIV care in low-resource clinics. Hospital databases such as MIMIC-IV reflect United States intensive care and carry restricted access agreements that limit sharing. Our starting point is the de-identified OpenMRS/AMPATH HIV cohort from Western Kenya: 5,284 real longitudinal clinic charts from around 2006 with older drug regimens, no routine viral-load histories, and zero free-text visit notes.
 
-To fill that gap reproducibly, we pair two complementary cohorts inside one standard HL7 FHIR R4 pipeline (`datasets-v0.2.0`):
+To fill that gap reproducibly, we pair two complementary cohorts inside one standard HL7 FHIR R4 pipeline ([`datasets-v0.2.0`](https://github.com/pmanko/clinical-fhir-datasets/releases/tag/datasets-v0.2.0)):
 
 | Cohort | Origin | Patients | Visit Notes | License | Role |
 | --- | --- | --- | --- | --- | --- |
@@ -198,6 +198,6 @@ Every layer of the sandbox is backed by automated static checks and repeatable l
 
 - **Apple Silicon emulation for OpenELIS:** OpenELIS images publish `linux/amd64` manifests only. On Apple Silicon laptops, the rest of the core stack boots in about two minutes, or ~50 seconds on warm restart, while emulated OpenELIS takes roughly six to seven minutes. Native `linux/amd64` hosts avoid that delay.
 - **Partial vs. full warehouse sync:** Default `FHIRDATA_RESOURCELIST` includes all 423,942 `Observation` resources. Pass `SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport` for a 15-second smoke refresh or leave unset for a full analytical warehouse build.
-- **Public dataset release gate:** The `clinical-fhir-datasets` repository and pre-baked `sandbox-baseline:v0.2.0` GHCR image are complete and verified, currently held private pending final owner sign-off for public open-source release.
+- **Dataset and image access:** The dataset pipeline and all six [`datasets-v0.2.0`](https://github.com/pmanko/clinical-fhir-datasets/releases/tag/datasets-v0.2.0) archives are publicly available at [github.com/pmanko/clinical-fhir-datasets](https://github.com/pmanko/clinical-fhir-datasets) under Apache 2.0 for the pipeline and Kenyan Synthea cohorts and MPL 2.0 for the OpenMRS-derived cohorts. Run `make sandbox-baseline-bake` to reproduce the pre-baked `sandbox-baseline:v0.2.0` image locally while GHCR package visibility is updated to public in GitHub Packages settings.
 
 ::: cta [Back to Platform Architecture →](/architecture/index.html) [Explore Standards & Auditability →](/architecture/standards/index.html) [View Evaluation Reports ↗](https://reports.openclinai.org/)
