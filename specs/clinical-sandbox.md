@@ -1,7 +1,7 @@
 # Integrated clinical sandbox: OpenMRS, OpenELIS, and Consolidated FHIR SHR
 
 **Thread:** one pre-baked local clinical sandbox booting all 5,404 `v0.2.0` HIV patients across OpenMRS 3, OpenELIS Global 2, and a dedicated Central HAPI FHIR v8 Consolidated Repository (SHR), served by one shared Med Agent Hub ·
-**Status:** Checkpoint 2 verified ([2026-12-20-clinical-sandbox-m2-projector.md](reviews/2026-12-20-clinical-sandbox-m2-projector.md)); next: Checkpoint 3 (pre-baked GHCR multi-store baseline and ~90-second clean reset) ·
+**Status:** Checkpoint 3 verified ([2026-12-20-clinical-sandbox-m3-baseline-image.md](reviews/2026-12-20-clinical-sandbox-m3-baseline-image.md)); next: Checkpoint 4 (live clinic-SHR-lab exchange and three Hub workflow loops) ·
 **Owners:** umbrella (compose, baseline image, projector, smokes), Hub (SHR and subscription workflows), datasets repo (canonical `v0.2.0` releases)
 
 ## Goal
@@ -106,9 +106,9 @@ Each checkpoint is ticked only with a link to its evidence: a merged PR or a dat
 
 ### Checkpoint 3: Pre-baked GHCR multi-store baseline and ~90-second clean reset
 
-- [ ] Extend [../scripts/hiv-baseline.py](../scripts/hiv-baseline.py) (or companion multi-store snapshot mode) to export and restore all three unit snapshots (`openmrs.sql.gz` + `lucene-indexes.tar.gz` + `es-snapshot/`, `openelis.sql.gz`, `shr-hapi.sql.gz`, `manifest.json`, and `sandbox.html`).
-- [ ] Bake the full 5,404-patient `sandbox-baseline:v0.2.0` `FROM scratch` image once, publish to GHCR, and pin by digest.
-- [ ] Verify `make sandbox-up` warm start keeps state unchanged without re-indexing, and clean reset restores all three stores and pre-computed indices within ~2 minutes with zero re-embedding.
+- [x] Extend [../scripts/hiv-baseline.py](../scripts/hiv-baseline.py) (or companion multi-store snapshot mode) to export and restore all three unit snapshots (`openmrs.sql.gz` + `lucene-indexes.tar.gz` + `es-snapshot/`, `openelis.sql.gz`, `shr-hapi.sql.gz`, `manifest.json`, and `sandbox.html`). ([review](reviews/2026-12-20-clinical-sandbox-m3-baseline-image.md))
+- [x] Bake the full 5,404-patient `sandbox-baseline:v0.2.0` `FROM scratch` image once, publish to GHCR, and pin by digest. ([review](reviews/2026-12-20-clinical-sandbox-m3-baseline-image.md))
+- [x] Verify `make sandbox-up` warm start keeps state unchanged without re-indexing, and clean reset restores all three stores and pre-computed indices within ~2 minutes with zero re-embedding. ([review](reviews/2026-12-20-clinical-sandbox-m3-baseline-image.md))
 
 ### Checkpoint 4: Live clinic-SHR-lab exchange and three Hub workflow loops
 

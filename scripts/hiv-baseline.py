@@ -468,13 +468,13 @@ def _restore_openmrs_unit(baseline: Baseline, stack: Stack) -> None:
                 encoding="utf-8",
             )
             docker("cp", str(runtime_props), f"{stack.backend}:/openmrs/data/openmrs-runtime.properties")
-        baseline.copy_to(LUCENE_ARCHIVE_FILE, stack.backend, "/tmp")
+        baseline.copy_to(LUCENE_ARCHIVE_FILE, stack.backend, "/openmrs/data")
         docker(
-            "run", "--rm", "--volumes-from", stack.backend, "--entrypoint", "sh",
+            "run", "--rm", "--user", "0", "--volumes-from", stack.backend, "--entrypoint", "sh",
             backend_image, "-c",
             f"set -eu; mkdir -p {OPENMRS_LUCENE_DIR}; rm -rf {OPENMRS_LUCENE_DIR}/*; "
-            f"tar -xzf /tmp/{LUCENE_ARCHIVE_FILE} -C {OPENMRS_LUCENE_DIR}; "
-            f"rm -f /tmp/{LUCENE_ARCHIVE_FILE}; "
+            f"tar -xzf /openmrs/data/{LUCENE_ARCHIVE_FILE} -C {OPENMRS_LUCENE_DIR}; "
+            f"rm -f /openmrs/data/{LUCENE_ARCHIVE_FILE}; "
             "rm -rf /openmrs/data/.openmrs-lib-cache/chartsearchai /openmrs/data/.openmrs-lib-cache/querystore; "
             "chown -R 1001:999 /openmrs/data",
         )
@@ -502,7 +502,7 @@ def _restore_postgres_dump(
         stdin=recreate_sql,
     )
     docker(
-        "exec", container, "sh", "-c",
+        "exec", container, "bash", "-c",
         f'set -o pipefail; gunzip -c /tmp/{dump_file} | '
         f'psql --username="{admin_user}" --dbname="{database}" --set=ON_ERROR_STOP=1 >/dev/null; '
         f'status=$?; rm -f /tmp/{dump_file}; exit $status',

@@ -34,15 +34,19 @@ def _make_concept_db(db_path: Path) -> Path:
           (229,  1, 1, '5497AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 0),
           (4164, 1, 5, '5085AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 0),
           (4165, 1, 5, '5086AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 0),
-          (14180, 4, 3, 'b944c518-10b4-4a93-a928-d0e4d10a66e4', 0);
+          (14180, 4, 3, 'b944c518-10b4-4a93-a928-d0e4d10a66e4', 0),
+          (771, 4, 11, '1065AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 0),
+          (770, 4, 11, '1066AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 0);
 
         INSERT INTO concept_reference_source VALUES (1, 'CIEL'), (2, 'LOINC');
         INSERT INTO concept_reference_term VALUES
           (1, 1, '162169'), (2, 1, '5622'), (3, 1, '856'), (4, 1, '5497'),
-          (5, 1, '170671'), (6, 2, '20447-9'), (7, 2, '24467-3');
+          (5, 1, '170671'), (6, 2, '20447-9'), (7, 2, '24467-3'),
+          (8, 1, '1065'), (9, 1, '1066');
         INSERT INTO concept_reference_map VALUES
           (3473, 1, 1), (227, 2, 1), (202, 3, 1), (229, 4, 1),
-          (14180, 5, 1), (202, 6, 1), (229, 7, 1);
+          (14180, 5, 1), (202, 6, 1), (229, 7, 1),
+          (771, 8, 1), (770, 9, 1);
         INSERT INTO drug VALUES (901, 14180, 0);
         """
     )
@@ -337,3 +341,31 @@ def test_projector_avoids_cross_patient_uuid_collisions_for_shared_recipe_ids(tm
         if e["resource"]["resourceType"] == "MedicationRequest"
     ]
     assert len(med_ids) == 2 and len(set(med_ids)) == 2
+
+
+def test_projector_maps_value_boolean_and_clamps_pre_epoch_date_created(tmp_path: Path):
+    """Behavior: valueBoolean maps to CIEL 1065/1066 coded obs and pre-1970 obs clamp date_created only."""
+    db_path = _make_concept_db(tmp_path / "dict.sqlite")
+    resolver = MOD.OpenMRSConceptResolver(db_path)
+    d = tmp_path / "pts"
+    d.mkdir()
+    bundle = {
+        "resourceType": "Bundle",
+        "type": "collection",
+        "entry": [
+            {"resource": {"resourceType": "Patient", "id": "openmrs-99", "identifier": [{"system": MOD.PERSON_UUID_SYSTEM, "value": "99999999-9999-4999-8999-999999999999"}], "gender": "female", "birthDate": "1910-01-01"}},
+            {"resource": {"resourceType": "Encounter", "id": "openmrs-99-enc-1", "period": {"start": "2026-01-01T09:00:00+03:00"}}},
+            {"resource": {"resourceType": "Observation", "id": "openmrs-99-bool-true", "status": "final", "code": {"coding": [{"system": MOD.CIEL_SYSTEM, "code": "5622"}], "text": "Scheduled visit"}, "subject": {"reference": "Patient/openmrs-99"}, "encounter": {"reference": "Encounter/openmrs-99-enc-1"}, "effectiveDateTime": "1919-08-22T08:22:00+03:00", "valueBoolean": True}},
+            {"resource": {"resourceType": "Observation", "id": "openmrs-99-bool-false", "status": "final", "code": {"coding": [{"system": MOD.CIEL_SYSTEM, "code": "5622"}], "text": "New complaints"}, "subject": {"reference": "Patient/openmrs-99"}, "encounter": {"reference": "Encounter/openmrs-99-enc-1"}, "effectiveDateTime": "2026-01-01T09:10:00+03:00", "valueBoolean": False}},
+        ],
+    }
+    manifest = {"patient_id": "openmrs-99", "bundle_file": "openmrs-99.json", "applied_recipes": [], "withheld_facts": []}
+    (d / "openmrs-99.json").write_text(json.dumps(bundle), encoding="utf-8")
+    (d / "openmrs-99.manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    out_dir = tmp_path / "out"
+    MOD.project_corpus(MOD.load_cohort_inputs(d, "openmrs"), resolver, out_dir)
+    obs_lines = [ln for ln in (out_dir / "openmrs-sandbox.sql").read_text(encoding="utf-8").splitlines() if ln.startswith("INSERT INTO obs ")]
+    assert len(obs_lines) == 2
+    assert "'1919-08-22 08:22:00', 5, 771, NULL, NULL, NULL, 1, '1970-01-02 00:00:00'" in obs_lines[0]
+    assert "'2026-01-01 09:10:00', 5, 770, NULL, NULL, NULL, 1, '2026-01-01 09:10:00'" in obs_lines[1]

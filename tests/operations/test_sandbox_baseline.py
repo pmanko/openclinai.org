@@ -251,6 +251,7 @@ def test_sandbox_restore_stops_all_writers_and_restores_all_three_stores(tmp_pat
 
     assert any("openmrs.sql.gz" in c for c in calls)
     assert any("lucene-indexes.tar.gz" in c for c in calls)
+    assert any("clinical-sandbox-openmrs-backend:/openmrs/data" in c for c in calls)
     assert any("openelis.sql.gz" in c for c in calls)
     assert any("shr-hapi.sql.gz" in c for c in calls)
     assert any("openmrs-runtime.properties" in c for c in calls)
@@ -338,6 +339,7 @@ exit 0
             **os.environ,
             "PATH": f"{bins}:{os.environ['PATH']}",
             "SANDBOX_ENV_FILE": str(env_path),
+            "OPENELIS_DOCKER_DIR": str(tmp_path / "openelis-docker"),
             "SANDBOX_SKIP_MODULE_BUILD": "1",
         }
         up_res = subprocess.run(["/bin/bash", str(SCRIPT), "up"], env=base_env, capture_output=True, text=True, timeout=30)
@@ -353,6 +355,14 @@ exit 0
         idx_restore = next(i for i, c in enumerate(reset_calls) if "hiv-baseline.py --mode sandbox restore" in c)
         idx_verify = next(i for i, c in enumerate(reset_calls) if "hiv-baseline.py --mode sandbox verify" in c)
         assert idx_check < idx_restore < idx_verify
+
+        down_res = subprocess.run(["/bin/bash", str(SCRIPT), "down"], env=base_env, capture_output=True, text=True, timeout=30)
+        assert down_res.returncode == 0, down_res.stderr
+        assert prov_path.exists()
+
+        purge_res = subprocess.run(["/bin/bash", str(SCRIPT), "down", "--volumes"], env=base_env, capture_output=True, text=True, timeout=30)
+        assert purge_res.returncode == 0, purge_res.stderr
+        assert not prov_path.exists()
     finally:
         if had_prov and prev_prov is not None:
             prov_path.write_text(prev_prov, encoding="utf-8")

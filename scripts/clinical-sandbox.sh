@@ -12,7 +12,7 @@ cd "${ROOT}"
 COMPOSE_FILE="${ROOT}/compose/clinical-sandbox.yml"
 STATE_DIR="${ROOT}/artifacts/clinical-sandbox"
 SANDBOX_ENV_FILE="${SANDBOX_ENV_FILE:-${STATE_DIR}/sandbox.env}"
-OPENELIS_DOCKER_DIR="${STATE_DIR}/openelis-docker"
+OPENELIS_DOCKER_DIR="${OPENELIS_DOCKER_DIR:-${STATE_DIR}/openelis-docker}"
 OPENELIS_DOCKER_REPO="${OPENELIS_DOCKER_REPO:-https://github.com/DIGI-UW/openelis-docker.git}"
 OPENELIS_DOCKER_REF="${OPENELIS_DOCKER_REF:-cf6017cf41866941e5889b5f1c7090a98442b406}"
 OPENELIS_COMMON_PROPS="${STATE_DIR}/openelis-common.properties"
@@ -118,7 +118,7 @@ run_sandbox_reset() {
   compose_cmd stop proxy gateway backend shr-hapi fhir.openelis.org oe.openelis.org >/dev/null 2>&1 || true
   compose_cmd up -d ${build_args[@]+"${build_args[@]}"} --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" \
     db elasticsearch shr-db db.openelis.org certs
-  compose_cmd create ${build_args[@]+"${build_args[@]}"} backend >/dev/null
+  OMRS_CONFIG_CREATE_TABLES=false compose_cmd create ${build_args[@]+"${build_args[@]}"} backend >/dev/null
 
   echo "==> Restoring pre-baked multi-store baseline"
   python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox restore
@@ -346,6 +346,18 @@ case "${CMD}" in
     OMRS_USER="${CHARTSEARCH_ADMIN_USER:-admin}"
     OMRS_PASS="${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"
 
+    session_code="$(curl -s -o /dev/null -w "%{http_code}" -u "${OMRS_USER}:${OMRS_PASS}" "${OPENMRS_BASE}/ws/rest/v1/session" || true)"
+    if [[ "${session_code}" != "200" ]]; then
+      echo "==> Restarting OpenMRS backend once to exit first-boot initialsetup (got HTTP ${session_code})"
+      compose_cmd restart backend >/dev/null
+      compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" backend
+      for _ in $(seq 1 60); do
+        session_code="$(curl -s -o /dev/null -w "%{http_code}" -u "${OMRS_USER}:${OMRS_PASS}" "${OPENMRS_BASE}/ws/rest/v1/session" || true)"
+        [[ "${session_code}" == "200" ]] && break
+        sleep 5
+      done
+    fi
+
     echo "==> Provisioning eval-* accounts and configuring ChartSearchAI/QueryStore"
     CHARTSEARCH_BASE_URL="${OPENMRS_BASE}" \
     CHARTSEARCH_ADMIN_USER="${OMRS_USER}" \
@@ -389,7 +401,7 @@ while time.monotonic() < deadline:
         print("  QueryStore indexing complete!", flush=True)
         break
     if attempt == 1 or attempt % 4 == 0:
-        summary = ", ".join(f"{r.get('resourceType')}:{r.get('status')}({r.get('indexedCount', 0)})" for r in rows)
+        summary = ", ".join(f"{r.get('resourceType')}:{r.get('status')}({r.get('documentsIndexed', 0)})" for r in rows)
         print(f"  [{attempt}] {summary}", flush=True)
     time.sleep(15)
 else:
@@ -435,6 +447,7 @@ PY
     ensure_sandbox_env
     if [[ "${PURGE}" == "1" ]]; then
       compose_cmd down --volumes --remove-orphans
+      rm -f "${STATE_DIR}/corpus-provenance.json"
     else
       compose_cmd down --remove-orphans
     fi
