@@ -1,7 +1,7 @@
 # Integrated clinical sandbox: OpenMRS, OpenELIS, and Consolidated FHIR SHR
 
 **Thread:** one pre-baked local clinical sandbox booting all 5,404 `v0.2.0` HIV patients across OpenMRS 3, OpenELIS Global 2, and a dedicated Central HAPI FHIR v8 Consolidated Repository (SHR), served by one shared Med Agent Hub ·
-**Status:** architecture locked; awaiting Checkpoint 1 (`shr-hapi` compose topology and health smoke) ·
+**Status:** Checkpoint 1 verified ([2026-12-20-clinical-sandbox-m1-shr-topology.md](reviews/2026-12-20-clinical-sandbox-m1-shr-topology.md)); next: Checkpoint 2 (three-way projector and static launchpad) ·
 **Owners:** umbrella (compose, baseline image, projector, smokes), Hub (SHR and subscription workflows), datasets repo (canonical `v0.2.0` releases)
 
 ## Goal
@@ -93,10 +93,10 @@ Each checkpoint is ticked only with a link to its evidence: a merged PR or a dat
 
 ### Checkpoint 1: Dedicated Central HAPI v8 SHR and lean compose topology
 
-- [ ] Add `compose/clinical-sandbox.yml` launching OpenMRS 3, stock OpenELIS 2 (with its private `fhir.openelis.org` sidecar untouched), a dedicated `hapiproject/hapi:v8.0.0` SHR (`shr` Postgres DB, `:8090`), and shared `med-agent-hub`, binding all host ports to loopback.
-- [ ] Enable `client_id_strategy: ANY`, `hapi.fhir.ips_enabled: true`, `hapi.fhir.cr.enabled: true`, and `hapi.fhir.subscription.resthook_enabled: true` on `shr-hapi`, verified against `/fhir/metadata`.
-- [ ] Point OpenELIS's `remote.source.uri` and `fhir.subscriber` at `shr-hapi` without altering `org.openelisglobal.fhirstore.uri`.
-- [ ] Gate FHIR Data Pipes, Spark, Superset, and Catalyst UI behind `--profile analytics` and the WAHS IPS viewer behind `--profile ips`.
+- [x] Add `compose/clinical-sandbox.yml` launching OpenMRS 3, stock OpenELIS 2 (with its private `fhir.openelis.org` sidecar untouched), a dedicated `hapiproject/hapi:v8.0.0` SHR (`shr` Postgres DB, `:8090`), and shared `med-agent-hub`, binding all host ports to loopback. ([review](reviews/2026-12-20-clinical-sandbox-m1-shr-topology.md))
+- [x] Enable `client_id_strategy: ANY`, `hapi.fhir.ips_enabled: true`, `hapi.fhir.cr.enabled: true`, and `hapi.fhir.subscription.resthook_enabled: true` on `shr-hapi`, verified against `/fhir/metadata`. ([review](reviews/2026-12-20-clinical-sandbox-m1-shr-topology.md))
+- [x] Point OpenELIS's `remote.source.uri` and `fhir.subscriber` at `shr-hapi` without altering `org.openelisglobal.fhirstore.uri`. ([review](reviews/2026-12-20-clinical-sandbox-m1-shr-topology.md))
+- [x] Gate FHIR Data Pipes, Spark, Superset, and Catalyst UI behind `--profile analytics` and the WAHS IPS viewer behind `--profile ips`. ([review](reviews/2026-12-20-clinical-sandbox-m1-shr-topology.md))
 
 ### Checkpoint 2: Deterministic three-way projector and static scenario launchpad
 
