@@ -1,0 +1,123 @@
+<svg class="audit-arch-svg" viewBox="0 0 960 448" role="img" aria-labelledby="ocai-sbx-title ocai-sbx-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="ocai-sbx-title">OpenClinAI Integrated Clinical Sandbox Architecture</title>
+  <desc id="ocai-sbx-desc">Top strip shows the offline dataset build turning 5,404 FHIR R4 HIV patient bundles into a single pre-baked container image with pre-built databases and search indexes. Middle plane shows the default local clinical sandbox: OpenMRS 3 with QueryStore on port 8088, a Shared Health Record on Central HAPI FHIR v8 on port 8090 with IPS $summary, WHO SMART L3 CQL, and REST-hook subscriptions, OpenELIS Global 2 on port 28443 for regional laboratory orders and results, and one shared Med Agent Hub on port 18081 connected to host llama-router and MedLog. Bottom strip shows the static sandbox.html patient launchpad plus optional --profile ips and --profile analytics overlays.</desc>
+  <defs>
+    <marker id="sbx-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#4b2e83" />
+    </marker>
+    <marker id="sbx-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#0f766e" />
+    </marker>
+    <marker id="sbx-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#b45309" />
+    </marker>
+    <marker id="sbx-s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0.5 L9.5,5 L0,9.5 z" fill="#475569" />
+    </marker>
+  </defs>
+
+  <!-- TOP STRIP: Offline Dataset Build & Pre-Baked Image -->
+  <rect x="16" y="12" width="928" height="72" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
+  <rect x="28" y="23" width="278" height="50" rx="7" fill="#ffffff" stroke="#94a3b8" />
+  <text x="40" y="43" fill="#1e293b" font-size="11.5" font-weight="700">1. Clinical FHIR Dataset Pipeline</text>
+  <text x="40" y="59" fill="#475569" font-size="10.2">5,284 upgraded OpenMRS + 120 Kenyan Synthea charts</text>
+
+  <line x1="308" y1="48" x2="348" y2="48" stroke="#475569" stroke-width="1.6" marker-end="url(#sbx-s)" />
+
+  <rect x="352" y="23" width="236" height="50" rx="7" fill="#ffffff" stroke="#94a3b8" />
+  <text x="364" y="43" fill="#1e293b" font-size="11.5" font-weight="700">2. Three-Way Clinical Bake</text>
+  <text x="364" y="59" fill="#475569" font-size="10.2">MariaDB · Lucene · ES ONNX · Postgres</text>
+
+  <line x1="590" y1="48" x2="630" y2="48" stroke="#475569" stroke-width="1.6" marker-end="url(#sbx-s)" />
+
+  <rect x="634" y="23" width="298" height="50" rx="7" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" />
+  <text x="646" y="43" fill="#92400e" font-size="11.5" font-weight="700">3. Pre-Baked Baseline Image</text>
+  <text x="646" y="59" fill="#92400e" font-size="10.2">Raw DB + vector snapshots · 0 re-embedding on reset</text>
+
+  <!-- Restore arrow down into runtime -->
+  <line x1="783" y1="74" x2="783" y2="104" stroke="#b45309" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#sbx-a)" />
+  <text x="793" y="96" fill="#92400e" font-size="9.8" font-weight="600">clean restore</text>
+
+  <!-- MIDDLE PLANE: Default Local Clinical Sandbox -->
+  <rect x="16" y="108" width="928" height="228" rx="12" fill="#fcfaff" stroke="#4b2e83" stroke-width="1.8" />
+  <rect x="16" y="108" width="928" height="28" rx="12" fill="#4b2e83" />
+  <rect x="16" y="126" width="928" height="10" fill="#4b2e83" />
+  <text x="30" y="127" fill="#ffffff" font-size="11.5" font-weight="700">LOCAL CLINICAL SANDBOX (LOOPBACK ONLY)</text>
+
+  <!-- OpenMRS 3 -->
+  <rect x="30" y="150" width="256" height="104" rx="9" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
+  <text x="42" y="170" fill="#24133f" font-size="12" font-weight="700">OpenMRS 3 (Clinic EMR)</text>
+  <text x="42" y="185" fill="#4b2e83" font-size="10.2" font-weight="600">127.0.0.1:8088 · QueryStore ES</text>
+  <text x="42" y="204" fill="#475569" font-size="10.1">Visits, vitals, drugs, allergies, open orders</text>
+  <text x="42" y="219" fill="#475569" font-size="10.1">15,722 clinic visit notes (CIEL:162169)</text>
+  <text x="42" y="234" fill="#475569" font-size="10.1">Returned labs only; pending results absent</text>
+
+  <!-- Shared Health Record (HAPI FHIR v8) -->
+  <rect x="352" y="150" width="268" height="104" rx="9" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+  <text x="364" y="170" fill="#134e4a" font-size="12" font-weight="700">Shared Health Record (HAPI FHIR v8)</text>
+  <text x="364" y="185" fill="#0f766e" font-size="10.2" font-weight="600">127.0.0.1:8090/fhir</text>
+  <text x="364" y="204" fill="#334155" font-size="10.1">Longitudinal R4 charts + transfer-in labs</text>
+  <text x="364" y="219" fill="#334155" font-size="10.1">HL7 IPS Patient/$summary + WHO SMART L3 CQL</text>
+  <text x="364" y="234" fill="#334155" font-size="10.1">Pending Tasks + REST-hook Subscriptions</text>
+
+  <!-- OpenELIS Global 2 -->
+  <rect x="686" y="150" width="244" height="104" rx="9" fill="#fff7ed" stroke="#d97706" stroke-width="1.5" />
+  <text x="698" y="170" fill="#78350f" font-size="12" font-weight="700">OpenELIS Global 2 (Regional LIS)</text>
+  <text x="698" y="185" fill="#b45309" font-size="10.2" font-weight="600">https://127.0.0.1:28443</text>
+  <text x="698" y="204" fill="#475569" font-size="10.1">27,075 accessions · 21-day return lags</text>
+  <text x="698" y="219" fill="#475569" font-size="10.1">1,062 pending eOrders linked to SHR Tasks</text>
+  <text x="698" y="234" fill="#475569" font-size="10.1">Publishes released results to SHR</text>
+
+  <!-- OpenMRS -> SHR -->
+  <line x1="288" y1="202" x2="350" y2="202" stroke="#0f766e" stroke-width="1.6" marker-end="url(#sbx-t)" />
+  <text x="319" y="194" text-anchor="middle" fill="#0f766e" font-size="9.6" font-weight="600">FHIR R4</text>
+
+  <!-- SHR <-> OpenELIS -->
+  <line x1="622" y1="202" x2="684" y2="202" stroke="#0f766e" stroke-width="1.6" marker-start="url(#sbx-t)" marker-end="url(#sbx-t)" />
+  <text x="653" y="193" text-anchor="middle" fill="#0f766e" font-size="9.3" font-weight="600">Orders &amp;</text>
+  <text x="653" y="216" text-anchor="middle" fill="#0f766e" font-size="9.3" font-weight="600">results</text>
+
+  <!-- Shared Med Agent Hub -->
+  <rect x="30" y="274" width="590" height="50" rx="9" fill="#ffffff" stroke="#4b2e83" stroke-width="1.8" />
+  <text x="44" y="294" fill="#24133f" font-size="12" font-weight="700">Shared Med Agent Hub (127.0.0.1:18081)</text>
+  <text x="44" y="311" fill="#4b2e83" font-size="10.2" font-weight="600">Loop A: ChartSearchAI  ·  Loop B: SHR + CQL + IPS  ·  Loop C: Lab-release triage → MedLog</text>
+
+  <!-- Host llama-router -->
+  <rect x="686" y="274" width="244" height="50" rx="9" fill="#f8fafc" stroke="#64748b" stroke-width="1.4" />
+  <text x="698" y="294" fill="#1e293b" font-size="11.5" font-weight="700">Host Model Router &amp; Traces</text>
+  <text x="698" y="311" fill="#475569" font-size="10">llama-router (:8077) · MedLog v0.1</text>
+
+  <!-- Hub <-> Model Router -->
+  <line x1="622" y1="299" x2="684" y2="299" stroke="#475569" stroke-width="1.5" marker-start="url(#sbx-s)" marker-end="url(#sbx-s)" />
+
+  <!-- OpenMRS <-> Hub -->
+  <line x1="158" y1="256" x2="158" y2="272" stroke="#4b2e83" stroke-width="1.6" marker-start="url(#sbx-p)" marker-end="url(#sbx-p)" />
+  <text x="166" y="268" fill="#4b2e83" font-size="9.5" font-weight="600">Loop A</text>
+
+  <!-- SHR <-> Hub -->
+  <line x1="486" y1="256" x2="486" y2="272" stroke="#4b2e83" stroke-width="1.6" marker-start="url(#sbx-p)" marker-end="url(#sbx-p)" />
+  <text x="494" y="268" fill="#4b2e83" font-size="9.5" font-weight="600">Loops B &amp; C</text>
+
+  <!-- BOTTOM STRIP: Launchpad & Opt-In Profiles -->
+  <rect x="16" y="356" width="286" height="78" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
+  <text x="30" y="377" fill="#1e293b" font-size="11.5" font-weight="700">Patient Launchpad (sandbox.html)</text>
+  <text x="30" y="394" fill="#475569" font-size="10.1">Static browser index of all 5,404 charts</text>
+  <text x="30" y="409" fill="#475569" font-size="10.1">Filter by pathway, peek withheld facts, and</text>
+  <text x="30" y="424" fill="#475569" font-size="10.1">deep-link into OpenMRS, OpenELIS, or SHR</text>
+
+  <rect x="318" y="356" width="268" height="78" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="5 3" />
+  <text x="332" y="377" fill="#134e4a" font-size="11.5" font-weight="700">Opt-In: --profile ips</text>
+  <text x="332" y="394" fill="#0f766e" font-size="10.1" font-weight="600">WAHS IPS Viewer · 127.0.0.1:14000/ips</text>
+  <text x="332" y="410" fill="#334155" font-size="10">Renders Patient/$summary directly from SHR</text>
+  <text x="332" y="424" fill="#334155" font-size="10">Shows consolidated transfer-in history</text>
+
+  <rect x="602" y="356" width="342" height="78" rx="10" fill="#f5f3ff" stroke="#4b2e83" stroke-width="1.4" stroke-dasharray="5 3" />
+  <text x="616" y="377" fill="#24133f" font-size="11.5" font-weight="700">Opt-In: --profile analytics</text>
+  <text x="616" y="394" fill="#4b2e83" font-size="10.1" font-weight="600">Data Pipes (:18090) → Spark (:10001) → Superset &amp; Catalyst</text>
+  <text x="616" y="410" fill="#475569" font-size="10">Materializes SHR into Parquet + Hive views (openelis)</text>
+  <text x="616" y="424" fill="#475569" font-size="10">Superset (:18088) · Catalyst UI (:13000) &amp; Gateway (:18000)</text>
+
+  <!-- Dashed connectors from runtime down to opt-in profiles -->
+  <line x1="452" y1="336" x2="452" y2="354" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#sbx-t)" />
+  <line x1="650" y1="336" x2="650" y2="354" stroke="#4b2e83" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#sbx-p)" />
+</svg>
