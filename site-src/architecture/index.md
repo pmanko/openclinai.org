@@ -42,7 +42,7 @@ The host application verifies the signed-in clinician or patient session and for
 The engine calls an open-weight model over a standard OpenAI `/v1/chat/completions` interface to draft an answer with bracketed `[N]` citations.
 
 #### Deterministic and narrow checks [Step 4 · Engine]
-Temporal and unit rules (`R1`–`R10`), optional small encoders, or cross-model review inspect the draft against retained source records.
+Temporal, dosage, and unit rules, optional compact encoders, or cross-model review inspect the draft against retained source records.
 
 #### Cited response and findings [Step 5 · Application]
 The application displays the answer alongside clickable source drawers and any review findings, without silently rewriting clinical prose.

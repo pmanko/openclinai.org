@@ -9,9 +9,9 @@ frontend (what the clinician sees)
 This stream remediates how a checked answer earns its labels. It takes over
 [checked-answers.md](checked-answers.md) A6 (label consolidation) and sets the bar every
 check must clear before it may change what a clinician sees. The arms and runs stay in
-checked-answers.md; judging stays in [judging.md](judging.md); the decision-layer
-experiment stays in [decision-layer-experiment.md](decision-layer-experiment.md) and is
-not changed by this spec (see "Interface with the decision-layer experiment").
+checked-answers.md; judging stays in [judging.md](judging.md); the compact classifier
+experiment is tracked separately in PhD Aim 3 and summarized on
+[openclinai.org/experiments/](https://openclinai.org/experiments/) (see "Interface with the decision-layer experiment").
 
 ## Findings (27 October 2026)
 
@@ -278,8 +278,8 @@ feed L8 (1123 points, held-out AUROC 0.695, no band at 0.8).
 
 ## Interface with the decision-layer experiment
 
-[decision-layer-experiment.md](decision-layer-experiment.md) (Jev, Laya, the local
-cross-encoder) is a separate thread and is not changed here. Shared surfaces, so neither
+The compact classifier work (Laya, local cross-encoder; summarized at
+[openclinai.org/experiments/](https://openclinai.org/experiments/)) is a separate thread and is not changed here. Shared surfaces, so neither
 thread blocks the other:
 
 - Inputs: that thread's Phase 0b replays the same captured traces and uses the same labelled

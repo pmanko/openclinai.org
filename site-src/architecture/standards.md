@@ -32,7 +32,7 @@ OpenClinAI assigns one published specification to each interoperability boundary
 ## Standard records across the six turn steps {#turn-records}
 [toc: Records across six steps]
 
-Introduced by Noori et al. in *Nature* in 2026, [MedLog-system ↗](https://github.com/MedLog-org/MedLog-system) provides a four-endpoint collector backed by OpenTelemetry and ClickHouse. The six turn steps from the [architecture overview](/architecture/index.html#turn-lifecycle) map onto those four endpoints and join external records through `output_event_id`.
+Introduced by Noori et al. in *Nature* in 2026, [MedLog-system ↗](https://github.com/mims-harvard/MedLog-system) provides a four-endpoint collector backed by OpenTelemetry and ClickHouse. The six turn steps from the [architecture overview](/architecture/index.html#turn-lifecycle) map onto those four endpoints and join external records through `output_event_id`.
 
 ::: svg turn-records.svg | MedLog v0.1 four-stage lifecycle and shared output_event_id joins across OpenMRS, WAHS HL7 AI-Provenance, and the Validation Harness | Steps 1 through 5 run asynchronously off the clinical response path; Step 6 attaches either live clinician feedback or post-hoc harness evaluation scores to the same output_event_id.
 

@@ -1,123 +1,45 @@
 # OpenClinAI roadmap
 
-This is the landscape of OpenClinAI's efforts: one row per thread, and the current
-priorities across them. Each delivery thread has its own spec written as a target
-path with checkboxes; an exploration links its research until the owner scopes it
-as a thread. Dated evidence lives in [`reviews/`](reviews/).
-[Architecture](architecture.md) owns component boundaries, product repositories
-own application behavior, and the harness owns experiments. The workspace refactor
-that created this layout (`PR-DECOMPOSITION-2026-09`) is complete and closed in its
-[closeout record](reviews/2026-10-02-refactor-closeout.md).
+One row per active delivery thread, and the current priorities across them. Each active thread has a single spec under `specs/` written as a target path with checkboxes; completed plans close into dated evidence records under [`reviews/`](reviews/). [Architecture](architecture.md) owns component boundaries, [`environments/README.md`](../environments/README.md) owns local stacks, product repositories own application behavior, and the harness owns experiments.
 
 ## Threads
 
 | Thread | Spec | State | Next |
 | --- | --- | --- | --- |
-| Local HIV research environment | [local-hiv-environment.md](local-hiv-environment.md) | Setup and reset restore the published default baseline in about 5 minutes; Ross's fresh install passed; account context reaches the model; the 18 October module heads need a rebuilt baseline | New default baseline for the 18 October heads; Docker-only prerequisites |
-| Provider parity and local inference efficiency | [provider-parity.md](provider-parity.md) | Hub reads its context once per answer: checked answers take 16–56 s here when the router reuses the chart's temporal facts, 83–204 s when it does not, against 7–51 s built-in | Cross-question reuse; OpenRouter comparison; Ross re-measures |
-| OpenMRS contribution (Track A) | [openmrs-contribution.md](openmrs-contribution.md) | All three stacks are merged upstream (QueryStore #92–#98 and backend #615–#623 on 29–30 October, #628 on 31 October, the frontend re-landed in #84 and #85); the fork mains mirror upstream and the umbrella pins the upstream heads ([record](reviews/2026-11-02-upstream-sync.md)) | The frontend `provider_not_permitted` PR and Dual-Provider release acceptance |
-| Review process and gates | [review-process.md](review-process.md) | Hooks, probes and source review implemented; evidence safeguards and Hub/harness support under verification | Review own-repository PRs in stack order; validate evidence and cross-component behavior |
-| Judging | [judging.md](judging.md) | C1 to C5 built on harness #200 and umbrella #28 (judge cards, repeated passes, a judge panel, blinded per-scenario sessions, per-pass drill-down) and used for every run since A2; one gpt-6-astra pass and one Opus pass per round (owner, 28 October); PRs open | Merge harness #200 to #202 and umbrella #28, then tick C1 to C5 |
-| Checked answers | [checked-answers.md](checked-answers.md) | Model-decoupled `quick` (deterministic checks only, replacing `single-12b-bare`) and `verified` (cross-model review + claim support, replacing `single-12b-checked`/`single-12b-verify`) execution modes live in `med-agent-hub` v2; A1–A4 and A7 complete ([D4 record](reviews/2026-10-28-confidence-labels-run-d4.md), [MedLog + Gemma 4 12B validation](reviews/2026-12-14-medlog-hub-eval-integration.md)) | Run B with 31B writer and L9 frontend findings view |
-| Confidence labels | [confidence-labels.md](confidence-labels.md) | Findings-not-grades labels built behind the profiles (Hub stack #41 to #50, ESM `findings-view`); five judged runs (A2, C, D3, D4) scored against the judge ([A2 and C](reviews/2026-10-28-confidence-labels-runs-a2-c.md), [D3](reviews/2026-10-28-confidence-labels-run-d3.md), [D4](reviews/2026-10-28-confidence-labels-run-d4.md)): LG1 and the `single-12b-bare` default decided by the owner (28 October), verification review hidden below LG1, entailment scorer closed and removed (L6), calibrated score has no 0.8 band | L9 frontend findings view, run B, and deterministic answer rules |
-| Answer rules | [answer-rules.md](answer-rules.md) | General deterministic rules in the Hub gate (Hub PR #52); held-out unjudged pass and a judged run on 15 fresh patients ([R10](reviews/2026-10-29-answer-rules-r10.md)): the window edit lifts the orders question from 5 to about 9, marks right 6 of 9 times but rare | A missed-return-visit rule; drug class and indication only with a classification source; merge the Hub stack |
+| Local environments & clinical sandbox | [environments/README.md](../environments/README.md) | Integrated 3-system clinical sandbox (`make sandbox-up`, public `ghcr.io/pmanko/sandbox-baseline:v0.2.0` across OpenMRS 3, OpenELIS 2, Central HAPI v8 SHR, optional `ips` & `analytics` profiles) complete and live at `/architecture/sandbox/` ([M5 acceptance](reviews/2026-12-21-clinical-sandbox-m5-acceptance.md)); legacy standalone stacks kept for component pin work | Keep baseline aligned with future dataset releases |
+| Runtime auditability & standards (`MedLog v0.1`) | [architecture.md](architecture.md) | Pinned `MedLog-system` stack (`make medlog-up`), Hub `TurnTrace`, `MEDLOG_CONTENT_MODE=redacted\|full`, SSE `x_medlog`, `POST /v1/medlog/feedback`, `wahs-engine` `AI-Provenance` binding, and `/architecture/standards/` live ([record](reviews/2026-12-14-medlog-hub-eval-integration.md)) | Consume traces in Aim 1–3 benchmarks and clinician review |
+| Provider parity and local inference efficiency | [provider-parity.md](provider-parity.md) | Hub reads its context once per answer: checked answers take 16–56 s when the router reuses temporal facts, 83–204 s when it does not, against 7–51 s built-in | Cross-question temporal reuse; OpenRouter comparison |
+| OpenMRS contribution (Track A) | [openmrs-contribution.md](openmrs-contribution.md) | Core stacks merged upstream (`QueryStore #92–#98`, backend `#615–#623`, `#628`, frontend `#84–#85`); fork mains mirror upstream ([record](reviews/2026-11-02-upstream-sync.md)) | Frontend `provider_not_permitted` PR and release acceptance |
+| Review process and gates | [review-process.md](review-process.md) | Hooks, probes, and source review implemented; evidence safeguards active | Maintain stack-order review discipline |
+| Judging | [judging.md](judging.md) | Judge cards, repeated passes, cross-family panel, blinded per-scenario sessions, and per-pass drill-down active across evaluation runs | Add per-case `+/-` criterion scoring and HealthBench/NOHARM AC1 calibration (Aim 1) |
+| Checked answers | [checked-answers.md](checked-answers.md) | Model-decoupled `quick` and `verified` modes live in `med-agent-hub` v2; findings-not-rewrites policy active ([D4 record](reviews/2026-10-28-confidence-labels-run-d4.md), [MedLog validation](reviews/2026-12-14-medlog-hub-eval-integration.md)) | Run B with 31B writer and L9 frontend findings view |
+| Confidence labels | [confidence-labels.md](confidence-labels.md) | Findings-not-grades policy decided; LG1 active; local entailment scorer closed (L6) ([D4 record](reviews/2026-10-28-confidence-labels-run-d4.md)) | L9 frontend findings view and deterministic answer rules |
+| Answer rules | [answer-rules.md](answer-rules.md) | Deterministic rules verified on 15 held-out patients ([R10](reviews/2026-10-29-answer-rules-r10.md)) | Missed-return-visit rule; merge remaining Hub rules |
 | Catalyst delivery | [catalyst-delivery.md](catalyst-delivery.md) | Four journeys demonstrated; acceptance open | FP-009 and FP-010 |
-| Local stacks, alone and together | [local-stacks.md](local-stacks.md) | Each stack alone and both run together on one Hub at OpenELIS Global 2 3.3.0; optional pinned `MedLog v0.1` audit stack (`make medlog-up/status/smoke/down`) verified end-to-end on 14 December ([record](reviews/2026-12-14-medlog-hub-eval-integration.md)) | The harness Catalyst suite's retired base SQL and the Hub's missing qwen2.5-14b token count |
-| Integrated clinical sandbox (EMR, LIS, Central SHR) | [clinical-sandbox.md](clinical-sandbox.md) | Architecture locked: dedicated Central HAPI FHIR v8 SHR (`$summary`, SMART `L3` CQL, `Subscription`s) separate from OpenELIS's private sidecar, pre-baked into one GHCR multi-store baseline image from `clinical-fhir-datasets` `v0.2.0` | Checkpoint 1 (`shr-hapi` compose topology and health smoke) |
-| Runtime clinical auditability & standards (`MedLog v0.1`) | [local-stacks.md](local-stacks.md) & [architecture.md](architecture.md) | Pinned `MedLog-system` stack, Hub `TurnTrace` (`JsonlTraceSink` + `MedLogHttpSink`), W3C `traceparent` + OpenLineage linkage, harness `validate verify-medlog`, live 8-cell Gemma 4 12B readout ([report](https://reports.openclinai.org/2026-12-14-medlog-hub-gemma4-12b-validation/)), and public `/architecture/` + `/architecture/standards/` pages live | Phase 2 propagation: `MEDLOG_CONTENT_MODE=redacted`, Hub SSE `x_medlog` + `POST /v1/medlog/feedback`, `wahs-engine` redacted default, and OpenMRS `ChartSearchAI` clinician feedback relay |
-| Website and publication | [website-publication.md](website-publication.md) | Documentation site deploys from `main`; landing site (`/`, `/architecture/`, `/architecture/standards/`, `/wahs/`) and 51-run `reports.openclinai.org` catalog live from the umbrella website proxy | Audit item W04 |
-| WA Health Summary (WAHS) | [wahs.md](wahs.md) | Standalone `wahs-engine` (`wahs_core` verbatim-first condensation + 5 modular `wahs_extensions/` enrichers including offline `CIEL` + `RxNorm/ATC/CVX/LOINC` SQLite), unified `/api/health-chat` web/mobile stack (`compose/wahs-cloud`), isolated `wahs-sandbox-engine`, 5-page `/wahs/` reference site, and blind dual-judged H200 ablation studies ([32k enrichers](../reports/2026-11-26-wahs-32k-modular-enrichers-ablation-eval/index.html), [16k retrieval](../reports/2026-11-26-wahs-16k-tier2-retrieval-recovery-eval/index.html)) complete | Shared CIRG compose integration, declarative `ips-builder` & `record-reconcile` skills + UI proposal callbacks, cross-lingual & scope-guardrail evaluation, and ONC/ASTP EHIgnite Phase 2 readiness |
-| Decision-layer experiment (Jev, Laya) | [decision-layer-experiment.md](decision-layer-experiment.md) | Proposed; aligned 27 October with the label-only pipeline in [checked-answers.md](checked-answers.md) | Decisions D1–D5 |
-| Clinical knowledge bases | No umbrella spec yet. The Hub ships one static knowledge-base source; the harness holds the [research notes](https://github.com/pmanko/clinical-ai-validation-harness/blob/main/specs/artifacts/planning/clinical-kb-research.md) | Exploration | Owner decides whether to scope a thread |
-| Validation methodology and ChartSearchAI audit | [chartsearch-validation.md](chartsearch-validation.md) and the [harness](https://github.com/pmanko/clinical-ai-validation-harness/blob/main/README.md) ([evaluation methodology brief](https://github.com/pmanko/clinical-ai-validation-harness/blob/main/specs/artifacts/planning/eval-methodology-brief.md)) | Goals 1 & 2 scoped: incremental SSE telemetry, token/cache accounting, live Hub main-answer streaming, and out-of-the-box vs. parity `bundled` attribution | V1–V6 implementation and verification, then Goal 3 multi-session and hardware benchmarking |
-| Workspace and validation refactor (Track B) | [closeout record](reviews/2026-10-02-refactor-closeout.md) | Complete, 2 October | None |
+| Website and publication | [website-publication.md](website-publication.md) | Landing site (`/`, `/architecture/`, `/architecture/standards/`, `/architecture/sandbox/`, `/experiments/`, `/wahs/`) and `reports.openclinai.org` live | Audit item W04 |
+| WA Health Summary (WAHS) | [wahs.md](wahs.md) | Standalone `wahs-engine`, unified `/api/health-chat`, 5-page `/wahs/` site, and H200 ablation studies live | Shared CIRG compose integration, `/share` skills, EHIgnite Phase 2 readiness |
+| Compact classifiers & post-training lab | [openclinai.org/experiments/](https://openclinai.org/experiments/) | 8-module training and `85:1` calibration pipeline built in `the-laboratory` ([tutorial](https://tutorials.pmanko.dev/laya-decision-layer/)); execution consolidated into PhD Aim 3 (`hq/streams/03b`) | Four-role dataset expansion, teacher distillation, and trace-replay gates |
+| Clinical knowledge bases | Harness [research notes](https://github.com/pmanko/clinical-ai-validation-harness/blob/main/specs/artifacts/planning/clinical-kb-research.md) | Static KB source + offline CIEL glossary live in Hub | Expand modular WHO SMART HIV L1–L3 pack (Aim 2) |
+| Validation methodology and ChartSearchAI audit | [chartsearch-validation.md](chartsearch-validation.md) | V1–V10 complete ([audit record](reviews/2026-11-03-chartsearch-validation-audit.md)) | Multi-tier benchmark sweeps (Aim 2) |
 
 ## Current priorities
 
-1. [Review process and gates](review-process.md): harden evidence handling, support Hub and harness, and review the open fork PRs
-   in dependency order.
-2. [OpenMRS contribution delivery](openmrs-contribution.md): the
-   [target path](openmrs-contribution.md#target-path): the fresh-reviewer
-   findings in their owning layers, the local boot check of the stack tops, then
-   the maintainer's review and the merge order.
-3. [Answer rules](answer-rules.md): general deterministic rules for the judged
-   fault patterns, measured on held-out patients (R10); the default is the bare
-   profile and LG1 is set ([confidence labels](confidence-labels.md)).
-4. [Checked answers](checked-answers.md): run B on the remediated Hub, then the
-   default profile from the judged runs.
-5. [Provider parity](provider-parity.md): close the remaining gap, the router's
-   reuse of the chart's temporal facts across questions, so Hub answers are at
-   least as fast as the built-in provider.
-6. [Local HIV research environment](local-hiv-environment.md): setup needs only
-   Docker and the native model router.
-7. [Local stacks, alone and together](local-stacks.md): the two harness suite
-   defects the shared run found.
-8. [Catalyst delivery](catalyst-delivery.md): owner acceptance of the four local and
-   server journeys and publication verification.
-9. [Website and publication](website-publication.md): close audit item W04.
-10. [Decision-layer experiment](decision-layer-experiment.md): owner review of the
-   proposal.
-11. [ChartSearchAI validation audit](chartsearch-validation.md): incremental SSE
-   stream telemetry, token/cache metrics, live Hub main-answer streaming,
-   out-of-the-box vs. parity `bundled` attribution, multi-session clinical
-   concurrency, hardware sizing matrix, and project overview pages (V1–V10).
+1. **Aim 1 evaluation & judging** ([judging.md](judging.md)): per-case `+/-` criterion scoring, direct API judge runner, HealthBench/NOHARM AC1 calibration, and stratified HIV benchmark scenarios over `make sandbox-up`.
+2. **Aim 2 cross-tier engineering** ([checked-answers.md](checked-answers.md), [answer-rules.md](answer-rules.md), [provider-parity.md](provider-parity.md)): visit-wide cached vs. question-specific chart preparation, modular WHO SMART HIV L1–L3 pack, and deterministic pre-display guardrails.
+3. **Aim 3 compact classifiers** ([openclinai.org/experiments/](https://openclinai.org/experiments/)): four-role dataset expansion, `85:1` prior-shift calibration, and offline trace-replay gates before live cascade integration.
+4. **Applied endpoints** ([openmrs-contribution.md](openmrs-contribution.md), [wahs.md](wahs.md), [catalyst-delivery.md](catalyst-delivery.md)): upstream OpenMRS PRs, WAHS EHIgnite Phase 2 handoff, and Catalyst acceptance.
 
-Upstream merging, deployment changes and release or clinical signoffs are not
-authorized by any item here; each thread spec names its signoffs.
+Upstream merging, deployment changes, and clinical signoffs are not authorized by any item here; each thread spec names its signoffs.
 
 ## Standing checks
 
-- `Workspace` workflow: umbrella unit tests and `scripts/check_workspace.py` on a
-  recursive checkout.
-- `operations` workflow: workspace operation tests, the assembled QueryStore and
-  ChartSearchAI source build, and ESM verification.
+- `Workspace` workflow: `python3 -m unittest discover -s tests -v` and `python3 scripts/check_workspace.py` on a recursive checkout.
+- `operations` workflow: workspace operation tests, assembled QueryStore and ChartSearchAI source build, and ESM verification.
 - Pages workflow: website tests, build, rendered link and asset checks, deploy.
-- Harness independence is asserted by `tests/test_operation_ownership.py`. Product,
-  deployed-runtime and clinical acceptance need real-interface evidence recorded in
-  the stream specs.
+- Harness independence is asserted by `tests/test_operation_ownership.py`. Product, deployed-runtime, and clinical acceptance need real-interface evidence recorded in dated reviews under `specs/reviews/`.
 
 ## Outstanding decisions
 
-- **Fork-main pushes:** fork mains are mirrors of the upstream mains that the
-  umbrella pins ([AGENTS.md](../AGENTS.md)). Since 2 November each fork's `main`
-  is guarded by a ruleset (required checks, no force pushes) with the repository
-  admin role on its bypass list, so `gh repo sync --force` from upstream goes
-  through without a settings change; the pre-push hook still refuses local pushes
-  to a default branch ([record](reviews/2026-11-02-upstream-sync.md#fork-mains)).
-- **Data tooling:** assign a maintained owner for reusable migration and
-  terminology utilities outside the validation runner.
-- **Public hosting:** decide repository organization, visibility or hosting changes
-  separately from documentation cleanup.
-- **External consumers:** the Hub README and Catalyst documents link roadmap
-  section anchors that no longer exist; update them when those components next
-  publish.
-- **Decision-layer experiment:** decisions D1 to D5 are recorded in
-  [its spec](decision-layer-experiment.md).
-
-## Evidence
-
-- [2 October documentation audit](reviews/2026-10-02-documentation-audit.md)
-- [2 October refactor closeout](reviews/2026-10-02-refactor-closeout.md)
-- [7 October context evaluation](reviews/2026-10-07-context-evaluation.md)
-- [7 October Track A remediation record](reviews/2026-10-07-track-a-remediation.md)
-- [10 October revamp audit and experiment proposal](reviews/2026-10-10-revamp-audit-and-jev-experiment.md)
-- [13 October Appointments fresh-import root cause](reviews/2026-10-13-appointments-fresh-import-root-cause.md)
-- [14 October fresh setup acceptance](reviews/2026-10-14-fresh-setup-acceptance.md)
-- [16 October account context](reviews/2026-10-16-account-context.md)
-- [16 October decision-layer research update](reviews/2026-10-16-decision-layer-research-update.md)
-- [16 October provider parity findings](reviews/2026-10-16-provider-parity-findings.md)
-- [17 October provider parity measurements](reviews/2026-10-17-provider-parity-measurements.md)
-- [18 October Track A upstream sync](reviews/2026-10-18-track-a-upstream-sync.md)
-- [18 October landing publication](reviews/2026-10-18-landing-publication.md)
-- [19 October Track A review revalidation](reviews/2026-10-19-track-a-review-revalidation.md)
-- [20 October Track A end-to-end check on the stack tips](reviews/2026-10-20-track-a-e2e.md)
-- [20 October Track A independent review and fixes](reviews/2026-10-20-track-a-review-round.md)
-- [20 October QueryStore #88 retrieval diversity evaluation](reviews/2026-10-20-querystore-88-retrieval-diversity.md)
-- [21 October cutover to gh-stack stacks on the OpenMRS repositories](reviews/2026-10-21-stack-cutover.md)
-- [21 October maintainer round on the new stacks: inventory and harness gaps](reviews/2026-10-21-maintainer-round-on-the-stacks.md)
-- [30 October WAHS Phase 2 evaluation report](reviews/2026-10-30-wahs-evaluation-report.md)
-- [31 October WAHS Phase 3 local validation and de-saturated ablation closeout](reviews/2026-10-31-wahs-phase3-local-validation.md)
-- [2 November Track A upstream sync: merged stacks, fork mains and pins](reviews/2026-11-02-upstream-sync.md)
-- [2 November WAHS 7-family simple-profile benchmark and KB ablation](reviews/2026-11-02-wahs-simple-profiles-multi-family-eval.md)
-- [3 November ChartSearchAI validation audit and attribution](reviews/2026-11-03-chartsearch-validation-audit.md)
-- [14 December MedLog v0.1 Hub and validation harness end-to-end verification](reviews/2026-12-14-medlog-hub-eval-integration.md)
+- **Fork-main pushes:** fork mains mirror upstream mains ([AGENTS.md](../AGENTS.md)). Since 2 November each fork's `main` is guarded by a ruleset (required checks, no force pushes) with admin bypass for `gh repo sync --force` ([record](reviews/2026-11-02-upstream-sync.md#fork-mains)).
+- **Data tooling:** assign a maintained owner for reusable migration and terminology utilities outside the validation runner.
+- **Public hosting:** decide repository organization, visibility, or hosting changes separately from documentation cleanup.

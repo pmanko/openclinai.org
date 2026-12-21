@@ -1,6 +1,6 @@
 # Decision-layer research update: mechanism, Laya, access and the Hub map
 
-**Date:** 16 October 2026 · **Spec:** [`DECISION-LAYER-2026-10`](../decision-layer-experiment.md) ·
+**Date:** 16 October 2026 · **Spec:** `DECISION-LAYER-2026-10` (retired; consolidated into PhD Aim 3 and [openclinai.org/experiments/](https://openclinai.org/experiments/)) ·
 **Kind:** desk review before owner decisions; no run was made.
 
 This record updates the [10 October audit and proposal](2026-10-10-revamp-audit-and-jev-experiment.md)

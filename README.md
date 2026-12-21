@@ -77,22 +77,20 @@ Each product supplies its own build and test instructions.
 
 ### Shared development
 
-For a fresh OpenMRS instance with the HIV dataset, ChartSearchAI and research
-accounts, follow the [research setup guide](environments/README.md) and run
-`make chartsearch-research-setup`. This imports the baseline; it is not an upgrade.
-After setup, `make local-stack-up` starts the whole environment with the saved
-data and local settings. Stop it with `make local-stack-down`.
+For the default local clinical environment—all 5,404 `datasets-v0.2.0` HIV charts across OpenMRS 3, OpenELIS Global 2, and a Central HAPI FHIR v8 Shared Health Record with one shared Med Agent Hub—follow the [local environments guide](environments/README.md) and run `make sandbox-up`.
 
 The root `Makefile` provides the shared environment and product build commands:
 
 | Command | Purpose |
 | --- | --- |
+| `make sandbox-up` | Start the default 3-system Clinical Sandbox (first boot restores pre-baked `sandbox-baseline:v0.2.0`). |
+| `make sandbox-down` | Stop the Clinical Sandbox (including optional `ips` / `analytics` profiles). |
+| `make sandbox-reset` | Reset the Clinical Sandbox back to the clean pre-baked baseline. |
+| `make medlog-up` | Start the optional local MedLog v0.1 telemetry stack (ClickHouse + HyperDX). |
 | `make openmrs-source-pair-build` | Build QueryStore, then ChartSearchAI, and stage their modules. |
 | `make chartsearch-esm-build` | Build and stage the OpenMRS frontend. |
-| `make local-stack-up` | Start the prepared OpenMRS, Hub and model-router environment. |
-| `make local-stack-down` | Stop the local environment. |
-| `make chartsearch-research-setup` | Fresh HIV OpenMRS setup and seven research accounts. |
-| `make catalyst-mvp-up` | Start the configured Catalyst environment, retaining existing data. |
+| `make local-stack-up` | Start the legacy standalone OpenMRS + Hub stack for isolated module work. |
+| `make catalyst-mvp-up` | Start the legacy standalone Catalyst environment, retaining existing data. |
 | `make validate-run SET=demo` | Run the selected validation experiment against prepared services. |
 
 Read the component's setup instructions before building or starting it. Product

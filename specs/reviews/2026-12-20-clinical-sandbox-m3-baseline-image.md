@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20 ·
 **Branch / PR:** `s1/sandbox-baseline-image` (`pmanko/openclinai.org#88`) ·
-**Spec:** [../clinical-sandbox.md](../clinical-sandbox.md) ·
+**Spec:** [../../environments/README.md](../../environments/README.md) (consolidated from `clinical-sandbox.md`) ·
 **Result:** pass
 
 ## Scope verified

@@ -43,9 +43,9 @@ comparisons in the picker.
       cache does the rest. Re-run
       ([17 October](reviews/2026-10-17-provider-parity-measurements.md#hub-reads-the-records-once)).
 - [ ] Hub sends less for narrow questions: a smaller recent core and each profile's
-      window sized to its model. Relevance-led admission belongs to
-      [decision-layer P3.4](decision-layer-experiment.md#phase-3-hub-decision-making-design-review-before-code),
-      gated by G0. Re-run, and spot-check answers on ChartSearchAI's 40-cell
+      window sized to its model. Relevance-led admission belongs to the Aim 3 compact
+      classifier work ([openclinai.org/experiments/](https://openclinai.org/experiments/)),
+      gated by offline trace replay. Re-run, and spot-check answers on ChartSearchAI's 40-cell
       question set, which needs its demo patients loaded (none are in the HIV
       database).
 - [x] A "fast checked" profile without In-Depth for live sessions, as an explicit
