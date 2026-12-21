@@ -1,0 +1,109 @@
+{
+  "resourceType": "Bundle",
+  "type": "transaction",
+  "entry": [
+    {
+      "fullUrl": "http://openclinai.org/fhir/Library/who-smart-hiv-viral-load-l3",
+      "resource": {
+        "resourceType": "Library",
+        "id": "who-smart-hiv-viral-load-l3",
+        "url": "http://openclinai.org/fhir/Library/who-smart-hiv-viral-load-l3",
+        "name": "WHOSMARTHIVViralLoadL3",
+        "title": "WHO SMART HIV Viral Load L3 Decision Logic",
+        "version": "0.2.0",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/library-type",
+              "code": "logic-library",
+              "display": "Logic Library"
+            }
+          ]
+        },
+        "content": [
+          {
+            "contentType": "text/cql",
+            "data": "bGlicmFyeSBXSE9TTUFSVEhJVlZpcmFsTG9hZEwzIHZlcnNpb24gJzAuMi4wJwoKdXNpbmcgRkhJUiB2ZXJzaW9uICc0LjAuMScKCmNvbnRleHQgUGF0aWVudAoKZGVmaW5lICJWaXJhbExvYWRPYnNlcnZhdGlvbnMiOgogIFtPYnNlcnZhdGlvbl0gTwogICAgd2hlcmUgTy5zdGF0dXMudmFsdWUgPSAnZmluYWwnCiAgICAgIGFuZCBleGlzdHMgKAogICAgICAgIE8uY29kZS5jb2RpbmcgQwogICAgICAgICAgd2hlcmUgQy5jb2RlLnZhbHVlIGluIHsgJzIwNDQ3LTknLCAnMjU4MzYtOCcsICcyOTU0MS0wJywgJzUwMTctOScsICc4NTYnIH0KICAgICAgKQogICAgICBhbmQgTy52YWx1ZSBpcyBGSElSLlF1YW50aXR5CgpkZWZpbmUgIkhhc1Vuc3VwcHJlc3NlZFZpcmFsTG9hZCI6CiAgZXhpc3RzICgKICAgICJWaXJhbExvYWRPYnNlcnZhdGlvbnMiIE8KICAgICAgd2hlcmUgKE8udmFsdWUgYXMgRkhJUi5RdWFudGl0eSkudmFsdWUudmFsdWUgPj0gMTAwMC4wCiAgKQoKZGVmaW5lICJIYXNMb3dMZXZlbFZpcmVtaWEiOgogIG5vdCAiSGFzVW5zdXBwcmVzc2VkVmlyYWxMb2FkIgogICAgYW5kIGV4aXN0cyAoCiAgICAgICJWaXJhbExvYWRPYnNlcnZhdGlvbnMiIE8KICAgICAgICB3aGVyZSAoTy52YWx1ZSBhcyBGSElSLlF1YW50aXR5KS52YWx1ZS52YWx1ZSA+PSAyMDAuMAogICAgICAgICAgYW5kIChPLnZhbHVlIGFzIEZISVIuUXVhbnRpdHkpLnZhbHVlLnZhbHVlIDwgMTAwMC4wCiAgICApCgpkZWZpbmUgIkhhc1BlbmRpbmdMYWJUYXNrIjoKICBleGlzdHMgKAogICAgW1Rhc2tdIFQKICAgICAgd2hlcmUgVC5zdGF0dXMudmFsdWUgaW4geyAnaW4tcHJvZ3Jlc3MnLCAncmVxdWVzdGVkJywgJ3JlYWR5JyB9CiAgKQo="
+          }
+        ]
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Library/who-smart-hiv-viral-load-l3"
+      }
+    },
+    {
+      "fullUrl": "http://openclinai.org/fhir/PlanDefinition/who-smart-hiv-viral-load-l3",
+      "resource": {
+        "resourceType": "PlanDefinition",
+        "id": "who-smart-hiv-viral-load-l3",
+        "url": "http://openclinai.org/fhir/PlanDefinition/who-smart-hiv-viral-load-l3",
+        "name": "WHOSMARTHIVViralLoadL3Plan",
+        "title": "WHO SMART HIV Viral Load L3 Guidance",
+        "version": "0.2.0",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/plan-definition-type",
+              "code": "eca-rule",
+              "display": "ECA Rule"
+            }
+          ]
+        },
+        "library": [
+          "http://openclinai.org/fhir/Library/who-smart-hiv-viral-load-l3"
+        ],
+        "action": [
+          {
+            "id": "unsuppressed-vl-eac",
+            "title": "WHO HIV L3 Alert: Unsuppressed Viral Load (>=1000 copies/mL)",
+            "description": "Initiate Enhanced Adherence Counseling (EAC), assess for drug interactions or resistance, and repeat HIV-1 viral load in 3 months.",
+            "condition": [
+              {
+                "kind": "applicability",
+                "expression": {
+                  "language": "text/cql-identifier",
+                  "expression": "HasUnsuppressedViralLoad"
+                }
+              }
+            ]
+          },
+          {
+            "id": "low-level-viremia",
+            "title": "WHO HIV L3 Alert: Low-Level Viremia (200-999 copies/mL)",
+            "description": "Provide structured adherence support and repeat HIV-1 viral load testing per WHO consolidated HIV guidelines.",
+            "condition": [
+              {
+                "kind": "applicability",
+                "expression": {
+                  "language": "text/cql-identifier",
+                  "expression": "HasLowLevelViremia"
+                }
+              }
+            ]
+          },
+          {
+            "id": "pending-lab-task",
+            "title": "WHO HIV L3 Tracking: Active Pending Laboratory Order",
+            "description": "Reconcile pending regional laboratory Task before placing duplicate test orders.",
+            "condition": [
+              {
+                "kind": "applicability",
+                "expression": {
+                  "language": "text/cql-identifier",
+                  "expression": "HasPendingLabTask"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "request": {
+        "method": "PUT",
+        "url": "PlanDefinition/who-smart-hiv-viral-load-l3"
+      }
+    }
+  ]
+}

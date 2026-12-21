@@ -36,7 +36,7 @@ WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
+Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|workflows-smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
 EOF
 }
 
@@ -75,7 +75,7 @@ while (( $# > 0 )); do
 done
 
 case "${CMD}" in
-  up|down|status|reset|smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
+  up|down|status|reset|smoke|workflows-smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
   *)
     usage
     exit 2
@@ -109,7 +109,7 @@ run_sandbox_reset() {
 
   if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
     if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
-      && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
+      && med_agent_hub_image_matches_pin; then
       build_args+=(--no-build)
     fi
   fi
@@ -171,6 +171,12 @@ sync_openelis_docker() {
     --shr-url "${SHR_INTERNAL_URL}"
 }
 
+med_agent_hub_image_matches_pin() {
+  local current_rev
+  current_rev="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "med-agent-hub:dev" 2>/dev/null || true)"
+  [[ -n "${HUB_BUILD_REVISION:-}" && "${current_rev}" == "${HUB_BUILD_REVISION}" ]]
+}
+
 ensure_sandbox_env() {
   mkdir -p "${STATE_DIR}"
   if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
@@ -210,6 +216,10 @@ PY
 
   export MED_AGENT_HUB_UID="${MED_AGENT_HUB_UID:-$(id -u)}"
   export MED_AGENT_HUB_GID="${MED_AGENT_HUB_GID:-$(id -g)}"
+  export QUERYSTORE_BASE_URL="${QUERYSTORE_BASE_URL:-http://backend:8080/openmrs}"
+  export QUERYSTORE_USERNAME="${QUERYSTORE_USERNAME:-${CHARTSEARCH_ADMIN_USER:-admin}}"
+  export QUERYSTORE_PASSWORD="${QUERYSTORE_PASSWORD:-${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}}"
+  export MEDLOG_API_KEY="${MEDLOG_API_KEY:-openclinai-medlog-local-dev}"
   if [[ -z "${HUB_BUILD_REVISION:-}" ]]; then
     HUB_BUILD_REVISION="$(git -C "${ROOT}/targets/med-agent-hub" rev-parse HEAD)"
     export HUB_BUILD_REVISION
@@ -253,7 +263,7 @@ case "${CMD}" in
     build_args=()
     if [[ "${SANDBOX_BUILD:-0}" != "1" ]]; then
       if docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1 \
-        && docker image inspect "med-agent-hub:dev" >/dev/null 2>&1; then
+        && med_agent_hub_image_matches_pin; then
         build_args+=(--no-build)
       fi
     fi
@@ -270,6 +280,14 @@ case "${CMD}" in
     ;;
   reset)
     run_sandbox_reset
+    ;;
+  workflows-smoke)
+    sync_openelis_docker
+    ensure_sandbox_env
+    python3 "${ROOT}/scripts/sandbox-workflows-smoke.py" \
+      --env-file "${SANDBOX_ENV_FILE}" \
+      --compose-file "${COMPOSE_FILE}" \
+      --output "${SANDBOX_WORKFLOWS_SMOKE_OUTPUT:-${STATE_DIR}/m4-workflows-smoke.json}"
     ;;
   bake)
     if [[ ! -f "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" ]]; then

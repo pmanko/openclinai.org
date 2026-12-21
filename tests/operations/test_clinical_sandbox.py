@@ -151,6 +151,7 @@ def test_render_openelis_properties_wires_shr_without_altering_coresident_fhirst
     assert parsed["org.openelisglobal.remote.source.updateStatus"] == "true"
     assert parsed["org.openelisglobal.fhir.subscriber"] == "http://shr-hapi:8080/fhir/"
     assert parsed["org.openelisglobal.fhir.subscriber.allowHTTP"] == "true"
+    assert parsed["org.openelisglobal.fhir.subscriber.backup.interval"] == "1"
     PROPS.verify_properties(rendered)
 
 
@@ -164,3 +165,33 @@ def test_render_and_verify_reject_altered_fhirstore_uri():
 
     with pytest.raises(ValueError, match="fhirstore.uri"):
         PROPS.verify_properties(altered)
+
+
+def test_hub_service_wires_querystore_shr_and_medlog_endpoints_without_default_secrets():
+    """Invariant: med-agent-hub receives non-secret internal URLs with empty secret fallbacks."""
+    env = SERVICES["med-agent-hub"]["environment"]
+    assert env["QUERYSTORE_BASE_URL"] == "${QUERYSTORE_BASE_URL:-http://backend:8080/openmrs}"
+    assert env["SHR_FHIR_BASE_URL"] == "${SHR_FHIR_BASE_URL:-http://shr-hapi:8080/fhir}"
+    assert env["TEAM_TRACE_DIR"] == "/app/trace"
+    assert env["MEDLOG_ENDPOINT"] == "${MEDLOG_ENDPOINT:-http://host.docker.internal:15000}"
+    assert env["QUERYSTORE_PASSWORD"] == "${QUERYSTORE_PASSWORD:-}"
+    assert env["MEDLOG_API_KEY"] == "${MEDLOG_API_KEY:-}"
+
+
+def test_who_smart_hiv_cql_bundle_contains_library_and_plan_definition():
+    """Behavior: CQL transaction bundle carries valid Library (text/cql) and PlanDefinition."""
+    import base64
+    import json
+
+    bundle_path = ROOT / "environments/clinical-sandbox/fhir/who-smart-hiv-viral-load-l3.json"
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    assert bundle["resourceType"] == "Bundle"
+    assert bundle["type"] == "transaction"
+    by_type = {e["resource"]["resourceType"]: e["resource"] for e in bundle["entry"]}
+    assert "Library" in by_type and "PlanDefinition" in by_type
+    cql_b64 = by_type["Library"]["content"][0]["data"]
+    cql_text = base64.b64decode(cql_b64).decode("utf-8")
+    assert "HasUnsuppressedViralLoad" in cql_text
+    assert "HasLowLevelViremia" in cql_text
+    assert "HasPendingLabTask" in cql_text
+    assert by_type["PlanDefinition"]["library"] == [by_type["Library"]["url"]]
