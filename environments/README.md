@@ -194,3 +194,95 @@ make chartsearch-research-setup REBUILD_BASELINE=1
   settings belong in `.env.chartsearch`; no generated credential file is needed.
 - Do not rerun first setup to fix an ordinary startup failure: it replaces the
   database. Restart with `make local-stack-down` then `make local-stack-up`.
+
+## Integrated Clinical Sandbox
+
+The integrated clinical sandbox runs all 5,404 `v0.2.0` HIV patients across
+OpenMRS 3, stock OpenELIS Global 2, and a dedicated Central HAPI FHIR v8 SHR,
+served by one shared Med Agent Hub. See
+[`specs/clinical-sandbox.md`](../specs/clinical-sandbox.md) for architecture
+boundaries and design decisions.
+
+### Quickstart
+
+```sh
+make sandbox-up
+```
+
+On first boot, `make sandbox-up` pulls the digest-pinned `sandbox-baseline:v0.2.0`
+image from GHCR and restores all three stores, Lucene indexes, and QueryStore
+ONNX vectors with zero re-embedding. Later starts keep local state untouched.
+
+| Task | Command |
+| --- | --- |
+| Start or resume default stack | `make sandbox-up` |
+| Check container status and URLs | `make sandbox-status` |
+| Reset to clean pre-baked baseline | `make sandbox-reset` |
+| Stop stack and keep volumes | `make sandbox-down` |
+| Stop stack and delete volumes | `SANDBOX_PURGE=1 ./scripts/clinical-sandbox.sh down` |
+
+### Opt-In Profiles
+
+Heavy analytics services and the WAHS IPS viewer stay off by default. Pass one
+or both profiles to `./scripts/clinical-sandbox.sh up`:
+
+```sh
+./scripts/clinical-sandbox.sh up --profile ips
+./scripts/clinical-sandbox.sh up --profile analytics
+./scripts/clinical-sandbox.sh up --profile ips --profile analytics
+```
+
+Set `SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport` when
+running a fast partial Data Pipes sync instead of scanning all 423,942
+`Observation` resources. Running `make sandbox-down` stops both default and
+opt-in profile containers.
+
+### Loopback Endpoints and Ports
+
+Every published port binds strictly to `127.0.0.1`. OpenELIS's co-resident
+`fhir.openelis.org` sidecar and `db.openelis.org` stay unpublished on the
+internal `openelis-internal` Docker network.
+
+| Service | Profile | Endpoint |
+| --- | --- | --- |
+| OpenMRS 3 UI | default | <http://127.0.0.1:8088/openmrs/spa> |
+| OpenMRS FHIR2 R4 | default | <http://127.0.0.1:8088/openmrs/ws/fhir2/R4/> |
+| Central HAPI FHIR v8 SHR | default | <http://127.0.0.1:8090/fhir/metadata> |
+| OpenELIS 2 UI | default | <https://127.0.0.1:28443/> |
+| OpenELIS 2 App | default | <https://127.0.0.1:28445/OpenELIS-Global/> |
+| Med Agent Hub | default | <http://127.0.0.1:18081/health> |
+| WAHS IPS Viewer | `ips` | <http://127.0.0.1:14000/ips> |
+| FHIR Data Pipes | `analytics` | <http://127.0.0.1:18090/actuator/health> |
+| Spark ThriftServer | `analytics` | `jdbc:hive2://127.0.0.1:10001/openelis` |
+| Superset UI | `analytics` | <http://127.0.0.1:18088/> |
+| Catalyst Gateway | `analytics` | <http://127.0.0.1:18000/health> |
+| Catalyst UI | `analytics` | <http://127.0.0.1:13000/> |
+
+### Login Accounts and Runtime Credentials
+
+Runtime passwords for OpenELIS, Superset, and databases are generated on first
+boot into `artifacts/clinical-sandbox/sandbox.env` with mode `0600`.
+
+| System | Username | Password |
+| --- | --- | --- |
+| OpenMRS 3 | `admin` | `Admin123` |
+| OpenMRS 3 | `eval-doctor`, `eval-clinical-officer`, `eval-nurse`, `eval-pharmacy`, `eval-counsellor`, `eval-records`, `eval-peer` | `Admin123` |
+| OpenELIS 2 | `admin` | `OPENELIS_DEFAULT_PW` in `artifacts/clinical-sandbox/sandbox.env` |
+| Superset | `admin` | `SUPERSET_ADMIN_PASSWORD` in `artifacts/clinical-sandbox/sandbox.env` |
+| Central SHR | none | Loopback-only sandbox endpoint |
+| WAHS IPS Viewer | none | Loopback-only sandbox endpoint |
+
+### Patient Launchpad
+
+Restoring the baseline writes a static launchpad to
+`artifacts/clinical-sandbox/sandbox.html`. Open it directly in a browser to
+filter all 5,404 patients by clinical pathway, inspect withheld facts, and
+deep-link into OpenMRS, OpenELIS, and Central SHR.
+
+### Verification Smokes
+
+| Check | Command | Prerequisites |
+| --- | --- | --- |
+| Core topology, SHR ops, and sidecar isolation | `make sandbox-smoke` | Default stack running |
+| Loops A, B, and C AI workflows + MedLog | `make sandbox-workflows-smoke` | Default stack, `llama-router`, and `MedLog` |
+| Opt-in `ips` and `analytics` overlays | `make sandbox-profiles-smoke` | Stack running with `--profile ips --profile analytics` |

@@ -36,7 +36,7 @@ WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|workflows-smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
+Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|workflows-smoke|profiles-smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
 EOF
 }
 
@@ -75,7 +75,7 @@ while (( $# > 0 )); do
 done
 
 case "${CMD}" in
-  up|down|status|reset|smoke|workflows-smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
+  up|down|status|reset|smoke|workflows-smoke|profiles-smoke|project-smoke|bake|baseline-export|baseline-publish) ;;
   *)
     usage
     exit 2
@@ -98,6 +98,35 @@ ensure_openmrs_modules() {
   fi
 }
 
+has_profile() {
+  local target="$1"
+  for p in ${PROFILES[@]+"${PROFILES[@]}"}; do
+    if [[ "${p}" == "${target}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+ensure_analytics_warehouse_db() {
+  if ! has_profile analytics; then
+    return 0
+  fi
+  echo "==> Ensuring Spark ThriftServer Hive database 'openelis' exists"
+  compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" spark-thriftserver
+  for _ in $(seq 1 60); do
+    if compose_cmd exec -T spark-thriftserver \
+      beeline -u 'jdbc:hive2://localhost:10000' --silent=true \
+      -e 'CREATE DATABASE IF NOT EXISTS openelis;' >/dev/null 2>&1; then
+      echo "  OK: Hive database 'openelis' ready"
+      return 0
+    fi
+    sleep 3
+  done
+  echo "ERROR: Spark ThriftServer did not become ready on port 10000 within 180s" >&2
+  return 1
+}
+
 ensure_sandbox_images() {
   if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! med_agent_hub_image_matches_pin; then
     echo "==> Building med-agent-hub:dev at ${HUB_BUILD_REVISION}"
@@ -106,6 +135,24 @@ ensure_sandbox_images() {
   if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1; then
     echo "==> Building OpenMRS backend image"
     compose_cmd build backend
+  fi
+  if has_profile analytics; then
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "catalyst/fhir-data-pipes-controller:sha-3d3656e-native" >/dev/null 2>&1; then
+      echo "==> Building FHIR Data Pipes native controller image"
+      compose_cmd build fhir-data-pipes
+    fi
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "catalyst/superset:hive" >/dev/null 2>&1; then
+      echo "==> Building Catalyst Superset image"
+      compose_cmd build superset
+    fi
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "clinical-sandbox-catalyst-gateway:dev" >/dev/null 2>&1; then
+      echo "==> Building Catalyst Gateway image"
+      compose_cmd build catalyst-gateway
+    fi
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "clinical-sandbox-catalyst-ui:dev" >/dev/null 2>&1; then
+      echo "==> Building Catalyst UI image"
+      compose_cmd build catalyst-ui
+    fi
   fi
 }
 
@@ -126,6 +173,8 @@ run_sandbox_reset() {
 
   echo "==> Restoring pre-baked multi-store baseline"
   python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox restore
+
+  ensure_analytics_warehouse_db
 
   echo "==> Starting clinical sandbox on restored baseline"
   OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
@@ -248,6 +297,20 @@ Clinical sandbox endpoints (loopback only):
   OpenELIS 2 App:    https://127.0.0.1:${SANDBOX_OPENELIS_APP_PORT:-28445}/OpenELIS-Global/
   Med Agent Hub:     http://127.0.0.1:${SANDBOX_HUB_PORT:-18081}/health
 EOF
+  if has_profile ips || docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-wahs-ips"; then
+    cat <<EOF
+  WAHS IPS Viewer:   http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}/ips
+EOF
+  fi
+  if has_profile analytics || docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-catalyst-ui"; then
+    cat <<EOF
+  FHIR Data Pipes:   http://127.0.0.1:${SANDBOX_DATA_PIPES_PORT:-18090}/actuator/health
+  Spark Thrift:      jdbc:hive2://127.0.0.1:${SANDBOX_SPARK_THRIFT_PORT:-10001}/openelis
+  Superset UI:       http://127.0.0.1:${SANDBOX_SUPERSET_PORT:-18088}/
+  Catalyst Gateway:  http://127.0.0.1:${SANDBOX_CATALYST_GATEWAY_PORT:-18000}/health
+  Catalyst UI:       http://127.0.0.1:${SANDBOX_CATALYST_UI_PORT:-13000}/
+EOF
+  fi
 }
 
 case "${CMD}" in
@@ -269,6 +332,8 @@ case "${CMD}" in
       export OMRS_CONFIG_CREATE_TABLES=false
     fi
 
+    ensure_analytics_warehouse_db
+
     echo "==> Starting clinical sandbox (wait timeout: ${WAIT_TIMEOUT_SECONDS}s)"
     compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
     compose_cmd ps
@@ -285,6 +350,19 @@ case "${CMD}" in
       --env-file "${SANDBOX_ENV_FILE}" \
       --compose-file "${COMPOSE_FILE}" \
       --output "${SANDBOX_WORKFLOWS_SMOKE_OUTPUT:-${STATE_DIR}/m4-workflows-smoke.json}"
+    ;;
+  profiles-smoke)
+    sync_openelis_docker
+    ensure_sandbox_env
+    profile_list="ips,analytics"
+    if (( ${#PROFILES[@]} > 0 )); then
+      profile_list="$(IFS=,; echo "${PROFILES[*]}")"
+    fi
+    python3 "${ROOT}/scripts/sandbox-profiles-smoke.py" \
+      --env-file "${SANDBOX_ENV_FILE}" \
+      --compose-file "${COMPOSE_FILE}" \
+      --profiles "${profile_list}" \
+      --output "${SANDBOX_PROFILES_SMOKE_OUTPUT:-${STATE_DIR}/m5-profiles-smoke.json}"
     ;;
   bake)
     if [[ ! -f "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" ]]; then
@@ -453,6 +531,9 @@ PY
       exit 0
     fi
     ensure_sandbox_env
+    if (( ${#PROFILES[@]} == 0 )); then
+      PROFILES=(analytics ips)
+    fi
     if [[ "${PURGE}" == "1" ]]; then
       compose_cmd down --volumes --remove-orphans
       rm -f "${STATE_DIR}/corpus-provenance.json"

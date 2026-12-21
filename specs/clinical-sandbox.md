@@ -1,7 +1,7 @@
 # Integrated clinical sandbox: OpenMRS, OpenELIS, and Consolidated FHIR SHR
 
 **Thread:** one pre-baked local clinical sandbox booting all 5,404 `v0.2.0` HIV patients across OpenMRS 3, OpenELIS Global 2, and a dedicated Central HAPI FHIR v8 Consolidated Repository (SHR), served by one shared Med Agent Hub ·
-**Status:** Checkpoint 4 verified ([2026-12-21-clinical-sandbox-m4-ai-workflows.md](reviews/2026-12-21-clinical-sandbox-m4-ai-workflows.md)); next: Checkpoint 5 (opt-in profiles, setup guide, and acceptance record) ·
+**Status:** Checkpoints 1–5 verified ([2026-12-21-clinical-sandbox-m5-acceptance.md](reviews/2026-12-21-clinical-sandbox-m5-acceptance.md)) ·
 **Owners:** umbrella (compose, baseline image, projector, smokes), Hub (SHR and subscription workflows), datasets repo (canonical `v0.2.0` releases)
 
 ## Goal
@@ -118,6 +118,6 @@ Each checkpoint is ticked only with a link to its evidence: a merged PR or a dat
 
 ### Checkpoint 5: Opt-in profiles, setup guide, and acceptance record
 
-- [ ] Verify `--profile analytics` and `--profile ips` boot cleanly against `shr-hapi` without regressing default lean startup.
-- [ ] Document commands, ports, and login accounts in [../environments/README.md](../environments/README.md).
-- [ ] Record dated end-to-end verification evidence in `specs/reviews/`.
+- [x] Verify `--profile analytics` and `--profile ips` boot cleanly against `shr-hapi` without regressing default lean startup. ([review](reviews/2026-12-21-clinical-sandbox-m5-acceptance.md))
+- [x] Document commands, ports, and login accounts in [../environments/README.md](../environments/README.md). ([review](reviews/2026-12-21-clinical-sandbox-m5-acceptance.md))
+- [x] Record dated end-to-end verification evidence in `specs/reviews/`. ([review](reviews/2026-12-21-clinical-sandbox-m5-acceptance.md))

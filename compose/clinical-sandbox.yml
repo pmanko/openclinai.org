@@ -209,6 +209,8 @@ services:
       hapi.fhir.cr.cql.data.search_parameter_mode: AUTO
       hapi.fhir.cr.cql.data.profile_mode: "OFF"
       hapi.fhir.subscription.resthook_enabled: "true"
+      hapi.fhir.cors.allow_credentials: "false"
+      hapi.fhir.cors.allowed_origin: "*"
       management.endpoints.web.exposure.include: health,info
     volumes:
       - ./wahs-cloud/config/hapi/HealthCheck.java:/opt/health/HealthCheck.java:ro
@@ -485,6 +487,8 @@ services:
     restart: "on-failure:10"
     environment:
       JAVA_OPTS: "-Xms512m -Xmx${DATA_PIPES_MAX_HEAP:-2g}"
+      FHIRDATA_FHIRSERVERURL: "http://shr-hapi:8080/fhir"
+      FHIRDATA_RESOURCELIST: "${SANDBOX_DATA_PIPES_RESOURCES:-Patient,Observation,ServiceRequest,Specimen,DiagnosticReport}"
       FHIRDATA_GENERATEPARQUETFILES: "true"
       FHIRDATA_CREATEHIVERESOURCETABLES: "true"
       FHIRDATA_CREATEPARQUETVIEWS: "true"
@@ -593,6 +597,7 @@ services:
 
   catalyst-gateway:
     profiles: ["analytics"]
+    image: clinical-sandbox-catalyst-gateway:dev
     build:
       context: ../targets/catalyst
       dockerfile: catalyst-gateway/Dockerfile
@@ -644,6 +649,7 @@ services:
 
   catalyst-ui:
     profiles: ["analytics"]
+    image: clinical-sandbox-catalyst-ui:dev
     build:
       context: ../targets/catalyst/catalyst-ui
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-catalyst-ui
@@ -669,14 +675,23 @@ services:
       PORT: "4000"
       HOST: "0.0.0.0"
       ORIGIN: "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}"
-      VITE_INSTANCE_ID: "ClinicalSandboxIPS"
+      VITE_INSTANCE_ID: "WAHealthSummary"
       VITE_APP_VERSION_STRING: "clinical-sandbox"
       VITE_INTERMEDIATE_FHIR_SERVER_BASE: "http://127.0.0.1:${SHR_FHIR_PORT:-8090}/fhir"
+      VITE_SYSTEM_URL: "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}"
+      VITE_VIEWER_BASE: "http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}/ips#"
+      VITE_SHOW_VIEWER_DEMO: "true"
     networks:
       - sandbox-net
     depends_on:
       shr-hapi:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
 
 secrets:
   openelis_common_properties:
