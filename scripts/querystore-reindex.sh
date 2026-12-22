@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "${ROOT}"
 
-set -a
-[ -f ./.env.chartsearch ] && . ./.env.chartsearch
-set +a
+if [ -f "${ROOT}/scripts/sandbox-env-lib.sh" ]; then
+  # shellcheck source=scripts/sandbox-env-lib.sh
+  . "${ROOT}/scripts/sandbox-env-lib.sh"
+  load_sandbox_env "${ROOT}"
+fi
 
-PORT="${HARNESS_PROXY_HTTP_PORT:-8088}"
-BASE="http://localhost:${PORT}/openmrs"
+PORT="${SANDBOX_OPENMRS_PORT:-8088}"
+BASE="http://127.0.0.1:${PORT}/openmrs"
 USER="${CHARTSEARCH_ADMIN_USER:-admin}"
 PASSWORD="${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"
 

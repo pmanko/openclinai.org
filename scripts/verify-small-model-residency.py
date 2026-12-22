@@ -27,12 +27,15 @@ def _sha256(path: Path) -> str:
 
 
 def _configured_default_models_max() -> int:
-    path = ROOT / ".env.chartsearch.example"
+    path = ROOT / "environments/clinical-sandbox/defaults.env"
     for raw_line in path.read_text(encoding="utf-8").splitlines():
-        key, separator, value = raw_line.partition("=")
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        key, separator, value = stripped.partition("=")
         if separator and key.strip() == "LLAMA_ROUTER_MODELS_MAX":
             return int(value.strip().strip("\"'"))
-    raise RuntimeError(".env.chartsearch.example lacks LLAMA_ROUTER_MODELS_MAX")
+    raise RuntimeError("environments/clinical-sandbox/defaults.env lacks LLAMA_ROUTER_MODELS_MAX")
 
 
 def _request_json(
@@ -128,7 +131,7 @@ def verify_residency(
         "router_url": normalized_url,
         "configured_default_models_max": configured_max,
         "proof_scope": {
-            "configured_default": "local-stack-up defaults",
+            "configured_default": "clinical-sandbox defaults",
             "observed_runtime": (
                 "co-residency; an existing compatible router may have a larger limit"
             ),
@@ -147,12 +150,12 @@ def verify_residency(
                 "sha256": _sha256(ROOT / "scripts/llama-router-up.sh"),
             },
             "local_launcher": {
-                "path": "scripts/local-stack-up.sh",
-                "sha256": _sha256(ROOT / "scripts/local-stack-up.sh"),
+                "path": "scripts/clinical-sandbox.sh",
+                "sha256": _sha256(ROOT / "scripts/clinical-sandbox.sh"),
             },
             "local_defaults": {
-                "path": ".env.chartsearch.example",
-                "sha256": _sha256(ROOT / ".env.chartsearch.example"),
+                "path": "environments/clinical-sandbox/defaults.env",
+                "sha256": _sha256(ROOT / "environments/clinical-sandbox/defaults.env"),
             },
         },
         "models": list(models),

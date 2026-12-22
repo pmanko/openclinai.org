@@ -20,12 +20,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--accounts", type=Path,
-        default=ROOT / "environments/chartsearch-research/accounts.json",
+        default=Path(os.environ.get("SANDBOX_ACCOUNTS_FILE", str(ROOT / "environments/clinical-sandbox/accounts.json"))),
     )
     args = parser.parse_args()
+    openmrs_port = os.environ.get("SANDBOX_OPENMRS_PORT", "8088")
     base_url = os.environ.get(
         "CHARTSEARCH_BASE_URL",
-        f"http://localhost:{os.environ.get('HARNESS_PROXY_HTTP_PORT', '8088')}/openmrs",
+        f"http://127.0.0.1:{openmrs_port}/openmrs",
     )
     client = OpenMrsClient(
         base_url,

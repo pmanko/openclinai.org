@@ -425,7 +425,7 @@ def test_runtime_identity_binds_built_and_deployed_artifacts(tmp_path, monkeypat
     (hub_repo / "server").mkdir()
     (hub_repo / "server/levels.yaml").write_text("profiles: {}\n", encoding="utf-8")
     (tmp_path / "compose").mkdir()
-    (tmp_path / "compose/openmrs-2.8-refapp.yml").write_text("services: {}\n")
+    (tmp_path / "compose/clinical-sandbox.yml").write_text("services: {}\n")
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts/chartsearch-configure.sh").write_text("#!/bin/sh\n")
 

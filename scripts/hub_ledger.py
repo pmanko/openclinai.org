@@ -12,7 +12,8 @@ import os
 import subprocess
 from typing import Any
 
-HUB_CONTAINER = os.environ.get("MED_AGENT_HUB_CONTAINER", "harness-med-agent-hub")
+SANDBOX_PREFIX = os.environ.get("SANDBOX_CONTAINER_PREFIX", "clinical-sandbox")
+HUB_CONTAINER = os.environ.get("MED_AGENT_HUB_CONTAINER", f"{SANDBOX_PREFIX}-med-agent-hub")
 
 
 def hub_ledgers(patients: list[str], container: str = HUB_CONTAINER) -> dict[str, dict[str, Any]]:

@@ -12,21 +12,24 @@ if [[ "${ALLOW_QUERYSTORE_INDEX_RESET:-}" != "1" ]]; then
   exit 1
 fi
 
-set -a
-[ -f ./.env.chartsearch ] && . ./.env.chartsearch
-set +a
+if [ -f "${ROOT}/scripts/sandbox-env-lib.sh" ]; then
+  # shellcheck source=scripts/sandbox-env-lib.sh
+  . "${ROOT}/scripts/sandbox-env-lib.sh"
+  load_sandbox_env "${ROOT}"
+fi
 
-BACKEND="${OPENMRS_BACKEND:-harness-openmrs-backend}"
-PROXY="${OPENMRS_PROXY:-harness-proxy}"
-DB_CONTAINER="${DB_CONTAINER:-harness-openmrs-db}"
+PREFIX="${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}"
+BACKEND="${OPENMRS_BACKEND:-${PREFIX}-openmrs-backend}"
+PROXY="${OPENMRS_PROXY:-${PREFIX}-openmrs-proxy}"
+DB_CONTAINER="${DB_CONTAINER:-${PREFIX}-openmrs-db}"
 DB_USER="${OMRS_DB_USER:-openmrs}"
 DB_PASSWORD="${OMRS_DB_PASSWORD:-openmrs}"
 DB_NAME="${OMRS_DB_NAME:-openmrs}"
-PORT="${HARNESS_PROXY_HTTP_PORT:-8088}"
-BASE="http://localhost:${PORT}/openmrs"
+PORT="${SANDBOX_OPENMRS_PORT:-8088}"
+BASE="http://127.0.0.1:${PORT}/openmrs"
 AUTH="${CHARTSEARCH_ADMIN_USER:-admin}:${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"
-ES_URL="${QUERYSTORE_ES_URL:-http://localhost:${QUERYSTORE_ES_PORT:-9200}}"
-QUERYSTORE_OMOD_PROVENANCE="${ROOT}/artifacts/chartsearchai-local/module-provenance/querystore-1.0.0-SNAPSHOT.omod.provenance.json"
+ES_URL="${QUERYSTORE_ES_URL:-http://127.0.0.1:${SANDBOX_ES_PORT:-19200}}"
+QUERYSTORE_OMOD_PROVENANCE="$(ls "${ROOT}"/artifacts/chartsearchai-local/module-provenance/querystore-*.omod.provenance.json 2>/dev/null | head -n 1 || true)"
 DEPLOYED_QUERYSTORE_PROVENANCE="${ROOT}/artifacts/chartsearchai-local/deployed-querystore-omod.json"
 
 echo "==> clearing cached Querystore module files before restart"
@@ -72,8 +75,8 @@ if [[ "${healthy}" != "1" ]]; then
   echo "ERROR: OpenMRS did not become healthy after the Querystore restart" >&2
   exit 1
 fi
-if [[ ! -s "${QUERYSTORE_OMOD_PROVENANCE}" ]]; then
-  echo "ERROR: missing built Querystore provenance: ${QUERYSTORE_OMOD_PROVENANCE}" >&2
+if [[ -z "${QUERYSTORE_OMOD_PROVENANCE}" || ! -s "${QUERYSTORE_OMOD_PROVENANCE}" ]]; then
+  echo "ERROR: missing built Querystore provenance in artifacts/chartsearchai-local/module-provenance/" >&2
   exit 1
 fi
 mkdir -p "$(dirname "${DEPLOYED_QUERYSTORE_PROVENANCE}")"
@@ -82,7 +85,7 @@ echo "    deployed Querystore provenance recorded"
 
 echo "==> starting the local proxy used by Querystore verification"
 if ! docker inspect "${PROXY}" >/dev/null 2>&1; then
-  echo "ERROR: ${PROXY} does not exist; run 'make local-stack-up' before recreating the index" >&2
+  echo "ERROR: ${PROXY} does not exist; run 'make sandbox-up' before recreating the index" >&2
   exit 1
 fi
 docker start "${PROXY}" >/dev/null

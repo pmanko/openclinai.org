@@ -150,25 +150,26 @@ Start the stack with `--profile ips` to run the WA Health Summary IPS viewer on 
 Run every command from the `openclinai.org` umbrella checkout:
 
 ```sh
-# Start the default clinical sandbox (first boot restores pre-baked baseline)
+# Start the default clinical sandbox (core clinical systems + llama-router + MedLog)
 make sandbox-up
 make sandbox-status
 
-# Add optional IPS viewer and/or analytics stack
-./scripts/clinical-sandbox.sh up --profile ips
+# Add optional IPS viewer and/or analytics warehouse, or opt out of local inference/MedLog
+make sandbox-up PROFILES=ips
 SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport \
-  ./scripts/clinical-sandbox.sh up --profile analytics --profile ips
+  make sandbox-up ALL=1
+make sandbox-up WITH_LLAMA=0 WITH_MEDLOG=0
 
 # Reset to the clean baseline or stop everything cleanly
 make sandbox-reset
 make sandbox-down
 ```
 
-First boot pulls the pre-baked baseline and restores MariaDB, OpenELIS, the Shared Health Record, Lucene, and QueryStore ONNX vectors with zero re-embedding. Later `make sandbox-up` runs keep local edits intact, and `make sandbox-down` stops both core and opt-in profile containers.
+First boot pulls the pre-baked baseline and restores MariaDB, OpenELIS, the Shared Health Record, Lucene, and QueryStore ONNX vectors with zero re-embedding, while starting the native `llama-router` daemon (`:8077`) and MedLog audit stack (`:15000` / `:18080`). Later `make sandbox-up` runs keep local edits intact, and `make sandbox-down` stops core, opt-in profile, MedLog, and router services together.
 
 ### Loopback endpoints and login accounts
 
-Every host port binds strictly to `127.0.0.1`. Runtime passwords for OpenELIS, Superset, and databases are generated on first boot into `artifacts/clinical-sandbox/sandbox.env` with mode `0600`.
+Every host port binds strictly to `127.0.0.1` without port collisions across profiles. Runtime passwords and tokens are generated on first boot into `artifacts/clinical-sandbox/sandbox.env` with mode `0600`, and version/image pins are configurable in `environments/clinical-sandbox/defaults.env`.
 
 | Service | Profile | Loopback URL | Access |
 | --- | --- | --- | --- |
@@ -176,10 +177,12 @@ Every host port binds strictly to `127.0.0.1`. Runtime passwords for OpenELIS, S
 | Shared Health Record (FHIR R4) | default | `http://127.0.0.1:8090/fhir/metadata` | Loopback sandbox |
 | OpenELIS 2 UI | default | `https://127.0.0.1:28443/` | `admin` / `OPENELIS_DEFAULT_PW` in `sandbox.env` |
 | Med Agent Hub | default | `http://127.0.0.1:18081/health` | Shared AI runtime |
-| WAHS IPS Viewer | `ips` | `http://127.0.0.1:14000/ips` | Loopback sandbox |
-| FHIR Data Pipes | `analytics` | `http://127.0.0.1:18090/actuator/health` | Syncs from Shared Health Record |
-| Superset UI | `analytics` | `http://127.0.0.1:18088/` | `admin` / `SUPERSET_ADMIN_PASSWORD` in `sandbox.env` |
-| Catalyst UI | `analytics` | `http://127.0.0.1:13000/` | Proxies `catalyst-gateway` on port 18000 |
+| Host `llama-router` | default (`WITH_LLAMA=1`) | `http://127.0.0.1:8077/v1/models` | Lazy-loaded local GGUF models |
+| MedLog HyperDX & Receiver | default (`WITH_MEDLOG=1`) | `http://127.0.0.1:18080/` (`:15000` ingest) | OpenTelemetry + ClickHouse audit trail |
+| WAHS IPS Viewer | `PROFILES=ips` / `ALL=1` | `http://127.0.0.1:14000/ips` | Loopback sandbox |
+| FHIR Data Pipes | `PROFILES=analytics` / `ALL=1` | `http://127.0.0.1:18090/actuator/health` | Syncs from Shared Health Record |
+| Superset UI | `PROFILES=analytics` / `ALL=1` | `http://127.0.0.1:18088/` | `admin` / `SUPERSET_ADMIN_PASSWORD` in `sandbox.env` |
+| Catalyst UI | `PROFILES=analytics` / `ALL=1` | `http://127.0.0.1:13000/` | Proxies `catalyst-gateway` on port 18000 |
 
 ## Verification and practical limits {#verification}
 [toc: Verification & limits]

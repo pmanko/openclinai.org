@@ -385,7 +385,7 @@ def test_publication_never_runs_local_docker_or_product_deployment(publisher):
         joined = ' '.join(call)
         assert 'targets/' not in joined
         assert 'submodule' not in joined
-        assert 'openmrs-2.8-refapp' not in joined
+        assert 'clinical-sandbox' not in joined
 
 
 def test_static_proxy_restarts_after_docker_or_host_reboot():

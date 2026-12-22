@@ -20,60 +20,46 @@
 # (tier picks the llama-router co-residency cap; default med.)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "${ROOT}"
 HARNESS_ROOT="${ROOT}/targets/validation-harness"
+
+# shellcheck source=scripts/sandbox-env-lib.sh
+. "${ROOT}/scripts/sandbox-env-lib.sh"
+load_sandbox_env "${ROOT}"
 
 SET="${1:?usage: validate-preflight.sh <comparison-set-id> [low|med|high]}"
 TIER="${2:-${LLAMA_ROUTER_TIER:-med}}"
 case "${TIER}" in
-  low|med) ROUTER_MODELS_MAX=4 ;;
+  low|med) ROUTER_MODELS_MAX=0 ;;
   high) ROUTER_MODELS_MAX=1 ;;
   *) echo "ERROR: router tier must be low|med|high (got: ${TIER})" >&2; exit 1 ;;
 esac
-COMPOSE="compose/openmrs-2.8-refapp.yml"
 SET_FILE="${HARNESS_ROOT}/datasets/validation/comparison_sets/${SET}.json"
 [ -f "${SET_FILE}" ] || { echo "ERROR: no comparison set ${SET_FILE}" >&2; exit 1; }
 
-echo "==> [0/5] validate comparison execution contract"
+echo "==> [0/4] validate comparison execution contract"
 (cd "${HARNESS_ROOT}" && uv run harness-cli validate check "${SET}" --data-root datasets/validation)
 
-# Use the same local demo defaults as ordinary startup.
-set -a
-. ./.env.chartsearch.example
-[ ! -f .env.chartsearch ] || . ./.env.chartsearch
-QUERYSTORE_BASE_URL="${QUERYSTORE_BASE_URL:-http://backend:8080/openmrs}"
-QUERYSTORE_USERNAME="${QUERYSTORE_USERNAME:-${CHARTSEARCH_ADMIN_USER:-admin}}"
-QUERYSTORE_PASSWORD="${QUERYSTORE_PASSWORD:-${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}}"
-set +a
-HUB_BUILD_REVISION="$(git -C targets/med-agent-hub rev-parse HEAD)"
-export HUB_BUILD_REVISION
-PORT="${HARNESS_PROXY_HTTP_PORT:-8088}"
+PREFIX="${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}"
+HUB_CONTAINER="${MED_AGENT_HUB_CONTAINER:-${PREFIX}-med-agent-hub}"
+PORT="${SANDBOX_OPENMRS_PORT:-8088}"
+ROUTER_PORT="${LLAMA_ROUTER_PORT:-8077}"
+ES_PORT="${SANDBOX_ES_PORT:-19200}"
 AUTH="${CHARTSEARCH_ADMIN_USER:-admin}:${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"
-BASE="http://localhost:${PORT}/openmrs"
+BASE="http://127.0.0.1:${PORT}/openmrs"
 
-echo "==> [1/5] core stack (proxy/db/frontend/gateway/backend)"
-./scripts/stack-up.sh --wait
+echo "==> [1/4] integrated clinical sandbox + llama-router + MedLog (tier ${TIER})"
+LLAMA_ROUTER_MODELS_MAX="${ROUTER_MODELS_MAX}" ./scripts/clinical-sandbox.sh up
 
-echo "==> [2/5] elasticsearch (querystore CQRS read store — part of the default stack)"
-docker compose -f "${COMPOSE}" up -d elasticsearch
-for i in $(seq 1 24); do
-  curl -fsS --max-time 4 "http://localhost:${QUERYSTORE_ES_PORT:-9200}/_cluster/health" 2>/dev/null \
+echo "==> [2/4] verify QueryStore Elasticsearch health (:${ES_PORT})"
+for _ in $(seq 1 24); do
+  curl -fsS --max-time 4 "http://127.0.0.1:${ES_PORT}/_cluster/health" 2>/dev/null \
     | grep -qE '"status":"(green|yellow)"' && { echo "    ES ready"; break; }
   sleep 5
 done
 
-echo "==> [3/5] med-agent-hub + llama-router (tier ${TIER})"
-make med-agent-hub-up
-if ! curl -fsS --max-time 4 http://localhost:8077/v1/models >/dev/null 2>&1; then
-  echo "    starting llama-router (background)"
-  LLAMA_ROUTER_MODELS_MAX="${ROUTER_MODELS_MAX}" nohup ./scripts/llama-router-up.sh > /tmp/llama-router.log 2>&1 &
-  for i in $(seq 1 30); do
-    curl -fsS --max-time 4 http://localhost:8077/v1/models >/dev/null 2>&1 && break; sleep 2
-  done
-fi
-
-echo "==> [4/5] validate querystore corpus index (read-only GET /querystore/drift)"
+echo "==> [3/4] validate querystore corpus index (read-only GET /querystore/drift)"
 # The querystore self-bootstraps the whole corpus on boot, so the index is a shared
 # baseline — preflight VALIDATES it rather than back-filling. /querystore/drift is
 # read-only: per resourceType it reports coreCount (rows in the clinical DB),
@@ -113,17 +99,17 @@ if [ "${DRIFT_RC}" -ne 0 ]; then
 fi
 echo "    corpus index OK — every type satisfies the shared validation drift policy"
 
-echo "==> [4b/5] verify the Hub's live ledgers match committed validation fixtures"
+echo "==> [3b/4] verify the Hub's live ledgers match committed validation fixtures"
 python3 scripts/verify-validation-corpus.py --set "${SET}"
 
-echo "==> [5/5] verify everything answers"
+echo "==> [4/4] verify everything answers"
 fail=0
 chk() { printf '    %-26s %s\n' "$1" "$2"; [ "$3" = ok ] || fail=1; }
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "${BASE}/" || true)
 chk "proxy :${PORT}" "HTTP ${code}" "$([ "$code" = 200 ] && echo ok)"
-rcount=$(curl -s --max-time 6 http://localhost:8077/v1/models | python3 -c 'import sys,json;print(len(json.load(sys.stdin).get("data",[])))' 2>/dev/null || echo 0)
-chk "llama-router :8077" "${rcount} models" "$([ "${rcount:-0}" -gt 0 ] && echo ok)"
-hub=$(docker inspect -f '{{.State.Health.Status}}' harness-med-agent-hub 2>/dev/null || echo missing)
+rcount=$(curl -s --max-time 6 "http://127.0.0.1:${ROUTER_PORT}/v1/models" | python3 -c 'import sys,json;print(len(json.load(sys.stdin).get("data",[])))' 2>/dev/null || echo 0)
+chk "llama-router :${ROUTER_PORT}" "${rcount} models" "$([ "${rcount:-0}" -gt 0 ] && echo ok)"
+hub=$(docker inspect -f '{{.State.Health.Status}}' "${HUB_CONTAINER}" 2>/dev/null || echo missing)
 chk "med-agent-hub" "${hub}" "$([ "$hub" = healthy ] && echo ok)"
 SOURCE_PROBE_PATIENT="$(python3 - "${SET_FILE}" <<'PY'
 import json, pathlib, sys
@@ -133,7 +119,7 @@ scenario = json.loads((root / "scenarios" / f"{comparison['scenario_ids'][0]}.js
 print(scenario["patient_ref"])
 PY
 )"
-if docker exec -i -e SOURCE_PROBE_PATIENT="${SOURCE_PROBE_PATIENT}" harness-med-agent-hub \
+if docker exec -i -e SOURCE_PROBE_PATIENT="${SOURCE_PROBE_PATIENT}" "${HUB_CONTAINER}" \
     python - <<'PY'
 import base64
 import json

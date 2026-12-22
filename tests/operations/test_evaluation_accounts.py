@@ -21,7 +21,7 @@ spec.loader.exec_module(provisioner)
 def test_existing_accounts_have_exact_roles_without_password_changes(
     monkeypatch, extra_inheritance, extra_user_role,
 ):
-    config = json.loads((ROOT / "environments/chartsearch-research/accounts.json").read_text())
+    config = json.loads((ROOT / "environments/clinical-sandbox/accounts.json").read_text())
     accounts = {row["username"]: row for row in config["accounts"]}
     admin = Mock()
 

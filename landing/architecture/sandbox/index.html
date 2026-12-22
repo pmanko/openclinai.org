@@ -369,25 +369,26 @@
 </div>
 <h3 class="sub-h">Quickstart commands</h3>
 <p>Run every command from the <code>openclinai.org</code> umbrella checkout:</p>
-<pre class="flow-diagram" tabindex="0"><code># Start the default clinical sandbox (first boot restores pre-baked baseline)
+<pre class="flow-diagram" tabindex="0"><code># Start the default clinical sandbox (core clinical systems + llama-router + MedLog)
 make sandbox-up
 make sandbox-status
 
-# Add optional IPS viewer and/or analytics stack
-./scripts/clinical-sandbox.sh up --profile ips
+# Add optional IPS viewer and/or analytics warehouse, or opt out of local inference/MedLog
+make sandbox-up PROFILES=ips
 SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport \
-  ./scripts/clinical-sandbox.sh up --profile analytics --profile ips
+  make sandbox-up ALL=1
+make sandbox-up WITH_LLAMA=0 WITH_MEDLOG=0
 
 # Reset to the clean baseline or stop everything cleanly
 make sandbox-reset
 make sandbox-down</code></pre>
-<p>First boot pulls the pre-baked baseline and restores MariaDB, OpenELIS, the Shared Health Record, Lucene, and QueryStore ONNX vectors with zero re-embedding. Later <code>make sandbox-up</code> runs keep local edits intact, and <code>make sandbox-down</code> stops both core and opt-in profile containers.</p>
+<p>First boot pulls the pre-baked baseline and restores MariaDB, OpenELIS, the Shared Health Record, Lucene, and QueryStore ONNX vectors with zero re-embedding, while starting the native <code>llama-router</code> daemon (<code>:8077</code>) and MedLog audit stack (<code>:15000</code> / <code>:18080</code>). Later <code>make sandbox-up</code> runs keep local edits intact, and <code>make sandbox-down</code> stops core, opt-in profile, MedLog, and router services together.</p>
 <h3 class="sub-h">Loopback endpoints and login accounts</h3>
-<p>Every host port binds strictly to <code>127.0.0.1</code>. Runtime passwords for OpenELIS, Superset, and databases are generated on first boot into <code>artifacts/clinical-sandbox/sandbox.env</code> with mode <code>0600</code>.</p>
+<p>Every host port binds strictly to <code>127.0.0.1</code> without port collisions across profiles. Runtime passwords and tokens are generated on first boot into <code>artifacts/clinical-sandbox/sandbox.env</code> with mode <code>0600</code>, and version/image pins are configurable in <code>environments/clinical-sandbox/defaults.env</code>.</p>
 <div class="strategy-table-wrap" tabindex="0" role="region" aria-label="How you can use the sandbox summary">
   <table class="strategy-table">
     <thead><tr><th scope="col">Service</th><th scope="col">Profile</th><th scope="col">Loopback URL</th><th scope="col">Access</th></tr></thead>
-    <tbody><tr><th scope="row">OpenMRS 3 UI</th><td>default</td><td><code>http://127.0.0.1:8088/openmrs/spa</code></td><td><code>admin</code> or <code>eval-*</code> / <code>Admin123</code></td></tr><tr><th scope="row">Shared Health Record (FHIR R4)</th><td>default</td><td><code>http://127.0.0.1:8090/fhir/metadata</code></td><td>Loopback sandbox</td></tr><tr><th scope="row">OpenELIS 2 UI</th><td>default</td><td><code>https://127.0.0.1:28443/</code></td><td><code>admin</code> / <code>OPENELIS_DEFAULT_PW</code> in <code>sandbox.env</code></td></tr><tr><th scope="row">Med Agent Hub</th><td>default</td><td><code>http://127.0.0.1:18081/health</code></td><td>Shared AI runtime</td></tr><tr><th scope="row">WAHS IPS Viewer</th><td><code>ips</code></td><td><code>http://127.0.0.1:14000/ips</code></td><td>Loopback sandbox</td></tr><tr><th scope="row">FHIR Data Pipes</th><td><code>analytics</code></td><td><code>http://127.0.0.1:18090/actuator/health</code></td><td>Syncs from Shared Health Record</td></tr><tr><th scope="row">Superset UI</th><td><code>analytics</code></td><td><code>http://127.0.0.1:18088/</code></td><td><code>admin</code> / <code>SUPERSET_ADMIN_PASSWORD</code> in <code>sandbox.env</code></td></tr><tr><th scope="row">Catalyst UI</th><td><code>analytics</code></td><td><code>http://127.0.0.1:13000/</code></td><td>Proxies <code>catalyst-gateway</code> on port 18000</td></tr></tbody>
+    <tbody><tr><th scope="row">OpenMRS 3 UI</th><td>default</td><td><code>http://127.0.0.1:8088/openmrs/spa</code></td><td><code>admin</code> or <code>eval-*</code> / <code>Admin123</code></td></tr><tr><th scope="row">Shared Health Record (FHIR R4)</th><td>default</td><td><code>http://127.0.0.1:8090/fhir/metadata</code></td><td>Loopback sandbox</td></tr><tr><th scope="row">OpenELIS 2 UI</th><td>default</td><td><code>https://127.0.0.1:28443/</code></td><td><code>admin</code> / <code>OPENELIS_DEFAULT_PW</code> in <code>sandbox.env</code></td></tr><tr><th scope="row">Med Agent Hub</th><td>default</td><td><code>http://127.0.0.1:18081/health</code></td><td>Shared AI runtime</td></tr><tr><th scope="row">Host <code>llama-router</code></th><td>default (<code>WITH_LLAMA=1</code>)</td><td><code>http://127.0.0.1:8077/v1/models</code></td><td>Lazy-loaded local GGUF models</td></tr><tr><th scope="row">MedLog HyperDX &amp; Receiver</th><td>default (<code>WITH_MEDLOG=1</code>)</td><td><code>http://127.0.0.1:18080/</code> (<code>:15000</code> ingest)</td><td>OpenTelemetry + ClickHouse audit trail</td></tr><tr><th scope="row">WAHS IPS Viewer</th><td><code>PROFILES=ips</code> / <code>ALL=1</code></td><td><code>http://127.0.0.1:14000/ips</code></td><td>Loopback sandbox</td></tr><tr><th scope="row">FHIR Data Pipes</th><td><code>PROFILES=analytics</code> / <code>ALL=1</code></td><td><code>http://127.0.0.1:18090/actuator/health</code></td><td>Syncs from Shared Health Record</td></tr><tr><th scope="row">Superset UI</th><td><code>PROFILES=analytics</code> / <code>ALL=1</code></td><td><code>http://127.0.0.1:18088/</code></td><td><code>admin</code> / <code>SUPERSET_ADMIN_PASSWORD</code> in <code>sandbox.env</code></td></tr><tr><th scope="row">Catalyst UI</th><td><code>PROFILES=analytics</code> / <code>ALL=1</code></td><td><code>http://127.0.0.1:13000/</code></td><td>Proxies <code>catalyst-gateway</code> on port 18000</td></tr></tbody>
   </table>
 </div>
         </section>

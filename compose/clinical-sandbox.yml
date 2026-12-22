@@ -12,7 +12,7 @@ name: ${SANDBOX_PROJECT_NAME:-clinical-sandbox}
 services:
   # --- OpenMRS 3 + QueryStore ---
   proxy:
-    image: caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17
+    image: ${SANDBOX_CADDY_IMAGE:-caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-proxy
     restart: unless-stopped
     ports:
@@ -39,7 +39,7 @@ services:
       retries: 5
 
   gateway:
-    image: openmrs/openmrs-reference-application-3-gateway:nightly-chartsearch@sha256:37b90415f83472106cf18ea0e4ffb2f2978deda1de0af7fbab5994fd0fc49c43
+    image: ${SANDBOX_OPENMRS_GATEWAY_IMAGE:-openmrs/openmrs-reference-application-3-gateway:nightly-chartsearch@sha256:37b90415f83472106cf18ea0e4ffb2f2978deda1de0af7fbab5994fd0fc49c43}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-gateway
     restart: unless-stopped
     depends_on:
@@ -59,7 +59,7 @@ services:
       start_period: 60s
 
   frontend:
-    image: openmrs/openmrs-reference-application-3-frontend:nightly-chartsearch@sha256:7a1810630a979c0df6575125c21690cb2208bba1e41d63c1136acda4f140f2b0
+    image: ${SANDBOX_OPENMRS_FRONTEND_IMAGE:-openmrs/openmrs-reference-application-3-frontend:nightly-chartsearch@sha256:7a1810630a979c0df6575125c21690cb2208bba1e41d63c1136acda4f140f2b0}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-frontend
     restart: unless-stopped
     environment:
@@ -80,12 +80,12 @@ services:
         condition: service_healthy
 
   backend:
-    image: harness-openmrs-backend:92cd19c480b5-temurin
+    image: ${SANDBOX_OPENMRS_LOCAL_BACKEND_IMAGE:-clinical-sandbox-openmrs-backend:dev}
     build:
       context: .
       dockerfile: Dockerfile.backend
       args:
-        OPENMRS_BACKEND_IMAGE: openmrs/openmrs-reference-application-3-backend:nightly-chartsearch@sha256:92cd19c480b5416a353682d6b3a8a018b21524d9051ce8817b215836328dce70
+        OPENMRS_BACKEND_IMAGE: ${SANDBOX_OPENMRS_BACKEND_IMAGE:-openmrs/openmrs-reference-application-3-backend:nightly-chartsearch@sha256:92cd19c480b5416a353682d6b3a8a018b21524d9051ce8817b215836328dce70}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-backend
     restart: unless-stopped
     depends_on:
@@ -121,7 +121,7 @@ services:
       - ../artifacts/openmrs/backend-logs:/usr/local/tomcat/logs
 
   db:
-    image: mariadb:10.11.7@sha256:27292753bb759cd22be72e3c8192f1259ef47010c8634b5da0bc886845efe9fd
+    image: ${SANDBOX_MARIADB_IMAGE:-mariadb:10.11.7@sha256:27292753bb759cd22be72e3c8192f1259ef47010c8634b5da0bc886845efe9fd}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-db
     restart: unless-stopped
     command: "mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci"
@@ -143,7 +143,7 @@ services:
       retries: 20
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4@sha256:dfd318b417be1356d9c7fdd6a5577c8a45553ac9d34354929a416c69c85daa9f
+    image: ${SANDBOX_ELASTICSEARCH_IMAGE:-docker.elastic.co/elasticsearch/elasticsearch:8.13.4@sha256:dfd318b417be1356d9c7fdd6a5577c8a45553ac9d34354929a416c69c85daa9f}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-querystore-es
     restart: unless-stopped
     environment:
@@ -169,7 +169,7 @@ services:
 
   # --- Dedicated Central HAPI FHIR v8 Consolidated SHR ---
   shr-db:
-    image: postgres:16.9-alpine3.22@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+    image: ${SANDBOX_POSTGRES_IMAGE:-postgres:16.9-alpine3.22@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-shr-db
     restart: unless-stopped
     environment:
@@ -187,7 +187,7 @@ services:
       retries: 30
 
   shr-hapi:
-    image: hapiproject/hapi:v8.0.0@sha256:bf6ecbb4492361ae258a2bde6d4daf4c505b1a98e0925745aa0689e95b2d157e
+    image: ${SANDBOX_HAPI_IMAGE:-hapiproject/hapi:v8.0.0@sha256:bf6ecbb4492361ae258a2bde6d4daf4c505b1a98e0925745aa0689e95b2d157e}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-shr-hapi
     restart: unless-stopped
     ports:
@@ -228,7 +228,7 @@ services:
 
   # --- Stock OpenELIS Global 2 (private co-resident FHIR sidecar untouched) ---
   certs:
-    image: itechuw/certgen@sha256:e27a8194300ba73309e835a4070e9ce531687eb3ee604895de781f3061791635
+    image: ${SANDBOX_OPENELIS_CERTS_IMAGE:-itechuw/certgen@sha256:e27a8194300ba73309e835a4070e9ce531687eb3ee604895de781f3061791635}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-certs
     platform: linux/amd64
     restart: "no"
@@ -245,7 +245,7 @@ services:
       - ../artifacts/clinical-sandbox/openelis-docker/configs/certs/ensure-stores.sh:/opt/openelis/ensure-stores.sh:ro
 
   db.openelis.org:
-    image: itechuw/openelis-global-2-database@sha256:4a85cb299cfaa769657b91b7a629f49e9987f65f7ffd702582e28bdcfbdc906e
+    image: ${SANDBOX_OPENELIS_DB_IMAGE:-itechuw/openelis-global-2-database@sha256:4a85cb299cfaa769657b91b7a629f49e9987f65f7ffd702582e28bdcfbdc906e}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-db
     platform: linux/amd64
     restart: unless-stopped
@@ -267,7 +267,7 @@ services:
       retries: 10
 
   oe.openelis.org:
-    image: itechuw/openelis-global-2@sha256:b69b2cb7f75642f6be97896ad368767ac5c6383d718a3189be0580eeb2b5171e
+    image: ${SANDBOX_OPENELIS_APP_IMAGE:-itechuw/openelis-global-2@sha256:b69b2cb7f75642f6be97896ad368767ac5c6383d718a3189be0580eeb2b5171e}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-app
     platform: linux/amd64
     restart: unless-stopped
@@ -318,7 +318,7 @@ services:
       start_period: 120s
 
   fhir.openelis.org:
-    image: itechuw/openelis-global-2-fhir@sha256:d224b8dec7f3bfa5d176b1409e9d4d24025356a82069eaa5adbd3cf966411b95
+    image: ${SANDBOX_OPENELIS_FHIR_IMAGE:-itechuw/openelis-global-2-fhir@sha256:d224b8dec7f3bfa5d176b1409e9d4d24025356a82069eaa5adbd3cf966411b95}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-private-fhir
     platform: linux/amd64
     restart: unless-stopped
@@ -343,7 +343,7 @@ services:
       - sandbox-openelis-key-trust-store:/etc/openelis-global
 
   frontend.openelis.org:
-    image: itechuw/openelis-global-2-frontend:3.3.0@sha256:2e9a288a493788d7de1437153c760f6321217325dbe44e4fdd49a69b4de48c20
+    image: ${SANDBOX_OPENELIS_FRONTEND_IMAGE:-itechuw/openelis-global-2-frontend:3.3.0@sha256:2e9a288a493788d7de1437153c760f6321217325dbe44e4fdd49a69b4de48c20}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-frontend
     platform: linux/amd64
     restart: unless-stopped
@@ -356,7 +356,7 @@ services:
     tty: true
 
   openelis-proxy:
-    image: itechuw/openelis-global-2-proxy:3.3.0@sha256:1cdb0a5aa8529c6ddb88ff5fe634c3ca206c9599deb7a0a4decb8d1d6d33185a
+    image: ${SANDBOX_OPENELIS_PROXY_IMAGE:-itechuw/openelis-global-2-proxy:3.3.0@sha256:1cdb0a5aa8529c6ddb88ff5fe634c3ca206c9599deb7a0a4decb8d1d6d33185a}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openelis-proxy
     platform: linux/amd64
     restart: unless-stopped
@@ -391,7 +391,7 @@ services:
 
   # --- Shared Med Agent Hub ---
   med-agent-hub:
-    image: med-agent-hub:dev
+    image: ${SANDBOX_HUB_LOCAL_IMAGE:-med-agent-hub:dev}
     build:
       context: ../targets/med-agent-hub
       args:
@@ -452,7 +452,7 @@ services:
   # --- Opt-in Analytics Profile (--profile analytics) ---
   spark-thriftserver:
     profiles: ["analytics"]
-    image: docker.io/bitnamilegacy/spark:4.0.0@sha256:8112420cfd8c553528e50e6452b9d3a09f4d1d436b7186527070c121b01bde49
+    image: ${SANDBOX_SPARK_IMAGE:-docker.io/bitnamilegacy/spark:4.0.0@sha256:8112420cfd8c553528e50e6452b9d3a09f4d1d436b7186527070c121b01bde49}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-spark-thriftserver
     restart: unless-stopped
     command:
@@ -477,12 +477,12 @@ services:
 
   fhir-data-pipes:
     profiles: ["analytics"]
-    image: catalyst/fhir-data-pipes-controller:sha-3d3656e-native
+    image: ${SANDBOX_DATA_PIPES_LOCAL_IMAGE:-catalyst/fhir-data-pipes-controller:dev}
     build:
       context: ../targets/catalyst/docker
       dockerfile: fhir-data-pipes.Dockerfile
       args:
-        DATA_PIPES_SOURCE_IMAGE: itechuw/ohs-fhir-data-pipes-controller:sha-3d3656e@sha256:2f9caef7c3c940f8a0e1241551213954c1ea205371166eb8f1d40bd0311fda1a
+        DATA_PIPES_SOURCE_IMAGE: ${SANDBOX_DATA_PIPES_SOURCE_IMAGE:-itechuw/ohs-fhir-data-pipes-controller:sha-3d3656e@sha256:2f9caef7c3c940f8a0e1241551213954c1ea205371166eb8f1d40bd0311fda1a}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-fhir-data-pipes
     restart: "on-failure:10"
     environment:
@@ -519,7 +519,7 @@ services:
 
   superset-metadata-db:
     profiles: ["analytics"]
-    image: postgres:16.9-alpine3.22@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+    image: ${SANDBOX_POSTGRES_IMAGE:-postgres:16.9-alpine3.22@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-superset-metadata-db
     environment:
       POSTGRES_DB: ${SUPERSET_METADATA_DB:-catalyst_superset_metadata}
@@ -537,13 +537,13 @@ services:
 
   superset-init:
     profiles: ["analytics"]
-    image: catalyst/superset:hive
+    image: ${SANDBOX_SUPERSET_LOCAL_IMAGE:-catalyst/superset:hive}
     build:
       context: ../targets/catalyst/superset
       dockerfile: Dockerfile
       args:
-        SUPERSET_IMAGE: apache/superset:6.1.0-dev@sha256:5822dff49c41fd745ce33e38af502f9c64df30d133aeba148c5d89b35a1004ef
-        SUPERSET_DRIVER_REVISION: "pyhive[hive_pure_sasl]==0.7.0"
+        SUPERSET_IMAGE: ${SANDBOX_SUPERSET_IMAGE:-apache/superset:6.1.0-dev@sha256:5822dff49c41fd745ce33e38af502f9c64df30d133aeba148c5d89b35a1004ef}
+        SUPERSET_DRIVER_REVISION: ${SANDBOX_SUPERSET_DRIVER_REVISION:-pyhive[hive_pure_sasl]==0.7.0}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-superset-init
     command: ["/bin/bash", "/opt/catalyst/superset-init.sh"]
     environment: &sandbox-superset-env
@@ -568,13 +568,13 @@ services:
 
   superset:
     profiles: ["analytics"]
-    image: catalyst/superset:hive
+    image: ${SANDBOX_SUPERSET_LOCAL_IMAGE:-catalyst/superset:hive}
     build:
       context: ../targets/catalyst/superset
       dockerfile: Dockerfile
       args:
-        SUPERSET_IMAGE: apache/superset:6.1.0-dev@sha256:5822dff49c41fd745ce33e38af502f9c64df30d133aeba148c5d89b35a1004ef
-        SUPERSET_DRIVER_REVISION: "pyhive[hive_pure_sasl]==0.7.0"
+        SUPERSET_IMAGE: ${SANDBOX_SUPERSET_IMAGE:-apache/superset:6.1.0-dev@sha256:5822dff49c41fd745ce33e38af502f9c64df30d133aeba148c5d89b35a1004ef}
+        SUPERSET_DRIVER_REVISION: ${SANDBOX_SUPERSET_DRIVER_REVISION:-pyhive[hive_pure_sasl]==0.7.0}
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-superset
     command: ["/app/docker/entrypoints/run-server.sh"]
     environment: *sandbox-superset-env
@@ -597,7 +597,7 @@ services:
 
   catalyst-gateway:
     profiles: ["analytics"]
-    image: clinical-sandbox-catalyst-gateway:dev
+    image: ${SANDBOX_CATALYST_GATEWAY_LOCAL_IMAGE:-clinical-sandbox-catalyst-gateway:dev}
     build:
       context: ../targets/catalyst
       dockerfile: catalyst-gateway/Dockerfile
@@ -649,7 +649,7 @@ services:
 
   catalyst-ui:
     profiles: ["analytics"]
-    image: clinical-sandbox-catalyst-ui:dev
+    image: ${SANDBOX_CATALYST_UI_LOCAL_IMAGE:-clinical-sandbox-catalyst-ui:dev}
     build:
       context: ../targets/catalyst/catalyst-ui
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-catalyst-ui
@@ -665,7 +665,7 @@ services:
   # --- Opt-in WAHS IPS Viewer Profile (--profile ips) ---
   wahs-ips:
     profiles: ["ips"]
-    image: ghcr.io/uwcirg/shl-ips:main@sha256:4274185b4591e2440a48619478fef0d71f1d754a3e23ae83a976706b62ea340f
+    image: ${SANDBOX_WAHS_IPS_IMAGE:-ghcr.io/uwcirg/shl-ips:main@sha256:4274185b4591e2440a48619478fef0d71f1d754a3e23ae83a976706b62ea340f}
     platform: linux/amd64
     container_name: ${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-wahs-ips
     restart: unless-stopped

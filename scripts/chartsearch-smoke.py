@@ -110,10 +110,25 @@ def _artifact_identity(
     }
 
 
+def _resolve_module_omod(root: Path, module_id: str) -> tuple[Path, Path]:
+    modules_dir = root / "artifacts/openmrs/modules"
+    candidates = sorted(modules_dir.glob(f"{module_id}-*.omod"))
+    omod_path = candidates[0] if candidates else (modules_dir / f"{module_id}.omod")
+    manifest_path = (
+        root
+        / "artifacts/chartsearchai-local/module-provenance"
+        / f"{omod_path.name}.provenance.json"
+    )
+    return omod_path, manifest_path
+
+
 def _runtime_identity(openmrs_url: str) -> dict[str, Any]:
+    prefix = os.environ.get("SANDBOX_CONTAINER_PREFIX", "clinical-sandbox")
+    hub_container = os.environ.get("MED_AGENT_HUB_CONTAINER", f"{prefix}-med-agent-hub")
+    backend_container = os.environ.get("OPENMRS_BACKEND", f"{prefix}-openmrs-backend")
     container = json.loads(
         subprocess.check_output(
-            ["docker", "inspect", "harness-med-agent-hub"], text=True
+            ["docker", "inspect", hub_container], text=True
         )
     )[0]
     image_id = container["Image"]
@@ -122,20 +137,18 @@ def _runtime_identity(openmrs_url: str) -> dict[str, Any]:
     # tag: Docker's containerd image store cannot inspect the image a running
     # container was started from once that image is untagged.
     labels = (container.get("Config") or {}).get("Labels") or {}
+    cs_omod, cs_manifest = _resolve_module_omod(ROOT, "chartsearchai")
+    qs_omod, qs_manifest = _resolve_module_omod(ROOT, "querystore")
     artifact_specs = {
         "chartsearchai_omod": (
             ROOT / "targets/chartsearchai",
-            ROOT / "artifacts/openmrs/modules/chartsearchai-1.0.0-SNAPSHOT.omod",
-            ROOT
-            / "artifacts/chartsearchai-local/module-provenance/"
-            "chartsearchai-1.0.0-SNAPSHOT.omod.provenance.json",
+            cs_omod,
+            cs_manifest,
         ),
         "querystore_omod": (
             ROOT / "targets/querystore",
-            ROOT / "artifacts/openmrs/modules/querystore-1.0.0-SNAPSHOT.omod",
-            ROOT
-            / "artifacts/chartsearchai-local/module-provenance/"
-            "querystore-1.0.0-SNAPSHOT.omod.provenance.json",
+            qs_omod,
+            qs_manifest,
         ),
         "chartsearchai_esm": (
             ROOT / "targets/chartsearchai-esm",
@@ -150,11 +163,11 @@ def _runtime_identity(openmrs_url: str) -> dict[str, Any]:
     module_specs = {
         "chartsearchai_omod": (
             ROOT / "artifacts/chartsearchai-local/deployed-chartsearchai-omod.json",
-            "/openmrs/data/modules/chartsearchai-1.0.0-SNAPSHOT.omod",
+            f"/openmrs/data/modules/{cs_omod.name}",
         ),
         "querystore_omod": (
             ROOT / "artifacts/chartsearchai-local/deployed-querystore-omod.json",
-            "/openmrs/data/modules/querystore-1.0.0-SNAPSHOT.omod",
+            f"/openmrs/data/modules/{qs_omod.name}",
         ),
     }
     for name, (deployed_manifest, mounted_path) in module_specs.items():
@@ -166,7 +179,7 @@ def _runtime_identity(openmrs_url: str) -> dict[str, Any]:
             [
                 "docker",
                 "exec",
-                "harness-openmrs-backend",
+                backend_container,
                 "sha256sum",
                 mounted_path,
             ],
@@ -219,7 +232,7 @@ def _runtime_identity(openmrs_url: str) -> dict[str, Any]:
             name: {"path": str(path.relative_to(ROOT)), "sha256": _sha256(path)}
             for name, path in {
                 "hub_profiles": ROOT / "targets/med-agent-hub/server/levels.yaml",
-                "compose": ROOT / "compose/openmrs-2.8-refapp.yml",
+                "compose": ROOT / "compose/clinical-sandbox.yml",
                 "relay_configuration": ROOT / "scripts/chartsearch-configure.sh",
             }.items()
         },
