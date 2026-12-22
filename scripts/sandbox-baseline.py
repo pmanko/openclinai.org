@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Reset to, export and publish HIV research baselines.
+"""Reset to, export, verify, and publish multi-store Clinical Sandbox baselines.
 
-A baseline is a saved state of the local stack for evaluation and testing: the
-OpenMRS database and QueryStore's embedded Elasticsearch index, packaged as a
-container image on GitHub Container Registry. The default baseline is pinned by
-digest in environments/chartsearch-research/hiv-baseline.json; BASELINE=<image>
-selects any other.
+A sandbox baseline packages OpenMRS (MariaDB, Lucene indexes, QueryStore ONNX
+Elasticsearch snapshot), stock OpenELIS clinlims PostgreSQL, the Central HAPI
+FHIR v8 SHR PostgreSQL database, and the static patient launchpad (`sandbox.html`)
+as an immutable container image on GitHub Container Registry. The default image
+is pinned by digest in `environments/clinical-sandbox/sandbox-baseline.json`;
+`BASELINE=<image>` or `SANDBOX_BASELINE=<image>` selects any other.
 
   check            is the selected baseline available? (pulls it)
-  restore          load the baseline into the stack with OpenMRS stopped
-  verify           after startup: modules started and the index matches the baseline
+  restore          load all 3 stores + Lucene + ES snapshot with writers stopped
+  verify           after startup: modules started, 0 re-embedding, all 3 stores match
   record-deployed  after restart: record rebuilt module artifacts as deployed
-  export           capture the running stack as the local image openclinai-hiv-baseline:local
-  publish          push the exported baseline; without --name it becomes the pinned default
+  export           capture the running sandbox as `sandbox-baseline:local`
+  publish          push the exported baseline; without --name it updates the pinned default
 
 Exit status 3 means the baseline is not available; nothing was changed.
 """
@@ -37,18 +38,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = "openclinai_hiv_baseline.v1"
 SANDBOX_SCHEMA = "openclinai_sandbox_baseline.v1"
 UNAVAILABLE = 3
-REGISTRY = "ghcr.io/pmanko/openclinai-hiv-baseline"
-SANDBOX_REGISTRY = "ghcr.io/pmanko/sandbox-baseline"
-LOCAL_IMAGE = "openclinai-hiv-baseline:local"
+DEFAULT_REGISTRY = "ghcr.io/pmanko/sandbox-baseline"
 SANDBOX_LOCAL_IMAGE = "sandbox-baseline:local"
-PIN_FILE = ROOT / "environments" / "chartsearch-research" / "hiv-baseline.json"
 SANDBOX_PIN_FILE = ROOT / "environments" / "clinical-sandbox" / "sandbox-baseline.json"
-EXPORT_DIR = ROOT / "artifacts" / "hiv-baseline"
 SANDBOX_EXPORT_DIR = ROOT / "artifacts" / "clinical-sandbox" / "baseline-export"
-LOCAL_STATE = ROOT / "artifacts" / "chartsearchai-local"
 SANDBOX_LOCAL_STATE = ROOT / "artifacts" / "clinical-sandbox"
 SOURCE_URL = "https://github.com/pmanko/openclinai.org"
 REPOSITORY = "openclinai-baseline"
@@ -76,25 +71,18 @@ def say(message: str) -> None:
     print(message, flush=True)
 
 
-def mode_defaults(mode: str) -> dict[str, object]:
-    if mode == "sandbox":
-        return {
-            "schema": SANDBOX_SCHEMA,
-            "registry": SANDBOX_REGISTRY,
-            "local_image": SANDBOX_LOCAL_IMAGE,
-            "pin": SANDBOX_PIN_FILE,
-            "output": SANDBOX_EXPORT_DIR,
-            "local_state": SANDBOX_LOCAL_STATE,
-            "default_tag": "v0.2.0",
-        }
+def mode_defaults(settings: dict[str, str]) -> dict[str, object]:
+    default_tag = settings.get("SANDBOX_DEFAULT_BASELINE_TAG") or ""
+    if not default_tag and SANDBOX_PIN_FILE.is_file():
+        default_tag = str(json.loads(SANDBOX_PIN_FILE.read_text(encoding="utf-8")).get("tag") or "")
     return {
-        "schema": SCHEMA,
-        "registry": REGISTRY,
-        "local_image": LOCAL_IMAGE,
-        "pin": PIN_FILE,
-        "output": EXPORT_DIR,
-        "local_state": LOCAL_STATE,
-        "default_tag": None,
+        "schema": SANDBOX_SCHEMA,
+        "registry": settings.get("SANDBOX_BASELINE_REGISTRY", DEFAULT_REGISTRY),
+        "local_image": SANDBOX_LOCAL_IMAGE,
+        "pin": SANDBOX_PIN_FILE,
+        "output": SANDBOX_EXPORT_DIR,
+        "local_state": SANDBOX_LOCAL_STATE,
+        "default_tag": default_tag or "latest",
     }
 
 
@@ -106,20 +94,22 @@ def _file_sha256_and_bytes(path: Path) -> dict[str, object]:
     return {"bytes": path.stat().st_size, "sha256": digest.hexdigest()}
 
 
-def load_settings(mode: str = "hiv") -> dict[str, str]:
-    """Defaults from the env files the setup uses; the process environment wins."""
+def load_settings(_mode: str = "sandbox") -> dict[str, str]:
+    """Defaults from defaults.env -> sandbox.env -> .env.sandbox; process environment wins."""
     values: dict[str, str] = {}
-    env_files = [ROOT / ".env.chartsearch.example", ROOT / ".env.chartsearch"]
-    if mode == "sandbox":
-        sandbox_env = Path(os.environ.get("SANDBOX_ENV_FILE", str(SANDBOX_LOCAL_STATE / "sandbox.env")))
-        env_files.append(sandbox_env)
+    sandbox_env = Path(os.environ.get("SANDBOX_ENV_FILE", str(SANDBOX_LOCAL_STATE / "sandbox.env")))
+    env_files = [
+        ROOT / "environments" / "clinical-sandbox" / "defaults.env",
+        sandbox_env,
+        ROOT / ".env.sandbox",
+    ]
     for path in env_files:
         if path.is_file():
             for line in path.read_text(encoding="utf-8").splitlines():
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     key, value = line.split("=", 1)
-                    values[key.strip()] = value.strip()
+                    values[key.strip()] = value.strip().strip("\"'")
     values.update(os.environ)
     return values
 
@@ -144,31 +134,31 @@ def docker_stream(source: list[str], target: list[str]) -> None:
                            f"{error.decode(errors='replace').strip()}")
 
 
-def selected_image(settings: dict[str, str], pin_file: Path, mode: str = "hiv") -> str:
-    if mode == "sandbox" and settings.get("SANDBOX_BASELINE"):
+def selected_image(settings: dict[str, str], pin_file: Path, mode: str = "sandbox") -> str:
+    del mode
+    if settings.get("SANDBOX_BASELINE"):
         return settings["SANDBOX_BASELINE"]
     if settings.get("BASELINE"):
         return settings["BASELINE"]
     if not pin_file.is_file():
-        if mode == "sandbox":
-            raise Unavailable("no default sandbox baseline is published; build one with "
-                              "make sandbox-baseline-bake or select one with BASELINE=<image>")
-        raise Unavailable("no default HIV baseline is published; build one from the HIV dump with "
-                          "REBUILD_BASELINE=1 or select one with BASELINE=<image>")
+        raise Unavailable(
+            "no default sandbox baseline is published; build one with "
+            "make sandbox-baseline-bake or select one with BASELINE=<image>"
+        )
     return json.loads(pin_file.read_text(encoding="utf-8"))["image"]
 
 
 class Baseline:
     """A baseline image's files, read through a created (never started) container."""
 
-    def __init__(self, image: str, expected_schema: str = SCHEMA):
+    def __init__(self, image: str, expected_schema: str = SANDBOX_SCHEMA):
         self.image = image
         self.expected_schema = expected_schema
         self.container = ""
 
     def __enter__(self) -> "Baseline":
         # A digest never changes, so a local copy is enough; a tag can be republished, so pull it,
-        # falling back to a local-only image such as openclinai-hiv-baseline:local.
+        # falling back to a local-only image such as sandbox-baseline:local.
         cached = subprocess.run(["docker", "image", "inspect", self.image], capture_output=True).returncode == 0
         if not (cached and "@sha256:" in self.image):
             say(f"==> pulling {self.image}")
@@ -213,53 +203,35 @@ class Baseline:
 class Stack:
     """The local containers and HTTP endpoints."""
 
-    def __init__(self, settings: dict[str, str], mode: str = "hiv"):
-        self.mode = mode
-        if mode == "sandbox":
-            prefix = settings.get("SANDBOX_CONTAINER_PREFIX", "clinical-sandbox")
-            self.backend = settings.get("OPENMRS_BACKEND", f"{prefix}-openmrs-backend")
-            self.gateway = settings.get("OPENMRS_GATEWAY", f"{prefix}-openmrs-gateway")
-            self.proxy = settings.get("OPENMRS_PROXY", f"{prefix}-openmrs-proxy")
-            self.db = settings.get("DB_CONTAINER", f"{prefix}-openmrs-db")
-            self.es = settings.get("QUERYSTORE_ES_CONTAINER", f"{prefix}-querystore-es")
-            self.shr_hapi = settings.get("SHR_HAPI_CONTAINER", f"{prefix}-shr-hapi")
-            self.shr_db = settings.get("SHR_DB_CONTAINER", f"{prefix}-shr-db")
-            self.shr_db_name = settings.get("SHR_DB_NAME", "shr")
-            self.shr_db_user = settings.get("SHR_DB_USER", "shr")
-            self.shr_url = settings.get(
-                "SHR_FHIR_URL", f"http://127.0.0.1:{settings.get('SHR_FHIR_PORT', '8090')}/fhir"
-            ).rstrip("/")
-            self.openelis_app = settings.get("OPENELIS_APP_CONTAINER", f"{prefix}-openelis-app")
-            self.openelis_sidecar = settings.get("OPENELIS_SIDECAR_CONTAINER", f"{prefix}-openelis-private-fhir")
-            self.openelis_db = settings.get("OPENELIS_DB_CONTAINER", f"{prefix}-openelis-db")
-            self.db_name = settings.get("OMRS_DB_NAME", "openmrs")
-            self.db_user = settings.get("OMRS_DB_USER", "openmrs")
-            self.db_secret = settings.get("OMRS_DB_PASSWORD", "")
-            self.es_url = settings.get(
-                "QUERYSTORE_ES_URL", f"http://127.0.0.1:{settings.get('SANDBOX_ES_PORT', '19200')}"
-            ).rstrip("/")
-            self.openmrs = f"http://127.0.0.1:{settings.get('SANDBOX_OPENMRS_PORT', '8088')}/openmrs"
-        else:
-            self.backend = settings.get("OPENMRS_BACKEND", "harness-openmrs-backend")
-            self.gateway = settings.get("OPENMRS_GATEWAY", "harness-openmrs-gateway")
-            self.proxy = settings.get("OPENMRS_PROXY", "harness-proxy")
-            self.db = settings.get("DB_CONTAINER", "harness-openmrs-db")
-            self.es = settings.get("QUERYSTORE_ES_CONTAINER", "harness-querystore-es")
-            self.shr_hapi = ""
-            self.shr_db = ""
-            self.shr_db_name = ""
-            self.shr_db_user = ""
-            self.shr_url = ""
-            self.openelis_app = ""
-            self.openelis_sidecar = ""
-            self.openelis_db = ""
-            self.db_name = settings.get("OMRS_DB_NAME", "openmrs")
-            self.db_user = settings.get("OMRS_DB_USER", "openmrs")
-            self.db_secret = settings.get("OMRS_DB_PASSWORD", "")
-            self.es_url = settings.get(
-                "QUERYSTORE_ES_URL", f"http://localhost:{settings.get('QUERYSTORE_ES_PORT', '9200')}"
-            ).rstrip("/")
-            self.openmrs = f"http://localhost:{settings.get('HARNESS_PROXY_HTTP_PORT', '8088')}/openmrs"
+    def __init__(self, settings: dict[str, str], mode: str = "sandbox"):
+        self.mode = "sandbox"
+        del mode
+        prefix = settings.get("SANDBOX_CONTAINER_PREFIX", "clinical-sandbox")
+        self.backend = settings.get("OPENMRS_BACKEND", f"{prefix}-openmrs-backend")
+        self.gateway = settings.get("OPENMRS_GATEWAY", f"{prefix}-openmrs-gateway")
+        self.proxy = settings.get("OPENMRS_PROXY", f"{prefix}-openmrs-proxy")
+        self.db = settings.get("DB_CONTAINER", f"{prefix}-openmrs-db")
+        self.es = settings.get("QUERYSTORE_ES_CONTAINER", f"{prefix}-querystore-es")
+        self.shr_hapi = settings.get("SHR_HAPI_CONTAINER", f"{prefix}-shr-hapi")
+        self.shr_db = settings.get("SHR_DB_CONTAINER", f"{prefix}-shr-db")
+        self.shr_db_name = settings.get("SHR_DB_NAME", "shr")
+        self.shr_db_user = settings.get("SHR_DB_USER", "shr")
+        self.shr_url = settings.get(
+            "SHR_FHIR_URL", f"http://127.0.0.1:{settings.get('SHR_FHIR_PORT', '8090')}/fhir"
+        ).rstrip("/")
+        self.openelis_app = settings.get("OPENELIS_APP_CONTAINER", f"{prefix}-openelis-app")
+        self.openelis_sidecar = settings.get("OPENELIS_SIDECAR_CONTAINER", f"{prefix}-openelis-private-fhir")
+        self.openelis_db = settings.get("OPENELIS_DB_CONTAINER", f"{prefix}-openelis-db")
+        self.db_name = settings.get("OMRS_DB_NAME", "openmrs")
+        self.db_user = settings.get("OMRS_DB_USER", "openmrs")
+        self.db_secret = settings.get("OMRS_DB_PASSWORD", "")
+        self.es_url = settings.get(
+            "QUERYSTORE_ES_URL", f"http://127.0.0.1:{settings.get('SANDBOX_ES_PORT', '19200')}"
+        ).rstrip("/")
+        self.openmrs = f"http://127.0.0.1:{settings.get('SANDBOX_OPENMRS_PORT', '8088')}/openmrs"
+        self.default_backend_image = settings.get(
+            "SANDBOX_OPENMRS_LOCAL_BACKEND_IMAGE", "clinical-sandbox-openmrs-backend:dev"
+        )
         user = settings.get("CHARTSEARCH_ADMIN_USER")
         password = settings.get("CHARTSEARCH_ADMIN_PASSWORD")
         if not user or not password:
@@ -460,7 +432,7 @@ def _restore_openmrs_unit(baseline: Baseline, stack: Stack) -> None:
         say("==> restoring OpenMRS Lucene indexes and runtime properties")
         backend_image = docker("inspect", "-f", "{{.Config.Image}}", stack.backend).strip()
         if not backend_image or backend_image == "true":
-            backend_image = "harness-openmrs-backend:92cd19c480b5-temurin"
+            backend_image = stack.default_backend_image
         with tempfile.TemporaryDirectory(prefix="sandbox-omrs-data-") as scratch:
             runtime_props = Path(scratch) / "openmrs-runtime.properties"
             runtime_props.write_text(
@@ -510,73 +482,60 @@ def _restore_postgres_dump(
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    defaults = mode_defaults(args.mode)
     settings = load_settings(args.mode)
+    defaults = mode_defaults(settings)
     with Baseline(
-        selected_image(settings, args.pin, mode=args.mode),
+        selected_image(settings, args.pin),
         expected_schema=str(defaults["schema"]),
     ) as baseline:
         manifest = baseline.manifest()
-    if args.mode == "sandbox":
-        say(
-            f"Sandbox baseline {baseline.image}: "
-            f"{manifest.get('openmrs', {}).get('patients', 0)} patients, "
-            f"{sum(manifest.get('indices', {}).values())} QueryStore docs, "
-            f"{manifest.get('openelis', {}).get('samples', 0)} OpenELIS samples, "
-            f"{manifest.get('shr', {}).get('patients', 0)} SHR patients"
-        )
-    else:
-        say(f"HIV baseline {baseline.image}: {sum(manifest['indices'].values())} indexed documents")
+    say(
+        f"Sandbox baseline {baseline.image}: "
+        f"{manifest.get('openmrs', {}).get('patients', 0)} patients, "
+        f"{sum(manifest.get('indices', {}).values())} QueryStore docs, "
+        f"{manifest.get('openelis', {}).get('samples', 0)} OpenELIS samples, "
+        f"{manifest.get('shr', {}).get('patients', 0)} SHR patients"
+    )
     return 0
 
 
 def cmd_restore(args: argparse.Namespace) -> int:
-    defaults = mode_defaults(args.mode)
     settings = load_settings(args.mode)
-    stack = Stack(settings, mode=args.mode)
+    defaults = mode_defaults(settings)
+    stack = Stack(settings)
     with Baseline(
-        selected_image(settings, args.pin, mode=args.mode),
+        selected_image(settings, args.pin),
         expected_schema=str(defaults["schema"]),
     ) as baseline:
         manifest = baseline.manifest()
-        writers = (
-            [stack.proxy, stack.gateway, stack.backend, stack.shr_hapi, stack.openelis_sidecar, stack.openelis_app]
-            if args.mode == "sandbox"
-            else [stack.backend]
-        )
+        writers = [stack.proxy, stack.gateway, stack.backend, stack.shr_hapi, stack.openelis_sidecar, stack.openelis_app]
         for container in writers:
             if container and stack.running(container):
                 docker("stop", container)
 
-        if args.mode == "sandbox":
-            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-                futures = [
-                    pool.submit(_restore_openmrs_unit, baseline, stack),
-                    pool.submit(
-                        _restore_postgres_dump,
-                        baseline, OPENELIS_DB_FILE, stack.openelis_db, "postgres", "clinlims", "clinlims",
-                    ),
-                    pool.submit(
-                        _restore_postgres_dump,
-                        baseline, SHR_DB_FILE, stack.shr_db, stack.shr_db_user, stack.shr_db_user, stack.shr_db_name,
-                    ),
-                ]
-                for fut in concurrent.futures.as_completed(futures):
-                    fut.result()
-            baseline.extract_file(LAUNCHPAD_FILE, args.local_state / LAUNCHPAD_FILE)
-        else:
-            _restore_openmrs_unit(baseline, stack)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            futures = [
+                pool.submit(_restore_openmrs_unit, baseline, stack),
+                pool.submit(
+                    _restore_postgres_dump,
+                    baseline, OPENELIS_DB_FILE, stack.openelis_db, "postgres", "clinlims", "clinlims",
+                ),
+                pool.submit(
+                    _restore_postgres_dump,
+                    baseline, SHR_DB_FILE, stack.shr_db, stack.shr_db_user, stack.shr_db_user, stack.shr_db_name,
+                ),
+            ]
+            for fut in concurrent.futures.as_completed(futures):
+                fut.result()
+        baseline.extract_file(LAUNCHPAD_FILE, args.local_state / LAUNCHPAD_FILE)
 
-    record_restore(args.local_state, manifest, stack.db_name, baseline.image, mode=args.mode)
-    if args.mode == "sandbox":
-        say(
-            f"    restored all 3 stores ({manifest.get('openmrs', {}).get('patients', 0)} patients, "
-            f"{sum(manifest['indices'].values())} QueryStore docs, "
-            f"{manifest.get('openelis', {}).get('samples', 0)} OpenELIS samples, "
-            f"{manifest.get('shr', {}).get('observations', 0)} SHR observations)"
-        )
-    else:
-        say(f"    restored the database and {sum(manifest['indices'].values())} indexed documents")
+    record_restore(args.local_state, manifest, stack.db_name, baseline.image, mode="sandbox")
+    say(
+        f"    restored all 3 stores ({manifest.get('openmrs', {}).get('patients', 0)} patients, "
+        f"{sum(manifest['indices'].values())} QueryStore docs, "
+        f"{manifest.get('openelis', {}).get('samples', 0)} OpenELIS samples, "
+        f"{manifest.get('shr', {}).get('observations', 0)} SHR observations)"
+    )
     return 0
 
 
@@ -618,7 +577,8 @@ def cmd_record_deployed(args: argparse.Namespace) -> int:
     state = args.local_state
     validated: list[tuple[str, str, str]] = []
     for module in DEPLOYED_MODULES:
-        built = state / "module-provenance" / f"{module}-1.0.0-SNAPSHOT.omod.provenance.json"
+        candidates = sorted((state / "module-provenance").glob(f"{module}-*.omod.provenance.json"))
+        built = candidates[0] if candidates else (state / "module-provenance" / f"{module}.omod.provenance.json")
         if not built.is_file():
             raise RuntimeError(f"no build provenance for {module} at {built}; build the modules first")
         raw = built.read_text(encoding="utf-8")
@@ -637,11 +597,11 @@ def cmd_record_deployed(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    defaults = mode_defaults(args.mode)
     settings = load_settings(args.mode)
-    stack = Stack(settings, mode=args.mode)
+    defaults = mode_defaults(settings)
+    stack = Stack(settings)
     with Baseline(
-        selected_image(settings, args.pin, mode=args.mode),
+        selected_image(settings, args.pin),
         expected_schema=str(defaults["schema"]),
     ) as baseline:
         manifest = baseline.manifest()
@@ -661,38 +621,34 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if counts != manifest["indices"]:
         raise RuntimeError(f"QueryStore document counts {counts} differ from the baseline {manifest['indices']}")
     written = stack.documents_written()
-    if args.mode == "sandbox":
-        if written != 0:
-            raise RuntimeError(f"QueryStore re-indexed {written} document(s) after baseline restore (expected 0)")
-        search_res = stack.rest("concept?q=HIV&limit=1", timeout=60)
-        if not (isinstance(search_res, dict) and search_res.get("results")):
-            raise RuntimeError("OpenMRS Lucene search returned no results for concept?q=HIV after restore")
-        oe_actual = stack.openelis_counts()
-        oe_expected = manifest.get("openelis") or {}
-        if oe_actual != oe_expected:
-            raise RuntimeError(f"OpenELIS counts {oe_actual} differ from baseline {oe_expected}")
-        shr_actual = stack.shr_counts()
-        shr_expected = manifest.get("shr") or {}
-        if shr_actual != shr_expected:
-            raise RuntimeError(f"SHR counts {shr_actual} differ from baseline {shr_expected}")
-        launchpad = args.local_state / LAUNCHPAD_FILE
-        expected_html_meta = (manifest.get("artifacts") or {}).get(LAUNCHPAD_FILE) or {}
-        if expected_html_meta.get("sha256"):
-            if not launchpad.is_file():
-                raise RuntimeError(f"Missing restored launchpad at {launchpad}")
-            actual_html = _file_sha256_and_bytes(launchpad)
-            if actual_html["sha256"] != expected_html_meta["sha256"]:
-                raise RuntimeError(
-                    f"Restored {LAUNCHPAD_FILE} SHA-256 {actual_html['sha256']} != {expected_html_meta['sha256']}"
-                )
-        say(
-            f"OK: {sum(counts.values())} QueryStore docs, Lucene ready, "
-            f"{oe_actual['samples']} OpenELIS samples, {shr_actual['patients']} SHR patients "
-            f"(0 documents re-embedded)"
-        )
-        return 0
-    say(f"{sum(counts.values())} documents match the baseline; "
-        + (f"QueryStore wrote {written} documents after the restore" if written else "nothing was re-embedded"))
+    if written != 0:
+        raise RuntimeError(f"QueryStore re-indexed {written} document(s) after baseline restore (expected 0)")
+    search_res = stack.rest("concept?q=HIV&limit=1", timeout=60)
+    if not (isinstance(search_res, dict) and search_res.get("results")):
+        raise RuntimeError("OpenMRS Lucene search returned no results for concept?q=HIV after restore")
+    oe_actual = stack.openelis_counts()
+    oe_expected = manifest.get("openelis") or {}
+    if oe_actual != oe_expected:
+        raise RuntimeError(f"OpenELIS counts {oe_actual} differ from baseline {oe_expected}")
+    shr_actual = stack.shr_counts()
+    shr_expected = manifest.get("shr") or {}
+    if shr_actual != shr_expected:
+        raise RuntimeError(f"SHR counts {shr_actual} differ from baseline {shr_expected}")
+    launchpad = args.local_state / LAUNCHPAD_FILE
+    expected_html_meta = (manifest.get("artifacts") or {}).get(LAUNCHPAD_FILE) or {}
+    if expected_html_meta.get("sha256"):
+        if not launchpad.is_file():
+            raise RuntimeError(f"Missing restored launchpad at {launchpad}")
+        actual_html = _file_sha256_and_bytes(launchpad)
+        if actual_html["sha256"] != expected_html_meta["sha256"]:
+            raise RuntimeError(
+                f"Restored {LAUNCHPAD_FILE} SHA-256 {actual_html['sha256']} != {expected_html_meta['sha256']}"
+            )
+    say(
+        f"OK: {sum(counts.values())} QueryStore docs, Lucene ready, "
+        f"{oe_actual['samples']} OpenELIS samples, {shr_actual['patients']} SHR patients "
+        f"(0 documents re-embedded)"
+    )
     return 0
 
 
@@ -742,11 +698,10 @@ def _capture_lucene_archive(stack: Stack, destination: Path) -> dict[str, object
 
 
 def cmd_export(args: argparse.Namespace) -> int:
-    defaults = mode_defaults(args.mode)
     settings = load_settings(args.mode)
-    stack = Stack(settings, mode=args.mode)
-    if args.mode == "sandbox":
-        stack.require_modules_started()
+    defaults = mode_defaults(settings)
+    stack = Stack(settings)
+    stack.require_modules_started()
     if not stack.index_complete():
         raise RuntimeError("QueryStore's index is not complete; wait for indexing to finish")
     receipt_path = args.local_state / "corpus-provenance.json"
@@ -763,35 +718,30 @@ def cmd_export(args: argparse.Namespace) -> int:
             "querystore_source_tree": git(ROOT / "targets" / "querystore", "rev-parse", "HEAD^{tree}"),
         },
     }
-    if args.mode == "sandbox":
-        launchpad_src = args.launchpad or (SANDBOX_LOCAL_STATE / "corpus-full" / LAUNCHPAD_FILE)
-        if not launchpad_src.is_file():
-            raise RuntimeError(f"Sandbox launchpad not found at {launchpad_src}")
-        corpus_manifest_src = args.corpus_manifest or (launchpad_src.parent / "corpus-manifest.json")
-        source_release = "datasets-v0.2.0"
-        if corpus_manifest_src.is_file():
-            cm = json.loads(corpus_manifest_src.read_text(encoding="utf-8"))
-            source_release = str(cm.get("source_release") or source_release)
-        manifest["source_release"] = source_release
-        manifest["openmrs"] = stack.openmrs_counts()
-        manifest["openelis"] = stack.openelis_counts()
-        manifest["shr"] = stack.shr_counts()
-        built_from = dict(manifest["built_from"])  # type: ignore[arg-type]
-        built_from["chartsearchai_source_tree"] = git(ROOT / "targets" / "chartsearchai", "rev-parse", "HEAD^{tree}")
-        built_from["med_agent_hub_commit"] = git(ROOT / "targets" / "med-agent-hub", "rev-parse", "HEAD")
-        manifest["built_from"] = built_from
+    launchpad_src = args.launchpad or (SANDBOX_LOCAL_STATE / "corpus-full" / LAUNCHPAD_FILE)
+    if not launchpad_src.is_file():
+        raise RuntimeError(f"Sandbox launchpad not found at {launchpad_src}")
+    corpus_manifest_src = args.corpus_manifest or (launchpad_src.parent / "corpus-manifest.json")
+    source_release = settings.get("SANDBOX_SOURCE_RELEASE", "datasets-v0.2.0")
+    if corpus_manifest_src.is_file():
+        cm = json.loads(corpus_manifest_src.read_text(encoding="utf-8"))
+        source_release = str(cm.get("source_release") or source_release)
+    manifest["source_release"] = source_release
+    manifest["openmrs"] = stack.openmrs_counts()
+    manifest["openelis"] = stack.openelis_counts()
+    manifest["shr"] = stack.shr_counts()
+    built_from = dict(manifest["built_from"])  # type: ignore[arg-type]
+    built_from["chartsearchai_source_tree"] = git(ROOT / "targets" / "chartsearchai", "rev-parse", "HEAD^{tree}")
+    built_from["med_agent_hub_commit"] = git(ROOT / "targets" / "med-agent-hub", "rev-parse", "HEAD")
+    manifest["built_from"] = built_from
 
     work = args.output.with_name(args.output.name + ".partial")
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    if args.mode == "sandbox":
-        say("==> stopping OpenMRS, OpenELIS, and SHR writers for consistent multi-store capture")
-        for container in (stack.proxy, stack.gateway, stack.backend, stack.shr_hapi, stack.openelis_sidecar, stack.openelis_app):
-            if container and stack.running(container):
-                docker("stop", container)
-    else:
-        say(f"==> stopping {stack.backend} so the database and index are captured together")
-        docker("stop", stack.backend)
+    say("==> stopping OpenMRS, OpenELIS, and SHR writers for consistent multi-store capture")
+    for container in (stack.proxy, stack.gateway, stack.backend, stack.shr_hapi, stack.openelis_sidecar, stack.openelis_app):
+        if container and stack.running(container):
+            docker("stop", container)
     try:
         manifest["indices"] = stack.counts()
         stack.reset_snapshot_dir()
@@ -814,63 +764,50 @@ def cmd_export(args: argparse.Namespace) -> int:
             )
         if dump.returncode != 0:
             raise RuntimeError(f"database dump failed: {dump.stderr.decode(errors='replace').strip()}")
-        if args.mode == "sandbox":
-            say("==> archiving OpenMRS Lucene indexes")
-            manifest["lucene"] = _capture_lucene_archive(stack, work / LUCENE_ARCHIVE_FILE)
-            say("==> dumping OpenELIS clinlims PostgreSQL database")
-            with (work / OPENELIS_DB_FILE).open("wb") as output:
-                oe_dump = subprocess.run(
-                    ["docker", "exec", stack.openelis_db, "bash", "-c",
-                     'set -o pipefail; pg_dump --username=postgres --no-acl --dbname=clinlims | gzip -6'],
-                    stdout=output, stderr=subprocess.PIPE,
-                )
-            if oe_dump.returncode != 0:
-                raise RuntimeError(f"OpenELIS dump failed: {oe_dump.stderr.decode(errors='replace').strip()}")
-            say("==> dumping Central SHR PostgreSQL database")
-            with (work / SHR_DB_FILE).open("wb") as output:
-                shr_dump = subprocess.run(
-                    ["docker", "exec", stack.shr_db, "bash", "-c",
-                     'set -o pipefail; pg_dump --username="$POSTGRES_USER" --no-owner --no-acl --dbname="$POSTGRES_DB" | gzip -6'],
-                    stdout=output, stderr=subprocess.PIPE,
-                )
-            if shr_dump.returncode != 0:
-                raise RuntimeError(f"SHR dump failed: {shr_dump.stderr.decode(errors='replace').strip()}")
-            shutil.copy2(launchpad_src, work / LAUNCHPAD_FILE)
-            manifest["artifacts"] = {
-                fn: _file_sha256_and_bytes(work / fn)
-                for fn in (DATABASE_FILE, LUCENE_ARCHIVE_FILE, OPENELIS_DB_FILE, SHR_DB_FILE, LAUNCHPAD_FILE)
-            }
+        say("==> archiving OpenMRS Lucene indexes")
+        manifest["lucene"] = _capture_lucene_archive(stack, work / LUCENE_ARCHIVE_FILE)
+        say("==> dumping OpenELIS clinlims PostgreSQL database")
+        with (work / OPENELIS_DB_FILE).open("wb") as output:
+            oe_dump = subprocess.run(
+                ["docker", "exec", stack.openelis_db, "bash", "-c",
+                 'set -o pipefail; pg_dump --username=postgres --no-acl --dbname=clinlims | gzip -6'],
+                stdout=output, stderr=subprocess.PIPE,
+            )
+        if oe_dump.returncode != 0:
+            raise RuntimeError(f"OpenELIS dump failed: {oe_dump.stderr.decode(errors='replace').strip()}")
+        say("==> dumping Central SHR PostgreSQL database")
+        with (work / SHR_DB_FILE).open("wb") as output:
+            shr_dump = subprocess.run(
+                ["docker", "exec", stack.shr_db, "bash", "-c",
+                 'set -o pipefail; pg_dump --username="$POSTGRES_USER" --no-owner --no-acl --dbname="$POSTGRES_DB" | gzip -6'],
+                stdout=output, stderr=subprocess.PIPE,
+            )
+        if shr_dump.returncode != 0:
+            raise RuntimeError(f"SHR dump failed: {shr_dump.stderr.decode(errors='replace').strip()}")
+        shutil.copy2(launchpad_src, work / LAUNCHPAD_FILE)
+        manifest["artifacts"] = {
+            fn: _file_sha256_and_bytes(work / fn)
+            for fn in (DATABASE_FILE, LUCENE_ARCHIVE_FILE, OPENELIS_DB_FILE, SHR_DB_FILE, LAUNCHPAD_FILE)
+        }
     finally:
         if not args.leave_stopped:
             docker("start", stack.backend)
             stack.wait_backend_healthy()
             docker("start", stack.proxy)
-            if args.mode == "sandbox":
-                for container in (stack.gateway, stack.shr_hapi, stack.openelis_sidecar, stack.openelis_app):
-                    if container:
-                        docker("start", container)
+            for container in (stack.gateway, stack.shr_hapi, stack.openelis_sidecar, stack.openelis_app):
+                if container:
+                    docker("start", container)
 
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    if args.mode == "sandbox":
-        (work / "Dockerfile").write_text(
-            "FROM scratch\n"
-            f'LABEL org.opencontainers.image.source="{SOURCE_URL}"\n'
-            'LABEL org.opencontainers.image.description="OpenClinAI clinical sandbox baseline: '
-            'OpenMRS (DB, Lucene, QueryStore ES snapshot), OpenELIS clinlims, Central HAPI v8 SHR, and sandbox.html"\n'
-            "COPY es-snapshot /baseline/es-snapshot\n"
-            f"COPY {DATABASE_FILE} {LUCENE_ARCHIVE_FILE} {OPENELIS_DB_FILE} {SHR_DB_FILE} {LAUNCHPAD_FILE} manifest.json /baseline/\n",
-            encoding="utf-8",
-        )
-    else:
-        (work / "Dockerfile").write_text(
-            "FROM scratch\n"
-            f'LABEL org.opencontainers.image.source="{SOURCE_URL}"\n'
-            'LABEL org.opencontainers.image.description="OpenClinAI HIV research baseline: '
-            'OpenMRS database and QueryStore Elasticsearch snapshot"\n'
-            "COPY es-snapshot /baseline/es-snapshot\n"
-            f"COPY {DATABASE_FILE} manifest.json /baseline/\n",
-            encoding="utf-8",
-        )
+    (work / "Dockerfile").write_text(
+        "FROM scratch\n"
+        f'LABEL org.opencontainers.image.source="{SOURCE_URL}"\n'
+        'LABEL org.opencontainers.image.description="OpenClinAI clinical sandbox baseline: '
+        'OpenMRS (DB, Lucene, QueryStore ES snapshot), OpenELIS clinlims, Central HAPI v8 SHR, and sandbox.html"\n'
+        "COPY es-snapshot /baseline/es-snapshot\n"
+        f"COPY {DATABASE_FILE} {LUCENE_ARCHIVE_FILE} {OPENELIS_DB_FILE} {SHR_DB_FILE} {LAUNCHPAD_FILE} manifest.json /baseline/\n",
+        encoding="utf-8",
+    )
     shutil.rmtree(args.output, ignore_errors=True)
     os.replace(work, args.output)
     local_image = str(defaults["local_image"])
@@ -878,31 +815,25 @@ def cmd_export(args: argparse.Namespace) -> int:
         raise RuntimeError(f"could not build {local_image}")
     size = sum(path.stat().st_size for path in args.output.rglob("*") if path.is_file())
     say(f"exported {local_image} ({size / 1e9:.2f} GB, {sum(manifest['indices'].values())} indexed documents)")  # type: ignore[union-attr]
-    if args.mode == "sandbox":
-        say(f"Reset to it with BASELINE={local_image} make sandbox-reset; "
-            "publish it with make sandbox-baseline-publish [NAME=<name>].")
-    else:
-        say(f"Reset to it with BASELINE={local_image} make chartsearch-research-setup; "
-            "publish it with make hiv-baseline-publish [NAME=<name>].")
+    say(f"Reset to it with BASELINE={local_image} make sandbox-reset; "
+        "publish it with make sandbox-baseline-publish [NAME=<name>].")
     return 0
 
 
 def cmd_publish(args: argparse.Namespace) -> int:
-    defaults = mode_defaults(args.mode)
+    settings = load_settings(args.mode)
+    defaults = mode_defaults(settings)
     registry = str(defaults["registry"])
     manifest_path = args.output / "manifest.json"
     if not manifest_path.is_file():
-        hint = "make sandbox-baseline-bake" if args.mode == "sandbox" else "make hiv-baseline-export"
-        raise RuntimeError(f"no exported baseline in {args.output}; run {hint} first")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raise RuntimeError(f"no exported baseline in {args.output}; run make sandbox-baseline-bake first")
+    json.loads(manifest_path.read_text(encoding="utf-8"))
     if args.name:
         tag = args.name
     elif args.tag:
         tag = args.tag
-    elif args.mode == "sandbox":
-        tag = str(defaults["default_tag"])
     else:
-        tag = f"hiv-{manifest['created_at'][:19].replace('-', '').replace(':', '').replace('T', '-')}"
+        tag = str(defaults["default_tag"])
     with tempfile.TemporaryDirectory(prefix="baseline-publish-") as scratch:
         metadata = Path(scratch) / "metadata.json"
         say(f"==> pushing {registry}:{tag} for linux/amd64 and linux/arm64")
@@ -916,8 +847,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
     image = f"{registry}@{digest}"
     say(f"published {image} ({registry}:{tag})")
     if args.name:
-        target = "make sandbox-reset" if args.mode == "sandbox" else "make chartsearch-research-setup"
-        say(f"Reset to it with BASELINE={registry}:{tag} {target}")
+        say(f"Reset to it with BASELINE={registry}:{tag} make sandbox-reset")
     else:
         args.pin.parent.mkdir(parents=True, exist_ok=True)
         args.pin.write_text(json.dumps({"image": image, "tag": tag}, indent=2) + "\n", encoding="utf-8")
@@ -928,8 +858,8 @@ def cmd_publish(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("check", "restore", "verify", "record-deployed", "export", "publish"))
-    parser.add_argument("--mode", choices=("hiv", "sandbox"), default="hiv",
-                        help="hiv (OpenMRS+ES) or sandbox (OpenMRS+Lucene+ES+OpenELIS+SHR+sandbox.html)")
+    parser.add_argument("--mode", choices=("sandbox",), default="sandbox",
+                        help="multi-store sandbox baseline (accepted for CLI compatibility)")
     parser.add_argument("--name", help="publish: push as this tag without changing the default")
     parser.add_argument("--tag", help="publish: tag for the pinned default baseline")
     parser.add_argument("--pin", type=Path, default=None, help="file pinning the default baseline")
@@ -943,7 +873,8 @@ def main() -> int:
     parser.add_argument("--leave-stopped", action="store_true",
                         help="export: leave writer containers stopped after capture")
     args = parser.parse_args()
-    defaults = mode_defaults(args.mode)
+    settings = load_settings(args.mode)
+    defaults = mode_defaults(settings)
     if args.pin is None:
         args.pin = defaults["pin"]
     if args.output is None:

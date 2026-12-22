@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-TOOL = ROOT / "scripts" / "hiv-baseline.py"
+TOOL = ROOT / "scripts" / "sandbox-baseline.py"
 SCRIPT = ROOT / "scripts" / "clinical-sandbox.sh"
 
 INDICES = {"querystore_obs": 10, "querystore_patient": 2}
@@ -91,7 +91,7 @@ case "$1" in
     fi ;;
   inspect)
     if [[ "$*" == *Health.Status* ]]; then echo healthy
-    elif [[ "$*" == *Config.Image* ]]; then echo harness-openmrs-backend:test
+    elif [[ "$*" == *Config.Image* ]]; then echo clinical-sandbox-openmrs-backend:test
     else echo true
     fi ;;
   exec)
@@ -309,62 +309,112 @@ def test_sandbox_publish_defaults_to_v020_and_pins_only_default(tmp_path: Path, 
         }
 
 
-def test_clinical_sandbox_up_keeps_state_on_warm_start_and_reset_restores(tmp_path: Path):
-    """Behavior: up skips restore when corpus-provenance.json exists; reset runs check -> restore -> up -> verify."""
+def test_clinical_sandbox_up_starts_llama_and_medlog_by_default_and_honors_options(tmp_path: Path):
+    """Behavior: up starts llama-router + MedLog by default, honors --no-llama/--no-medlog/--all, and reset runs check -> restore -> verify."""
     log = tmp_path / "calls.log"
     bins = tmp_path / "bin"
     bins.mkdir()
-    for tool_name in ("docker", "python3", "git"):
+    for tool_name in ("docker", "python3", "git", "curl", "launchctl", "llama-server", "uname"):
         stub = bins / tool_name
-        stub.write_text(f"""#!/bin/bash
-echo "{tool_name} $*" >> "{log}"
-if [[ "{tool_name}" == "git" && "$*" == *"rev-parse HEAD"* ]]; then
-  echo "cf6017cf41866941e5889b5f1c7090a98442b406"
-fi
-exit 0
-""", encoding="utf-8")
+        body = f'#!/bin/bash\necho "{tool_name} $*" >> "{log}"\n'
+        if tool_name == "git":
+            body += 'if [[ "$*" == *"rev-parse HEAD"* ]]; then echo "$STUB_GIT_SHA"; fi\n'
+        elif tool_name == "uname":
+            body += 'echo "Darwin"\n'
+        elif tool_name == "curl":
+            body += 'if [[ "${STUB_ROUTER_DOWN:-0}" == "1" && "$*" == *":8077/v1/models"* ]]; then STUB_ROUTER_DOWN=0; exit 1; fi\n'
+        elif tool_name == "docker":
+            body += (
+                'if [[ "$*" == *"SELECT count() FROM system.tables"* ]]; then echo "1"; fi\n'
+                'if [[ "$*" == *"http://127.0.0.1:5000/docs"* ]]; then echo "200"; fi\n'
+            )
+        body += "exit 0\n"
+        stub.write_text(body, encoding="utf-8")
         stub.chmod(0o755)
 
-    state_dir = ROOT / "artifacts" / "clinical-sandbox"
+    state_dir = tmp_path / "state"
+    state_dir.mkdir(parents=True)
     prov_path = state_dir / "corpus-provenance.json"
-    env_path = tmp_path / "sandbox.env"
-    env_path.write_text("OMRS_DB_PASSWORD=x\nMYSQL_ROOT_PASSWORD=x\nSHR_DB_PASSWORD=x\nOE_DB_PASSWORD=x\nSSL_KEYSTORE_PASSWORD=x\n", encoding="utf-8")
-    had_prov = prov_path.exists()
-    prev_prov = prov_path.read_text(encoding="utf-8") if had_prov else None
-    try:
-        state_dir.mkdir(parents=True, exist_ok=True)
-        prov_path.write_text('{"mode":"sandbox"}\n', encoding="utf-8")
+    prov_path.write_text('{"mode":"sandbox"}\n', encoding="utf-8")
+    env_path = state_dir / "sandbox.env"
+    env_path.write_text(
+        "OMRS_DB_PASSWORD=x\nMYSQL_ROOT_PASSWORD=x\nSHR_DB_PASSWORD=x\n"
+        "OE_DB_PASSWORD=x\nOPENELIS_DB_INIT_PASSWORD=x\nOPENELIS_DB_SUPERUSER_PASSWORD=x\n"
+        "OPENELIS_DEFAULT_PW=x\nSSL_KEYSTORE_PASSWORD=x\nSSL_TRUSTSTORE_PASSWORD=x\n"
+        "OE_ENCRYPTION_PASSWORD=x\nSUPERSET_METADATA_PASSWORD=x\nSUPERSET_SECRET_KEY=x\n"
+        "SUPERSET_ADMIN_PASSWORD=x\nMEDLOG_API_KEY=x\n",
+        encoding="utf-8",
+    )
+    medlog_dir = tmp_path / "medlog-system"
+    for sub in (medlog_dir, medlog_dir / "spec", medlog_dir / "ClickStack"):
+        (sub / ".git").mkdir(parents=True)
+    (medlog_dir / "ClickStack" / ".env").write_text("", encoding="utf-8")
+    (medlog_dir / "ClickStack" / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    (medlog_dir / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    model_dir = tmp_path / "models"
+    model_dir.mkdir()
 
-        base_env = {
-            **os.environ,
-            "PATH": f"{bins}:{os.environ['PATH']}",
-            "SANDBOX_ENV_FILE": str(env_path),
-            "OPENELIS_DOCKER_DIR": str(tmp_path / "openelis-docker"),
-            "SANDBOX_SKIP_MODULE_BUILD": "1",
-        }
-        up_res = subprocess.run(["/bin/bash", str(SCRIPT), "up"], env=base_env, capture_output=True, text=True, timeout=30)
-        assert up_res.returncode == 0, up_res.stderr
-        up_calls = _calls(log)
-        assert not any("hiv-baseline.py" in c and "restore" in c for c in up_calls)
+    base_env = {
+        **os.environ,
+        "PATH": f"{bins}:{os.environ['PATH']}",
+        "SANDBOX_STATE_DIR": str(state_dir),
+        "SANDBOX_ENV_FILE": str(env_path),
+        "OPENELIS_DOCKER_DIR": str(tmp_path / "openelis-docker"),
+        "OPENELIS_DOCKER_REF": "cf6017cf41866941e5889b5f1c7090a98442b406",
+        "STUB_GIT_SHA": "cf6017cf41866941e5889b5f1c7090a98442b406",
+        "MEDLOG_DIR": str(medlog_dir),
+        "MEDLOG_SYSTEM_SHA": "cf6017cf41866941e5889b5f1c7090a98442b406",
+        "MEDLOG_SPEC_SHA": "cf6017cf41866941e5889b5f1c7090a98442b406",
+        "CLICKSTACK_SHA": "cf6017cf41866941e5889b5f1c7090a98442b406",
+        "LLAMA_MODEL_DIR": str(model_dir),
+        "LLAMA_ROUTER_RUNTIME_DIR": str(tmp_path / "router-runtime"),
+        "LLAMA_SKIP_MODEL_VERIFY": "1",
+        "SANDBOX_SKIP_MODULE_BUILD": "1",
+    }
 
-        log.write_text("", encoding="utf-8")
-        reset_res = subprocess.run(["/bin/bash", str(SCRIPT), "reset"], env=base_env, capture_output=True, text=True, timeout=30)
-        assert reset_res.returncode == 0, reset_res.stderr
-        reset_calls = _calls(log)
-        idx_check = next(i for i, c in enumerate(reset_calls) if "hiv-baseline.py --mode sandbox check" in c)
-        idx_restore = next(i for i, c in enumerate(reset_calls) if "hiv-baseline.py --mode sandbox restore" in c)
-        idx_verify = next(i for i, c in enumerate(reset_calls) if "hiv-baseline.py --mode sandbox verify" in c)
-        assert idx_check < idx_restore < idx_verify
+    # 1. Default `up` starts llama-router, MedLog, and core sandbox without wiping state
+    up_res = subprocess.run(["/bin/bash", str(SCRIPT), "up"], env=base_env, capture_output=True, text=True, timeout=30)
+    assert up_res.returncode == 0, up_res.stderr
+    up_calls = _calls(log)
+    assert not any("sandbox-baseline.py" in c and "restore" in c for c in up_calls)
+    assert any("openclinai-medlog" in c and "up -d --build" in c for c in up_calls)
+    assert any(":8077/v1/models" in c for c in up_calls)
 
-        down_res = subprocess.run(["/bin/bash", str(SCRIPT), "down"], env=base_env, capture_output=True, text=True, timeout=30)
-        assert down_res.returncode == 0, down_res.stderr
-        assert prov_path.exists()
+    # 2. `up --no-llama --no-medlog --all` skips llama-router & MedLog and enables both opt-in profiles
+    log.write_text("", encoding="utf-8")
+    opt_res = subprocess.run(
+        ["/bin/bash", str(SCRIPT), "up", "--no-llama", "--no-medlog", "--all"],
+        env=base_env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert opt_res.returncode == 0, opt_res.stderr
+    opt_calls = _calls(log)
+    assert not any("openclinai-medlog" in c for c in opt_calls)
+    assert any("--profile ips --profile analytics up -d" in c for c in opt_calls)
 
-        purge_res = subprocess.run(["/bin/bash", str(SCRIPT), "down", "--volumes"], env=base_env, capture_output=True, text=True, timeout=30)
-        assert purge_res.returncode == 0, purge_res.stderr
-        assert not prov_path.exists()
-    finally:
-        if had_prov and prev_prov is not None:
-            prov_path.write_text(prev_prov, encoding="utf-8")
-        elif prov_path.exists():
-            prov_path.unlink()
+    # 3. `reset --no-llama --no-medlog` runs check -> restore -> verify
+    log.write_text("", encoding="utf-8")
+    reset_res = subprocess.run(
+        ["/bin/bash", str(SCRIPT), "reset", "--no-llama", "--no-medlog"],
+        env=base_env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert reset_res.returncode == 0, reset_res.stderr
+    reset_calls = _calls(log)
+    idx_check = next(i for i, c in enumerate(reset_calls) if "sandbox-baseline.py check" in c)
+    idx_restore = next(i for i, c in enumerate(reset_calls) if "sandbox-baseline.py restore" in c)
+    idx_verify = next(i for i, c in enumerate(reset_calls) if "sandbox-baseline.py verify" in c)
+    assert idx_check < idx_restore < idx_verify
+
+    # 4. `down` stops sandbox, MedLog, and llama-router; `--volumes` purges provenance
+    down_res = subprocess.run(["/bin/bash", str(SCRIPT), "down"], env=base_env, capture_output=True, text=True, timeout=30)
+    assert down_res.returncode == 0, down_res.stderr
+    assert prov_path.exists()
+
+    purge_res = subprocess.run(["/bin/bash", str(SCRIPT), "down", "--volumes"], env=base_env, capture_output=True, text=True, timeout=30)
+    assert purge_res.returncode == 0, purge_res.stderr
+    assert not prov_path.exists()

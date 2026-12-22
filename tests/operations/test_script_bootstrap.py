@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
     "script_name",
     [
         "check-querystore-drift.py",
-        "verify-portable-dump.py",
         "verify-validation-corpus.py",
     ],
 )

@@ -52,8 +52,8 @@ chart in every prompt.
 
 ## How the OpenClinAI evaluation runs them
 
-The research stack runs OpenMRS in Docker on a Mac.
-`make chartsearch-research-setup` leaves every ChartSearchAI setting at the
+The research stack runs OpenMRS inside the Clinical Sandbox on a Mac.
+`make sandbox-up` leaves every ChartSearchAI setting at the
 module default except the engine: the bundled provider uses the remote engine,
 pointed at the llama-router that runs natively on the Mac with GPU access. The
 Hub uses the same router. During a full evaluation, both providers' model calls
@@ -109,7 +109,7 @@ such gaps showed:
    providers on equal footing.
 
 Run the default full evaluation from the umbrella root after
-`make chartsearch-research-setup`:
+`make sandbox-up`:
 
 ```sh
 make review FULL=1

@@ -4,25 +4,29 @@
 # on non-colliding loopback ports alongside OpenClinAI stacks.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "${ROOT}"
+
+# shellcheck source=scripts/sandbox-env-lib.sh
+. "${ROOT}/scripts/sandbox-env-lib.sh"
+load_sandbox_env "${ROOT}"
 
 MEDLOG_DIR="${MEDLOG_DIR:-${ROOT}/artifacts/medlog-system}"
 MEDLOG_PROJECT="${MEDLOG_COMPOSE_PROJECT:-openclinai-medlog}"
 
-MEDLOG_SYSTEM_REPO="https://github.com/mims-harvard/MedLog-system.git"
-MEDLOG_SYSTEM_SHA="ece10656b0a23de4a06caf6d774a9da0c3990c92"
-MEDLOG_SPEC_REPO="https://github.com/mims-harvard/medlog-spec.git"
-MEDLOG_SPEC_SHA="714b0705e947dd162db747de9314b18806ce831e"
-CLICKSTACK_REPO="https://github.com/ClickHouse/ClickStack.git"
-CLICKSTACK_SHA="7327754616c811bd01d0407a2430c9ad39fc047c"
+MEDLOG_SYSTEM_REPO="${MEDLOG_SYSTEM_REPO:-https://github.com/mims-harvard/MedLog-system.git}"
+MEDLOG_SYSTEM_SHA="${MEDLOG_SYSTEM_SHA:-ece10656b0a23de4a06caf6d774a9da0c3990c92}"
+MEDLOG_SPEC_REPO="${MEDLOG_SPEC_REPO:-https://github.com/mims-harvard/medlog-spec.git}"
+MEDLOG_SPEC_SHA="${MEDLOG_SPEC_SHA:-714b0705e947dd162db747de9314b18806ce831e}"
+CLICKSTACK_REPO="${CLICKSTACK_REPO:-https://github.com/ClickHouse/ClickStack.git}"
+CLICKSTACK_SHA="${CLICKSTACK_SHA:-7327754616c811bd01d0407a2430c9ad39fc047c}"
 
-# Non-colliding loopback ports (avoiding macOS AirPlay :5000 and OpenMRS :8080/:8000).
+# Non-colliding loopback ports (avoiding macOS AirPlay :5000, OpenMRS :8088, and Catalyst Gateway :18000).
 export MEDLOG_RECEIVER_PORT="${MEDLOG_RECEIVER_PORT:-15000}"
 export HDX_DEV_CH_HTTP_PORT="${HDX_DEV_CH_HTTP_PORT:-18123}"
 export HDX_DEV_CH_NATIVE_PORT="${HDX_DEV_CH_NATIVE_PORT:-19000}"
 export MEDLOG_HYPERDX_APP_PORT="${MEDLOG_HYPERDX_APP_PORT:-18080}"
-export MEDLOG_HYPERDX_API_PORT="${MEDLOG_HYPERDX_API_PORT:-18000}"
+export MEDLOG_HYPERDX_API_PORT="${MEDLOG_HYPERDX_API_PORT:-18082}"
 export HYPERDX_APP_URL="${HYPERDX_APP_URL:-http://127.0.0.1}"
 export HYPERDX_API_KEY="${HYPERDX_API_KEY:-}"
 export MEDLOG_API_KEY="${MEDLOG_API_KEY:-openclinai-medlog-local-dev}"
@@ -34,12 +38,12 @@ sync_pinned_repo() {
 
   if [[ ! -d "${target_dir}/.git" && ! -f "${target_dir}/.git" ]]; then
     mkdir -p "$(dirname "${target_dir}")"
-    git -c url."https://github.com/".insteadOf="git@github.com:" clone --no-checkout "${repo_url}" "${target_dir}"
+    git -c "url.https://github.com/.insteadOf=git@github.com:" clone --no-checkout "${repo_url}" "${target_dir}"
   fi
   local current_sha=""
   current_sha="$(git -C "${target_dir}" rev-parse HEAD 2>/dev/null || true)"
   if [[ "${current_sha}" != "${target_sha}" ]]; then
-    git -c url."https://github.com/".insteadOf="git@github.com:" -C "${target_dir}" fetch --quiet origin
+    git -c "url.https://github.com/.insteadOf=git@github.com:" -C "${target_dir}" fetch --quiet origin
   fi
   git -C "${target_dir}" checkout --quiet --detach --force "${target_sha}"
 }

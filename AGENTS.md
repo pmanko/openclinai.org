@@ -103,16 +103,18 @@
 
 ## Local Environments
 
-- `environments/README.md` is the single guide for local environments, ports,
-  mutual exclusion, accounts, and troubleshooting. Keep it aligned with the
-  existing Make targets; do not maintain parallel local-environment specs.
-- The Integrated Clinical Sandbox (`make sandbox-up`, pre-baked `datasets-v0.2.0`
-  across OpenMRS 3, OpenELIS 2, and Central HAPI FHIR v8 SHR) is the default
-  research and demo environment. Runtime sandbox passwords live in ignored
-  `artifacts/clinical-sandbox/sandbox.env` (mode `0600`).
-- Legacy standalone stacks (`make local-stack-up`, `make catalyst-mvp-up`) stay
-  available for isolated component pin builds and smokes; do not add new
-  overlapping full-stack launchers or make model evaluations part of startup.
+- `environments/README.md` is the single guide for the local environment, ports,
+  accounts, configuration overrides (`environments/clinical-sandbox/defaults.env`
+  and untracked `.env.sandbox`), and troubleshooting. Keep it aligned with the
+  existing Make targets; do not maintain parallel local-environment specs or
+  overlapping standalone stack launchers.
+- The Integrated Clinical Sandbox (`make sandbox-up`: OpenMRS 3 + QueryStore,
+  OpenELIS 2, Central HAPI FHIR v8 SHR, shared Med Agent Hub, host `llama-router`,
+  and MedLog telemetry; optional `PROFILES=ips,analytics` or `ALL=1`) is the sole
+  local research and development environment. Runtime sandbox passwords live in
+  ignored `artifacts/clinical-sandbox/sandbox.env` (mode `0600`). Do not hardcode
+  image versions or container names in scripts; expose overridable pins in
+  `environments/clinical-sandbox/defaults.env`.
 - Fresh setup/reset restores pre-baked database and Elasticsearch snapshots with
   zero re-embedding; ordinary startup retains local state unchanged. Never
   generate stock patients or silently change the selected inference provider.

@@ -83,15 +83,14 @@ The root `Makefile` provides the shared environment and product build commands:
 
 | Command | Purpose |
 | --- | --- |
-| `make sandbox-up` | Start the default 3-system Clinical Sandbox (first boot restores pre-baked `sandbox-baseline:v0.2.0`). |
-| `make sandbox-down` | Stop the Clinical Sandbox (including optional `ips` / `analytics` profiles). |
-| `make sandbox-reset` | Reset the Clinical Sandbox back to the clean pre-baked baseline. |
-| `make medlog-up` | Start the optional local MedLog v0.1 telemetry stack (ClickHouse + HyperDX). |
+| `make sandbox-up` | Start the full Clinical Sandbox, host `llama-router` (`:8077`), and MedLog (`:15000` / `:18080`). |
+| `make sandbox-up ALL=1` | Start the Clinical Sandbox plus optional `ips` (`:14000`) and `analytics` (Data Pipes, Spark, Superset, Catalyst) profiles. |
+| `make sandbox-status` | Show container, `llama-router`, and MedLog health and active loopback URLs. |
+| `make sandbox-down` | Stop the Clinical Sandbox, MedLog, and `llama-router` while keeping volumes. |
+| `make sandbox-reset` | Reset databases and indexes back to the clean pre-baked baseline. |
 | `make openmrs-source-pair-build` | Build QueryStore, then ChartSearchAI, and stage their modules. |
 | `make chartsearch-esm-build` | Build and stage the OpenMRS frontend. |
-| `make local-stack-up` | Start the legacy standalone OpenMRS + Hub stack for isolated module work. |
-| `make catalyst-mvp-up` | Start the legacy standalone Catalyst environment, retaining existing data. |
-| `make validate-run SET=demo` | Run the selected validation experiment against prepared services. |
+| `make validate-run SET=demo` | Run the selected validation experiment against the running sandbox. |
 
 Read the component's setup instructions before building or starting it. Product
 builds require the component-specific Java, Node, Docker or model-service tools.

@@ -3,14 +3,19 @@
 # Manage the integrated local clinical sandbox: OpenMRS 3 + QueryStore,
 # stock OpenELIS Global 2 (with its private fhir.openelis.org sidecar isolated
 # on an internal network), a dedicated Central HAPI FHIR v8 Consolidated SHR,
-# and one shared Med Agent Hub.
+# one shared Med Agent Hub, host llama.cpp Router Mode (:8077), and MedLog
+# telemetry (:15000 / :18080).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "${ROOT}"
 
-COMPOSE_FILE="${ROOT}/compose/clinical-sandbox.yml"
-STATE_DIR="${ROOT}/artifacts/clinical-sandbox"
+# shellcheck source=scripts/sandbox-env-lib.sh
+. "${ROOT}/scripts/sandbox-env-lib.sh"
+load_sandbox_env "${ROOT}"
+
+COMPOSE_FILE="${SANDBOX_COMPOSE_FILE:-${ROOT}/compose/clinical-sandbox.yml}"
+STATE_DIR="${SANDBOX_STATE_DIR:-${ROOT}/artifacts/clinical-sandbox}"
 SANDBOX_ENV_FILE="${SANDBOX_ENV_FILE:-${STATE_DIR}/sandbox.env}"
 OPENELIS_DOCKER_DIR="${OPENELIS_DOCKER_DIR:-${STATE_DIR}/openelis-docker}"
 OPENELIS_DOCKER_REPO="${OPENELIS_DOCKER_REPO:-https://github.com/DIGI-UW/openelis-docker.git}"
@@ -18,25 +23,49 @@ OPENELIS_DOCKER_REF="${OPENELIS_DOCKER_REF:-cf6017cf41866941e5889b5f1c7090a98442
 OPENELIS_COMMON_PROPS="${STATE_DIR}/openelis-common.properties"
 SHR_INTERNAL_URL="http://shr-hapi:8080/fhir/"
 SMOKE_RECEIPT="${SANDBOX_SMOKE_OUTPUT:-${STATE_DIR}/m1-smoke.json}"
-SANDBOX_PIN_FILE="${ROOT}/environments/clinical-sandbox/sandbox-baseline.json"
+SANDBOX_PIN_FILE="${SANDBOX_PIN_FILE:-${ROOT}/environments/clinical-sandbox/sandbox-baseline.json}"
 SANDBOX_CORPUS_FULL_DIR="${SANDBOX_CORPUS_FULL_DIR:-${STATE_DIR}/corpus-full}"
 SANDBOX_BASE_OPENMRS_DUMP="${SANDBOX_BASE_OPENMRS_DUMP:-${ROOT}/artifacts/hiv-baseline/openmrs.sql.gz}"
 SANDBOX_EXPORT_DIR="${SANDBOX_EXPORT_DIR:-${STATE_DIR}/baseline-export}"
 
 PROFILES=()
+add_profile() {
+  local candidate="$1" existing
+  [[ -n "${candidate}" ]] || return 0
+  for existing in ${PROFILES[@]+"${PROFILES[@]}"}; do
+    [[ "${existing}" == "${candidate}" ]] && return 0
+  done
+  PROFILES+=("${candidate}")
+}
+
 if [[ -n "${SANDBOX_PROFILES:-}" ]]; then
   IFS=',' read -r -a raw_profiles <<< "${SANDBOX_PROFILES}"
   for p in ${raw_profiles[@]+"${raw_profiles[@]}"}; do
-    [[ -n "${p}" ]] && PROFILES+=("${p}")
+    add_profile "${p}"
   done
 fi
+if [[ "${SANDBOX_ALL:-0}" == "1" ]]; then
+  add_profile "ips"
+  add_profile "analytics"
+fi
 
+WITH_LLAMA="${WITH_LLAMA:-${SANDBOX_WITH_LLAMA:-1}}"
+WITH_MEDLOG="${WITH_MEDLOG:-${SANDBOX_WITH_MEDLOG:-1}}"
 PURGE="${SANDBOX_PURGE:-0}"
 WAIT_TIMEOUT_SECONDS="${SANDBOX_WAIT_TIMEOUT_SECONDS:-900}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|workflows-smoke|profiles-smoke|project-smoke|bake|baseline-export|baseline-publish} [--profile NAME]... [--volumes]
+Usage: scripts/clinical-sandbox.sh {up|down|status|reset|smoke|workflows-smoke|profiles-smoke|project-smoke|bake|baseline-export|baseline-publish} [options]
+
+Options:
+  --profile NAME       Enable opt-in compose profile (ips, analytics; repeatable)
+  --all                Enable all opt-in profiles (ips + analytics) alongside llama-router & MedLog
+  --with-llama         Manage host llama-router on :8077 (default)
+  --no-llama           Skip starting/stopping host llama-router
+  --with-medlog        Manage MedLog ClickStack/HyperDX telemetry stack (default)
+  --no-medlog          Skip starting/stopping MedLog telemetry stack
+  --volumes            Remove named volumes on `down` (same as SANDBOX_PURGE=1)
 EOF
 }
 
@@ -55,16 +84,41 @@ while (( $# > 0 )); do
         usage
         exit 2
       fi
-      PROFILES+=("$2")
+      add_profile "$2"
       shift 2
       ;;
     --profile=*)
-      PROFILES+=("${1#*=}")
+      add_profile "${1#*=}"
+      shift
+      ;;
+    --all)
+      add_profile "ips"
+      add_profile "analytics"
+      shift
+      ;;
+    --with-llama)
+      WITH_LLAMA=1
+      shift
+      ;;
+    --no-llama|--without-llama)
+      WITH_LLAMA=0
+      shift
+      ;;
+    --with-medlog)
+      WITH_MEDLOG=1
+      shift
+      ;;
+    --no-medlog|--without-medlog)
+      WITH_MEDLOG=0
       shift
       ;;
     --volumes)
       PURGE=1
       shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
       ;;
     *)
       echo "ERROR: unknown argument: $1" >&2
@@ -91,8 +145,8 @@ ensure_openmrs_modules() {
   if [[ "${SANDBOX_SKIP_MODULE_BUILD:-0}" == "1" ]]; then
     return 0
   fi
-  if [[ ! -f "${ROOT}/artifacts/openmrs/modules/querystore-1.0.0-SNAPSHOT.omod" \
-     || ! -f "${ROOT}/artifacts/openmrs/modules/chartsearchai-1.0.0-SNAPSHOT.omod" ]]; then
+  if ! compgen -G "${ROOT}/artifacts/openmrs/modules/querystore-*.omod" >/dev/null \
+     || ! compgen -G "${ROOT}/artifacts/openmrs/modules/chartsearchai-*.omod" >/dev/null; then
     echo "==> Building pinned OpenMRS ChartSearchAI + QueryStore modules"
     make openmrs-source-pair-build
   fi
@@ -128,32 +182,69 @@ ensure_analytics_warehouse_db() {
 }
 
 ensure_sandbox_images() {
+  local backend_local_image="${SANDBOX_OPENMRS_LOCAL_BACKEND_IMAGE:-clinical-sandbox-openmrs-backend:dev}"
+  local data_pipes_local_image="${SANDBOX_DATA_PIPES_LOCAL_IMAGE:-catalyst/fhir-data-pipes-controller:dev}"
+  local superset_local_image="${SANDBOX_SUPERSET_LOCAL_IMAGE:-catalyst/superset:hive}"
+  local gateway_local_image="${SANDBOX_CATALYST_GATEWAY_LOCAL_IMAGE:-clinical-sandbox-catalyst-gateway:dev}"
+  local ui_local_image="${SANDBOX_CATALYST_UI_LOCAL_IMAGE:-clinical-sandbox-catalyst-ui:dev}"
+
   if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! med_agent_hub_image_matches_pin; then
-    echo "==> Building med-agent-hub:dev at ${HUB_BUILD_REVISION}"
+    echo "==> Building ${SANDBOX_HUB_LOCAL_IMAGE:-med-agent-hub:dev} at ${HUB_BUILD_REVISION}"
     compose_cmd build med-agent-hub
   fi
-  if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "harness-openmrs-backend:92cd19c480b5-temurin" >/dev/null 2>&1; then
-    echo "==> Building OpenMRS backend image"
+  if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "${backend_local_image}" >/dev/null 2>&1; then
+    echo "==> Building OpenMRS backend image (${backend_local_image})"
     compose_cmd build backend
   fi
   if has_profile analytics; then
-    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "catalyst/fhir-data-pipes-controller:sha-3d3656e-native" >/dev/null 2>&1; then
-      echo "==> Building FHIR Data Pipes native controller image"
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "${data_pipes_local_image}" >/dev/null 2>&1; then
+      echo "==> Building FHIR Data Pipes native controller image (${data_pipes_local_image})"
       compose_cmd build fhir-data-pipes
     fi
-    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "catalyst/superset:hive" >/dev/null 2>&1; then
-      echo "==> Building Catalyst Superset image"
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "${superset_local_image}" >/dev/null 2>&1; then
+      echo "==> Building Catalyst Superset image (${superset_local_image})"
       compose_cmd build superset
     fi
-    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "clinical-sandbox-catalyst-gateway:dev" >/dev/null 2>&1; then
-      echo "==> Building Catalyst Gateway image"
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "${gateway_local_image}" >/dev/null 2>&1; then
+      echo "==> Building Catalyst Gateway image (${gateway_local_image})"
       compose_cmd build catalyst-gateway
     fi
-    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "clinical-sandbox-catalyst-ui:dev" >/dev/null 2>&1; then
-      echo "==> Building Catalyst UI image"
+    if [[ "${SANDBOX_BUILD:-0}" == "1" ]] || ! docker image inspect "${ui_local_image}" >/dev/null 2>&1; then
+      echo "==> Building Catalyst UI image (${ui_local_image})"
       compose_cmd build catalyst-ui
     fi
   fi
+}
+
+ensure_llama_router() {
+  if [[ "${WITH_LLAMA}" != "1" ]]; then
+    echo "==> Skipping host llama-router (WITH_LLAMA=${WITH_LLAMA})"
+    return 0
+  fi
+  local router_port="${LLAMA_ROUTER_PORT:-8077}"
+  local llm_url="${MED_AGENT_LLM_BASE_URL:-http://host.docker.internal:${router_port}}"
+  case "${llm_url}" in
+    *":${router_port}"|*":${router_port}/"*) ;;
+    *)
+      echo "==> External LLM endpoint configured (${llm_url}); skipping local llama-router"
+      return 0
+      ;;
+  esac
+  if curl -fsS --max-time 3 "http://127.0.0.1:${router_port}/v1/models" >/dev/null 2>&1; then
+    echo "==> Host llama-router already active on 127.0.0.1:${router_port}"
+    return 0
+  fi
+  echo "==> Starting host llama-router daemon on 127.0.0.1:${router_port}"
+  LLAMA_ROUTER_PORT="${router_port}" "${ROOT}/scripts/llama-router-up.sh" --daemon
+}
+
+ensure_medlog_stack() {
+  if [[ "${WITH_MEDLOG}" != "1" ]]; then
+    echo "==> Skipping MedLog telemetry stack (WITH_MEDLOG=${WITH_MEDLOG})"
+    return 0
+  fi
+  echo "==> Ensuring MedLog telemetry stack on 127.0.0.1:${MEDLOG_RECEIVER_PORT:-15000} (HyperDX UI :${MEDLOG_HYPERDX_APP_PORT:-18080})"
+  MEDLOG_API_KEY="${MEDLOG_API_KEY}" "${ROOT}/scripts/medlog-stack.sh" up
 }
 
 run_sandbox_reset() {
@@ -162,8 +253,10 @@ run_sandbox_reset() {
   ensure_openmrs_modules
   compose_cmd config --quiet
 
-  python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox check
+  python3 "${ROOT}/scripts/sandbox-baseline.py" check
   ensure_sandbox_images
+  ensure_llama_router
+  ensure_medlog_stack
 
   echo "==> Preparing data and cert services for clean multi-store restore"
   compose_cmd stop proxy gateway backend shr-hapi fhir.openelis.org oe.openelis.org >/dev/null 2>&1 || true
@@ -172,7 +265,7 @@ run_sandbox_reset() {
   OMRS_CONFIG_CREATE_TABLES=false compose_cmd create --no-build backend >/dev/null
 
   echo "==> Restoring pre-baked multi-store baseline"
-  python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox restore
+  python3 "${ROOT}/scripts/sandbox-baseline.py" restore
 
   ensure_analytics_warehouse_db
 
@@ -180,7 +273,7 @@ run_sandbox_reset() {
   OMRS_CONFIG_CREATE_TABLES=false compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}"
 
   echo "==> Verifying restored baseline across all 3 stores (0 re-embedding)"
-  python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox verify
+  python3 "${ROOT}/scripts/sandbox-baseline.py" verify
   compose_cmd ps
   echo ""
   print_endpoints
@@ -225,22 +318,31 @@ sync_openelis_docker() {
 }
 
 med_agent_hub_image_matches_pin() {
-  local current_rev
-  current_rev="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "med-agent-hub:dev" 2>/dev/null || true)"
+  local current_rev hub_image="${SANDBOX_HUB_LOCAL_IMAGE:-med-agent-hub:dev}"
+  current_rev="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "${hub_image}" 2>/dev/null || true)"
   [[ -n "${HUB_BUILD_REVISION:-}" && "${current_rev}" == "${HUB_BUILD_REVISION}" ]]
 }
 
 ensure_sandbox_env() {
   mkdir -p "${STATE_DIR}"
-  if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
-    python3 - "${SANDBOX_ENV_FILE}" <<'PY'
+  python3 - "${SANDBOX_ENV_FILE}" <<'PY'
 import os
 from pathlib import Path
 from secrets import token_hex
 import sys
 
 env_path = Path(sys.argv[1])
-keys = {
+existing: dict[str, str] = {}
+lines: list[str] = []
+if env_path.is_file():
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        lines.append(raw)
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k, v = stripped.split("=", 1)
+            existing[k.strip()] = v.strip()
+
+required = {
     "OMRS_DB_PASSWORD": token_hex(16),
     "MYSQL_ROOT_PASSWORD": token_hex(16),
     "SHR_DB_PASSWORD": token_hex(16),
@@ -254,18 +356,23 @@ keys = {
     "SUPERSET_METADATA_PASSWORD": token_hex(16),
     "SUPERSET_SECRET_KEY": token_hex(24),
     "SUPERSET_ADMIN_PASSWORD": token_hex(16),
+    "MEDLOG_API_KEY": f"medlog-{token_hex(16)}",
 }
-lines = [f"{k}={v}" for k, v in keys.items()]
-env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-os.chmod(env_path, 0o600)
-PY
-    echo "Generated sandbox runtime credentials at ${SANDBOX_ENV_FILE}"
-  fi
+created = not env_path.is_file()
+added = False
+for k, val in required.items():
+    if not existing.get(k):
+        lines.append(f"{k}={val}")
+        added = True
 
-  set -a
-  # shellcheck disable=SC1090
-  . "${SANDBOX_ENV_FILE}"
-  set +a
+if created or added:
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.chmod(env_path, 0o600)
+    if created:
+        print(f"Generated sandbox runtime credentials at {env_path}")
+PY
+
+  load_env_file_defaults "${SANDBOX_ENV_FILE}"
 
   export MED_AGENT_HUB_UID="${MED_AGENT_HUB_UID:-$(id -u)}"
   export MED_AGENT_HUB_GID="${MED_AGENT_HUB_GID:-$(id -g)}"
@@ -288,6 +395,7 @@ compose_cmd() {
 }
 
 print_endpoints() {
+  local router_port="${LLAMA_ROUTER_PORT:-8077}"
   cat <<EOF
 Clinical sandbox endpoints (loopback only):
   OpenMRS 3 UI:      http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs/spa
@@ -297,6 +405,18 @@ Clinical sandbox endpoints (loopback only):
   OpenELIS 2 App:    https://127.0.0.1:${SANDBOX_OPENELIS_APP_PORT:-28445}/OpenELIS-Global/
   Med Agent Hub:     http://127.0.0.1:${SANDBOX_HUB_PORT:-18081}/health
 EOF
+  if curl -fsS --max-time 2 "http://127.0.0.1:${router_port}/v1/models" >/dev/null 2>&1; then
+    cat <<EOF
+  llama-router:      http://127.0.0.1:${router_port}/v1/models
+EOF
+  fi
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${MEDLOG_COMPOSE_PROJECT:-openclinai-medlog}-"; then
+    cat <<EOF
+  MedLog Receiver:   http://127.0.0.1:${MEDLOG_RECEIVER_PORT:-15000}/docs
+  MedLog HyperDX UI: http://127.0.0.1:${MEDLOG_HYPERDX_APP_PORT:-18080}/
+  ClickHouse HTTP:   http://127.0.0.1:${HDX_DEV_CH_HTTP_PORT:-18123}/
+EOF
+  fi
   if has_profile ips || docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-wahs-ips"; then
     cat <<EOF
   WAHS IPS Viewer:   http://127.0.0.1:${SANDBOX_IPS_PORT:-14000}/ips
@@ -327,6 +447,8 @@ case "${CMD}" in
     ensure_openmrs_modules
     compose_cmd config --quiet
     ensure_sandbox_images
+    ensure_llama_router
+    ensure_medlog_stack
 
     if [[ -f "${STATE_DIR}/corpus-provenance.json" ]]; then
       export OMRS_CONFIG_CREATE_TABLES=false
@@ -507,7 +629,7 @@ PY
 
     echo "==> Starting SHR briefly for export counts and exporting sandbox-baseline:local"
     compose_cmd up -d --no-build --wait --wait-timeout "${WAIT_TIMEOUT_SECONDS}" shr-hapi
-    python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox export \
+    python3 "${ROOT}/scripts/sandbox-baseline.py" export \
       --output "${SANDBOX_EXPORT_DIR}" \
       --launchpad "${SANDBOX_CORPUS_FULL_DIR}/sandbox.html" \
       --corpus-manifest "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json" \
@@ -515,41 +637,69 @@ PY
     ;;
   baseline-export)
     ensure_sandbox_env
-    python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox export \
+    python3 "${ROOT}/scripts/sandbox-baseline.py" export \
       --output "${SANDBOX_EXPORT_DIR}" \
       --launchpad "${SANDBOX_CORPUS_FULL_DIR}/sandbox.html" \
       --corpus-manifest "${SANDBOX_CORPUS_FULL_DIR}/corpus-manifest.json"
     ;;
   baseline-publish)
-    python3 "${ROOT}/scripts/hiv-baseline.py" --mode sandbox publish \
+    python3 "${ROOT}/scripts/sandbox-baseline.py" publish \
       --output "${SANDBOX_EXPORT_DIR}" \
       ${NAME:+--name "${NAME}"}
     ;;
   down)
-    if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
-      echo "Sandbox env file not present (${SANDBOX_ENV_FILE}); nothing to stop."
-      exit 0
-    fi
-    ensure_sandbox_env
-    if (( ${#PROFILES[@]} == 0 )); then
-      PROFILES=(analytics ips)
-    fi
-    if [[ "${PURGE}" == "1" ]]; then
-      compose_cmd down --volumes --remove-orphans
-      rm -f "${STATE_DIR}/corpus-provenance.json"
+    if [[ -f "${SANDBOX_ENV_FILE}" ]]; then
+      ensure_sandbox_env
+      if (( ${#PROFILES[@]} == 0 )); then
+        PROFILES=(analytics ips)
+      fi
+      if [[ "${PURGE}" == "1" ]]; then
+        compose_cmd down --volumes --remove-orphans
+        rm -f "${STATE_DIR}/corpus-provenance.json"
+      else
+        compose_cmd down --remove-orphans
+      fi
     else
-      compose_cmd down --remove-orphans
+      echo "Sandbox env file not present (${SANDBOX_ENV_FILE}); skipping core sandbox compose down."
+    fi
+    if [[ "${WITH_MEDLOG}" == "1" ]]; then
+      MEDLOG_PURGE="${PURGE}" "${ROOT}/scripts/medlog-stack.sh" down
+    fi
+    if [[ "${WITH_LLAMA}" == "1" ]]; then
+      "${ROOT}/scripts/llama-router-down.sh"
     fi
     ;;
   status)
     if [[ ! -f "${SANDBOX_ENV_FILE}" ]]; then
       echo "Sandbox is not initialized (${SANDBOX_ENV_FILE} missing)."
-      exit 0
+    else
+      ensure_sandbox_env
+      compose_cmd ps
     fi
-    ensure_sandbox_env
-    compose_cmd ps
     echo ""
-    print_endpoints
+    router_port="${LLAMA_ROUTER_PORT:-8077}"
+    if router_models="$(curl -fsS --max-time 3 "http://127.0.0.1:${router_port}/v1/models" 2>/dev/null)"; then
+      echo "Host llama-router (127.0.0.1:${router_port}):"
+      ROUTER_MODELS="${router_models}" python3 - <<'PY'
+import json, os
+items = json.loads(os.environ["ROUTER_MODELS"]).get("data") or []
+loaded = [m.get("id") for m in items if (m.get("status") or {}).get("value") == "loaded"]
+print(f"  active ({len(items)} models configured, {len(loaded)} currently loaded: {', '.join(loaded) if loaded else 'none — lazy load on demand'})")
+PY
+    else
+      echo "Host llama-router (127.0.0.1:${router_port}): stopped"
+    fi
+    echo ""
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${MEDLOG_COMPOSE_PROJECT:-openclinai-medlog}-"; then
+      echo "MedLog telemetry (${MEDLOG_COMPOSE_PROJECT:-openclinai-medlog}):"
+      "${ROOT}/scripts/medlog-stack.sh" status
+    else
+      echo "MedLog telemetry (${MEDLOG_COMPOSE_PROJECT:-openclinai-medlog}): stopped"
+    fi
+    if [[ -f "${SANDBOX_ENV_FILE}" ]]; then
+      echo ""
+      print_endpoints
+    fi
     ;;
   project-smoke)
     ensure_sandbox_env

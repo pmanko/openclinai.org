@@ -15,7 +15,7 @@ def _read(relative: str) -> str:
 
 
 def test_router_launcher_forwards_configured_small_model_limit(tmp_path):
-    example = _read(".env.chartsearch.example")
+    example = _read("environments/clinical-sandbox/defaults.env")
     configured = next(
         line.split("=", 1)[1]
         for line in example.splitlines()
@@ -316,8 +316,10 @@ def test_local_router_down_does_not_kill_unrelated_non_macos_pid(tmp_path):
 
 def _hub_start(tmp_path, uid="1000", **overrides):
     """Run the real `make med-agent-hub-up` recipe in a scratch copy with Docker stubbed."""
-    for name in ("Makefile", ".env.chartsearch.example"):
-        (tmp_path / name).write_text(_read(name), encoding="utf-8")
+    (tmp_path / "Makefile").write_text(_read("Makefile"), encoding="utf-8")
+    defaults = tmp_path / "environments/clinical-sandbox/defaults.env"
+    defaults.parent.mkdir(parents=True)
+    defaults.write_text(_read("environments/clinical-sandbox/defaults.env"), encoding="utf-8")
     levels = tmp_path / "targets/med-agent-hub/server/levels.yaml"
     levels.parent.mkdir(parents=True)
     levels.touch()

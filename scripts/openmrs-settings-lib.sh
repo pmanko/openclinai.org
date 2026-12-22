@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # Shared REST helpers for focused OpenMRS configuration scripts.
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [ -f "${ROOT}/.env.chartsearch" ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . "${ROOT}/.env.chartsearch"
-  set +a
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if [ -f "${ROOT}/scripts/sandbox-env-lib.sh" ]; then
+  # shellcheck source=scripts/sandbox-env-lib.sh
+  . "${ROOT}/scripts/sandbox-env-lib.sh"
+  load_sandbox_env "${ROOT}"
 fi
 
 OPENMRS_SETTINGS_EXEC="${CHARTSEARCH_EXEC:-}"
 if [ -n "${OPENMRS_SETTINGS_EXEC}" ]; then
-  OPENMRS_SETTINGS_BASE_URL="${CHARTSEARCH_BASE_URL:-http://localhost:8080/openmrs}"
+  OPENMRS_SETTINGS_BASE_URL="${CHARTSEARCH_BASE_URL:-http://127.0.0.1:8080/openmrs}"
 else
-  OPENMRS_SETTINGS_BASE_URL="${CHARTSEARCH_BASE_URL:-http://localhost:${HARNESS_PROXY_HTTP_PORT:-8088}/openmrs}"
+  OPENMRS_SETTINGS_BASE_URL="${CHARTSEARCH_BASE_URL:-http://127.0.0.1:${SANDBOX_OPENMRS_PORT:-8088}/openmrs}"
 fi
 OPENMRS_SETTINGS_USER="${CHARTSEARCH_ADMIN_USER:-admin}"
 OPENMRS_SETTINGS_PASS="${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"

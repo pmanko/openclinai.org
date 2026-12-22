@@ -8,14 +8,20 @@
 # currently in use — no manual editing of importmap.json ever.
 #
 # Where the base is fetched from:
-#   - default: the local docker container `harness-openmrs-frontend`
+#   - default: the local docker container `${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-frontend`
 #   - cloud:   pass CLOUD=1 to fetch via gcp_ssh + the VM's container
 #
 # Output: artifacts/openmrs/spa-custom/importmap.json
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if [ -f "${ROOT}/scripts/sandbox-env-lib.sh" ]; then
+  # shellcheck source=scripts/sandbox-env-lib.sh
+  . "${ROOT}/scripts/sandbox-env-lib.sh"
+  load_sandbox_env "${ROOT}"
+fi
+FRONTEND_CONTAINER="${OPENMRS_FRONTEND:-${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-openmrs-frontend}"
 ARTIFACT_DIR="${ROOT}/artifacts/openmrs/spa-custom"
 TARGET_NAME="openmrs-esm-chartsearchai-app-multiturn"
 OUT="${ARTIFACT_DIR}/importmap.json"
@@ -32,13 +38,13 @@ if [ "${CLOUD:-0}" = "1" ]; then
   echo "ERROR: cloud importmap generation is pending umbrella U3 migration." >&2
   exit 1
 else
-  echo "==> fetching live importmap from local frontend container"
-  if ! docker inspect -f '{{.State.Status}}' harness-openmrs-frontend >/dev/null 2>&1; then
-    echo "error: harness-openmrs-frontend container not running locally" >&2
-    echo "  bring the local stack up first (make up)" >&2
+  echo "==> fetching live importmap from local frontend container (${FRONTEND_CONTAINER})"
+  if ! docker inspect -f '{{.State.Status}}' "${FRONTEND_CONTAINER}" >/dev/null 2>&1; then
+    echo "error: ${FRONTEND_CONTAINER} container not running locally" >&2
+    echo "  bring the local sandbox up first (make sandbox-up)" >&2
     exit 1
   fi
-  BASE_JSON="$(docker exec harness-openmrs-frontend cat /usr/share/nginx/html/importmap.json)"
+  BASE_JSON="$(docker exec "${FRONTEND_CONTAINER}" cat /usr/share/nginx/html/importmap.json)"
 fi
 
 echo "${BASE_JSON}" | jq --arg value "${ENTRY_VALUE}" '.imports."@openmrs/esm-chartsearchai-app" = $value' > "${OUT}"

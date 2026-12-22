@@ -1,50 +1,64 @@
-# Local Environments
+# Local Environment
 
-OpenClinAI maintains one default local testbed—the **Integrated Clinical Sandbox** (`make sandbox-up`)—plus an optional **MedLog telemetry stack** (`make medlog-up`) and legacy standalone stacks for isolated component development.
+OpenClinAI maintains a single local clinical testbed—the **Integrated Clinical Sandbox** (`make sandbox-up`). Every service binds strictly to loopback (`127.0.0.1`), and the Validation Harness runs experiments directly against the running sandbox without managing containers.
 
-Every local environment runs on loopback (`127.0.0.1`). The Validation Harness runs experiments against whichever stack is running; it does not install or manage containers.
+For the public architecture overview, see [openclinai.org/architecture/sandbox/](https://openclinai.org/architecture/sandbox/) and the M5 acceptance record ([`specs/reviews/2026-12-21-clinical-sandbox-m5-acceptance.md`](../specs/reviews/2026-12-21-clinical-sandbox-m5-acceptance.md)).
 
 ---
 
-## 1. Integrated Clinical Sandbox (Default)
+## 1. Integrated Clinical Sandbox (`make sandbox-up`)
 
-The clinical sandbox runs all 5,404 `datasets-v0.2.0` HIV patients (5,284 upgraded OpenMRS/AMPATH charts + 120 Kenyan Synthea validation charts, 15,722 clinic visit notes) across **OpenMRS 3**, stock **OpenELIS Global 2**, and a dedicated **Central HAPI FHIR v8 Shared Health Record (SHR)**, served by one shared **Med Agent Hub**.
+By default, `make sandbox-up` boots the complete working clinical AI environment:
 
-For the architecture overview, see [openclinai.org/architecture/sandbox/](https://openclinai.org/architecture/sandbox/) and the M5 acceptance record ([`specs/reviews/2026-12-21-clinical-sandbox-m5-acceptance.md`](../specs/reviews/2026-12-21-clinical-sandbox-m5-acceptance.md)).
+1. **Clinical systems & data:** All 5,404 `datasets-v0.2.0` HIV patients (5,284 upgraded OpenMRS/AMPATH charts + 120 Kenyan Synthea validation charts, 15,722 clinic visit notes) across **OpenMRS 3 + QueryStore**, stock **OpenELIS Global 2**, and a dedicated **Central HAPI FHIR v8 Shared Health Record (SHR)**, served by one shared **Med Agent Hub**.
+2. **Host model router (`llama-router`):** Native `llama-server` daemon on `127.0.0.1:8077` for Apple Silicon Metal GPU inference (lazy-loading GGUF models on demand and sleeping after 10 minutes idle).
+3. **MedLog telemetry (`openclinai-medlog`):** Pinned [`mims-harvard/MedLog-system`](https://github.com/mims-harvard/MedLog-system) audit stack (`event-receiver` on `:15000`, `medlog-otelcol`, ClickHouse on `:18123`, and HyperDX UI on `:18080` / API on `:18082`).
 
-### Quickstart
+On first boot, `make sandbox-up` pulls the public digest-pinned baseline image (`environments/clinical-sandbox/sandbox-baseline.json`) and restores MariaDB, OpenELIS, the Central SHR, Lucene indexes, and QueryStore ONNX vectors with zero re-embedding. Later starts keep local edits intact.
+
+### Lifecycle Commands & Options
 
 ```sh
+# Start or resume the default stack (core clinical systems + llama-router + MedLog)
 make sandbox-up
-```
 
-On first boot, `make sandbox-up` pulls the public digest-pinned `ghcr.io/pmanko/sandbox-baseline:v0.2.0` image and restores MariaDB, OpenELIS, the Central SHR, Lucene indexes, and QueryStore ONNX vectors with zero re-embedding. Later starts keep local changes intact.
+# Boot everything including optional WAHS IPS viewer and analytics warehouse (Data Pipes + Spark + Superset + Catalyst)
+make sandbox-up ALL=1
+
+# Selective options via Make variables or CLI flags (`ARGS="..."`)
+make sandbox-up PROFILES=ips
+make sandbox-up PROFILES=analytics SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport
+make sandbox-up WITH_LLAMA=0 WITH_MEDLOG=0
+```
 
 | Task | Command |
 | --- | --- |
-| Start or resume default stack | `make sandbox-up` |
-| Check container status and URLs | `make sandbox-status` |
-| Reset to clean pre-baked baseline | `make sandbox-reset` |
-| Stop stack and keep volumes | `make sandbox-down` |
-| Stop stack and delete volumes | `SANDBOX_PURGE=1 ./scripts/clinical-sandbox.sh down` |
+| Start or resume default stack | `make sandbox-up` (alias: `make up`) |
+| Start with all optional profiles (`ips` + `analytics`) | `make sandbox-up ALL=1` |
+| Skip local `llama-router` (e.g., cloud API / remote GPU) | `make sandbox-up WITH_LLAMA=0` |
+| Skip MedLog ClickStack/HyperDX containers | `make sandbox-up WITH_MEDLOG=0` |
+| Check container, router, and MedLog status | `make sandbox-status` (alias: `make status`) |
+| Reset databases and indexes to clean pre-baked baseline | `make sandbox-reset` (alias: `make reset`) |
+| Stop stack, MedLog, and router while keeping volumes | `make sandbox-down` (alias: `make down`) |
+| Stop stack and delete volumes | `make sandbox-down ARGS="--volumes"` |
 
-### Opt-In Profiles
+---
 
-Heavy analytics services and the WAHS IPS viewer stay off by default. Pass one or both profiles to `./scripts/clinical-sandbox.sh up`:
+## 2. Configuration & Version Pins
 
-```sh
-./scripts/clinical-sandbox.sh up --profile ips
-./scripts/clinical-sandbox.sh up --profile analytics
-./scripts/clinical-sandbox.sh up --profile ips --profile analytics
-```
+Non-secret defaults—including digest-pinned container images, ports, upstream Git refs, and subsystem toggles—live in [`environments/clinical-sandbox/defaults.env`](clinical-sandbox/defaults.env) rather than being hardcoded in scripts.
 
-Set `SANDBOX_DATA_PIPES_RESOURCES=Patient,ServiceRequest,DiagnosticReport` for a 15-second smoke sync instead of scanning all 423,942 `Observation` resources. Running `make sandbox-down` stops both default and opt-in profile containers.
+- **Local overrides:** Create an untracked `.env.sandbox` file at the repository root (or pass environment variables directly) to override any port, image tag/digest, model path (`LLAMA_MODEL_DIR`), or external LLM endpoint (`MED_AGENT_LLM_BASE_URL`).
+- **Generated runtime credentials:** Passwords and API tokens for OpenMRS DB, OpenELIS, SHR DB, Superset, and MedLog are generated automatically on first boot into `artifacts/clinical-sandbox/sandbox.env` with mode `0600`.
+- **Local GGUF models:** Save pinned models (such as [`gemma-4-12b-it-Q8_0.gguf`](https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf)) under `~/.cache/llama-router-models/` (`LLAMA_MODEL_DIR`), or run `./scripts/llama-router-up.sh --fetch <alias>` against [`scripts/llama-router.models.tsv`](../scripts/llama-router.models.tsv).
 
-### Loopback Endpoints and Ports
+---
 
-Every published port binds strictly to `127.0.0.1`. OpenELIS's co-resident `fhir.openelis.org` sidecar and `db.openelis.org` stay unpublished on the internal `openelis-internal` Docker network.
+## 3. Loopback Endpoints & Accounts
 
-| Service | Profile | Endpoint |
+Every published port binds strictly to `127.0.0.1` with zero port collisions across default and opt-in profiles. OpenELIS's co-resident `fhir.openelis.org` sidecar and `db.openelis.org` remain unpublished on the internal `openelis-internal` Docker network.
+
+| Service | Layer / Profile | Endpoint |
 | --- | --- | --- |
 | OpenMRS 3 UI | default | <http://127.0.0.1:8088/openmrs/spa> |
 | OpenMRS FHIR2 R4 | default | <http://127.0.0.1:8088/openmrs/ws/fhir2/R4/> |
@@ -52,16 +66,16 @@ Every published port binds strictly to `127.0.0.1`. OpenELIS's co-resident `fhir
 | OpenELIS 2 UI | default | <https://127.0.0.1:28443/> |
 | OpenELIS 2 App | default | <https://127.0.0.1:28445/OpenELIS-Global/> |
 | Med Agent Hub | default | <http://127.0.0.1:18081/health> |
-| WAHS IPS Viewer | `ips` | <http://127.0.0.1:14000/ips> |
-| FHIR Data Pipes | `analytics` | <http://127.0.0.1:18090/actuator/health> |
-| Spark ThriftServer | `analytics` | `jdbc:hive2://127.0.0.1:10001/openelis` |
-| Superset UI | `analytics` | <http://127.0.0.1:18088/> |
-| Catalyst Gateway | `analytics` | <http://127.0.0.1:18000/health> |
-| Catalyst UI | `analytics` | <http://127.0.0.1:13000/> |
-
-### Login Accounts and Runtime Credentials
-
-Runtime passwords for OpenELIS, Superset, and sandbox databases are generated on first boot into `artifacts/clinical-sandbox/sandbox.env` with mode `0600`.
+| Host `llama-router` | default (`WITH_LLAMA=1`) | <http://127.0.0.1:8077/v1/models> |
+| MedLog `event-receiver` | default (`WITH_MEDLOG=1`) | <http://127.0.0.1:15000/docs> |
+| MedLog HyperDX UI | default (`WITH_MEDLOG=1`) | <http://127.0.0.1:18080/> (API `:18082`) |
+| MedLog ClickHouse HTTP | default (`WITH_MEDLOG=1`) | <http://127.0.0.1:18123/> (native `:19000`) |
+| WAHS IPS Viewer | `PROFILES=ips` / `ALL=1` | <http://127.0.0.1:14000/ips> |
+| FHIR Data Pipes | `PROFILES=analytics` / `ALL=1` | <http://127.0.0.1:18090/actuator/health> |
+| Spark ThriftServer | `PROFILES=analytics` / `ALL=1` | `jdbc:hive2://127.0.0.1:10001/openelis` |
+| Superset UI | `PROFILES=analytics` / `ALL=1` | <http://127.0.0.1:18088/> |
+| Catalyst Gateway | `PROFILES=analytics` / `ALL=1` | <http://127.0.0.1:18000/health> |
+| Catalyst UI | `PROFILES=analytics` / `ALL=1` | <http://127.0.0.1:13000/> |
 
 | System | Username | Password |
 | --- | --- | --- |
@@ -69,72 +83,25 @@ Runtime passwords for OpenELIS, Superset, and sandbox databases are generated on
 | OpenMRS 3 | `eval-doctor`, `eval-clinical-officer`, `eval-nurse`, `eval-pharmacy`, `eval-counsellor`, `eval-records`, `eval-peer` | `Admin123` |
 | OpenELIS 2 | `admin` | `OPENELIS_DEFAULT_PW` in `artifacts/clinical-sandbox/sandbox.env` |
 | Superset | `admin` | `SUPERSET_ADMIN_PASSWORD` in `artifacts/clinical-sandbox/sandbox.env` |
-| Central SHR | none | Loopback-only sandbox endpoint |
-| WAHS IPS Viewer | none | Loopback-only sandbox endpoint |
+| Central SHR / WAHS IPS | none | Loopback-only sandbox endpoints |
 
-### Patient Launchpad & Verification Smokes
+---
 
-Restoring the baseline writes a static launchpad to `artifacts/clinical-sandbox/sandbox.html`. Open it in a browser to filter all 5,404 patients by clinical pathway, inspect withheld ground-truth facts, and deep-link into OpenMRS, OpenELIS, and the Central SHR.
+## 4. Patient Launchpad, Component Dev & Verification Smokes
+
+- **Patient launchpad:** Restoring the baseline writes `artifacts/clinical-sandbox/sandbox.html`. Open it in a browser to filter all 5,404 patients by clinical pathway, inspect withheld ground-truth facts, and deep-link into OpenMRS, OpenELIS, and the Central SHR.
+- **Component builds against the running sandbox:** Run `make openmrs-source-pair-build` (builds `targets/querystore` and `targets/chartsearchai` into `artifacts/openmrs/modules/`), `make chartsearch-esm-build` (or `make chartsearch-esm-dev` for HMR), and `make med-agent-hub-up` to rebuild and swap local component edits into the sandbox.
 
 | Check | Command | Prerequisites |
 | --- | --- | --- |
 | Core topology, SHR ops, and sidecar isolation | `make sandbox-smoke` | Default stack running |
-| Loops A, B, and C AI workflows + MedLog | `make sandbox-workflows-smoke` | Default stack, `llama-router`, and `MedLog` |
-| Opt-in `ips` and `analytics` overlays | `make sandbox-profiles-smoke` | Stack running with `--profile ips --profile analytics` |
-
----
-
-## 2. MedLog Telemetry Stack (Optional)
-
-Run `make medlog-up`, `make medlog-smoke`, `make medlog-status`, and `make medlog-down` to manage a pinned local [`mims-harvard/MedLog-system`](https://github.com/mims-harvard/MedLog-system) audit stack (`event-receiver`, `medlog-otelcol`, ClickHouse `medlog` tables, and HyperDX).
-
-[`compose/medlog.override.yml`](../compose/medlog.override.yml) and [`scripts/medlog-stack.sh`](../scripts/medlog-stack.sh) bind loopback ports:
-
-- `http://127.0.0.1:15000` — MedLog `event-receiver` (`MEDLOG_RECEIVER_PORT`, avoids macOS `:5000`)
-- `http://127.0.0.1:18123` — ClickHouse HTTP (`HDX_DEV_CH_HTTP_PORT`, native TCP `19000`)
-- `http://127.0.0.1:18080` — HyperDX UI (`HYPERDX_APP_PORT`, API on `18000`)
-
----
-
-## 3. Port Isolation and Mutual Exclusion
-
-Do not run the Clinical Sandbox at the same time as the legacy standalone stacks, and do not enable `--profile analytics` at the same time as `make medlog-up`:
-
-| Colliding Port | Clinical Sandbox | Other Stack | Rule |
-| --- | --- | --- | --- |
-| `8088`, `18081` | OpenMRS 3, Med Agent Hub | Legacy `make local-stack-up` | Stop one stack (`make sandbox-down` or `make local-stack-down`) before starting the other |
-| `13000`, `18088` | `--profile analytics` (Catalyst UI, Superset) | Legacy `make catalyst-mvp-up` | Run one analytics stack at a time |
-| `18000` | `--profile analytics` (Catalyst Gateway) | `make medlog-up` (HyperDX API) | Run `make medlog-up` alongside the default lean sandbox (Loops A–C), not with `--profile analytics` |
-
----
-
-## 4. Model Router (`llama-router`)
-
-Local stacks share the host `llama-server` model router on port `8077` (`make llama-router-up`).
-
-Download [`gemma-4-12b-it-Q8_0.gguf`](https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf) (`SHA-256: f20e7ff1be28c283eeeb18fc895733791c56a5851d5cd3fe9691b7f7d12afa72`) and save it as `~/.cache/llama-router-models/gemma-4-12b.gguf` (or set `LLAMA_MODEL_DIR` in an ignored `.env.chartsearch` file). Additional comparison models are pinned in `scripts/llama-router.models.tsv`.
-
----
-
-## 5. Legacy Standalone Stacks (Component Development)
-
-For isolated module-pin development outside the integrated sandbox (building local OpenMRS `chartsearchai` / `querystore` / ESM source checkouts or standalone Catalyst MVP):
-
-Prerequisites: Docker with Compose, Java 21+ with Maven, Python 3.11+, Node.js 18+, Yarn 4, and `llama-server` on `PATH`.
-
-| Mode | First Setup / Reset | Later Starts | Stop | Smoke |
-| --- | --- | --- | --- | --- |
-| ChartSearchAI (OpenMRS-only HIV baseline) | `make chartsearch-research-setup` | `make local-stack-up` | `make local-stack-down` | `make chartsearch-smoke` |
-| Catalyst alone (OpenELIS 3.3.0 + Hub `:18082`) | `make catalyst-mvp-external` | `make catalyst-mvp-up` | `make catalyst-mvp-down` | `make catalyst-smoke` |
-| Together on one Hub (`:18081`) | `make local-stack-up`, then `CATALYST_HUB=shared make catalyst-mvp-external` | `make local-stack-up`, then `CATALYST_HUB=shared make catalyst-mvp-up` | `make catalyst-mvp-down` + `make local-stack-down` | `make chartsearch-smoke` and `CATALYST_HUB=shared make catalyst-smoke` |
-
-- `make chartsearch-research-setup` replaces the local OpenMRS database and restores the pinned legacy HIV baseline (`chartsearch-research/hiv-baseline.json`) plus the seven evaluation accounts (`Admin123`, sample chart `/openmrs/spa/patient/dd75c020-1691-11df-97a5-7038c432aabf/chart/Patient%20Summary`).
-- For a standalone Hub using inline chart context only, export `QUERYSTORE_BASE_URL`, `QUERYSTORE_USERNAME`, and `QUERYSTORE_PASSWORD` as empty before `make med-agent-hub-up`.
-- Baseline export/publish for the legacy OpenMRS stack: `make hiv-baseline-export`, `make hiv-baseline-publish [NAME=<name>]`, or `make chartsearch-research-setup REBUILD_BASELINE=1`.
+| Loops A, B, and C AI workflows + MedLog | `make sandbox-workflows-smoke` | Default stack running (`make sandbox-up`) |
+| ChartSearchAI module & citation smoke | `make chartsearch-smoke` | Default stack running (`make sandbox-up`) |
+| Opt-in `ips` and `analytics` overlays | `make sandbox-profiles-smoke` | `make sandbox-up ALL=1` |
 
 ### Troubleshooting
 
-- Empty submodule directory (e.g., `targets/chartsearchai`): run `git submodule update --init --recursive --checkout --force`.
-- Port `8088` already in use: check `docker ps --filter publish=8088` (stop another OpenClinAI stack or Docker Desktop's `welcome-to-docker` container).
-- Container or router logs: `make sandbox-status`, `make logs`, `make med-agent-hub-logs`, or `artifacts/llama-router/router.log`.
-- Do not rerun `make sandbox-reset` or `make chartsearch-research-setup` to recover from an ordinary startup error — both discard local database edits.
+- **Empty submodule directory (e.g., `targets/chartsearchai`):** Run `git submodule update --init --recursive --checkout --force`.
+- **Port already in use:** Check `docker ps --filter publish=8088` and stop conflicting containers before starting the sandbox.
+- **Logs:** Run `make sandbox-status`, `make logs`, `make med-agent-hub-logs`, or inspect `artifacts/llama-router/router.log`.
+- **Preserving local edits:** Do not run `make sandbox-reset` to recover from an ordinary startup error — `sandbox-reset` restores the clean baseline and discards local database changes.

@@ -6,7 +6,7 @@
 #   bundled: chartsearchai.llm.engine=remote -> host.docker.internal:${BUNDLED_TAP_PORT} -> router
 #   hub:     MED_AGENT_LLM_BASE_URL          -> host.docker.internal:${HUB_TAP_PORT}     -> router
 #
-# Requires the research stack up (make local-stack-up after research setup) and the llama-router
+# Requires the clinical sandbox up (make sandbox-up) and the llama-router
 # serving ${PARITY_MODEL_ID}. Idempotent: reuses a tap that is already listening.
 # After this, run targets/validation-harness/scripts/parity-engine-probe.py
 # --patient <uuid> --question '<q>' from this workspace.
@@ -21,7 +21,7 @@ BUNDLED_TAP_PORT="${BUNDLED_TAP_PORT:-8078}"
 HUB_TAP_PORT="${HUB_TAP_PORT:-8079}"
 ROUTER_URL="${ROUTER_URL:-http://127.0.0.1:8077}"
 CAPTURE_DIR="artifacts/parity-engine/captures"
-HUB_CONTAINER="harness-med-agent-hub"
+HUB_CONTAINER="${MED_AGENT_HUB_CONTAINER:-${SANDBOX_CONTAINER_PREFIX:-clinical-sandbox}-med-agent-hub}"
 
 say() { printf '\n== %s ==\n' "$*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
