@@ -29,7 +29,13 @@ PORT="${SANDBOX_OPENMRS_PORT:-8088}"
 BASE="http://127.0.0.1:${PORT}/openmrs"
 AUTH="${CHARTSEARCH_ADMIN_USER:-admin}:${CHARTSEARCH_ADMIN_PASSWORD:-Admin123}"
 ES_URL="${QUERYSTORE_ES_URL:-http://127.0.0.1:${SANDBOX_ES_PORT:-19200}}"
-QUERYSTORE_OMOD_PROVENANCE="$(ls "${ROOT}"/artifacts/chartsearchai-local/module-provenance/querystore-*.omod.provenance.json 2>/dev/null | head -n 1 || true)"
+QUERYSTORE_OMOD_PROVENANCE=""
+for candidate in "${ROOT}"/artifacts/chartsearchai-local/module-provenance/querystore-*.omod.provenance.json; do
+  if [[ -f "${candidate}" ]]; then
+    QUERYSTORE_OMOD_PROVENANCE="${candidate}"
+    break
+  fi
+done
 DEPLOYED_QUERYSTORE_PROVENANCE="${ROOT}/artifacts/chartsearchai-local/deployed-querystore-omod.json"
 
 echo "==> clearing cached Querystore module files before restart"

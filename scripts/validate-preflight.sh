@@ -157,5 +157,8 @@ qs=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -u "${AUTH}" "${BASE}/
 chk "querystore /drift" "HTTP ${qs}" "$([ "$qs" = 200 ] && echo ok)"
 # corpus index already validated per-type in [4/5] (drift-gated) — not re-checked here.
 
-[ "$fail" = 0 ] && echo "✅ preflight OK — stack run-ready for: make validate-run SET=${SET}" \
-  || { echo "❌ preflight: one or more components not ready (see above)" >&2; exit 1; }
+if [ "$fail" != 0 ]; then
+  echo "FAIL: preflight: one or more components not ready (see above)" >&2
+  exit 1
+fi
+echo "OK: preflight passed — stack run-ready for: make validate-run SET=${SET}"

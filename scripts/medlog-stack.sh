@@ -38,12 +38,12 @@ sync_pinned_repo() {
 
   if [[ ! -d "${target_dir}/.git" && ! -f "${target_dir}/.git" ]]; then
     mkdir -p "$(dirname "${target_dir}")"
-    git -c url."https://github.com/".insteadOf="git@github.com:" clone --no-checkout "${repo_url}" "${target_dir}"
+    git -c "url.https://github.com/.insteadOf=git@github.com:" clone --no-checkout "${repo_url}" "${target_dir}"
   fi
   local current_sha=""
   current_sha="$(git -C "${target_dir}" rev-parse HEAD 2>/dev/null || true)"
   if [[ "${current_sha}" != "${target_sha}" ]]; then
-    git -c url."https://github.com/".insteadOf="git@github.com:" -C "${target_dir}" fetch --quiet origin
+    git -c "url.https://github.com/.insteadOf=git@github.com:" -C "${target_dir}" fetch --quiet origin
   fi
   git -C "${target_dir}" checkout --quiet --detach --force "${target_sha}"
 }
