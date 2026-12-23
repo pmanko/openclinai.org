@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "temporal-ablation-7arm-2026-06-06",
-  "title": "Can the AI get clinical dates and trends right?",
-  "summary": "Two patients, 16 questions that hinge on timing: the most-recent lab value, weight trends over months, what's changed recently, and whether a medication regimen is current. We compared plain single models (Gemma 4B → 12B → 26B) against our multi-agent AI team at four configurations.",
-  "takeaway": "Re-scored with our updated temporal rubric. The Gemma 12B single model led on the overall benchmark (80/100) and accuracy (8.7/10); the AI team's Advanced tier gave the most complete answers (7.8/10). The stricter date/trend scoring surfaced unsafe answers the first pass missed: a few setups fabricated dates or trends — the Basic AI team 3, and the Gemma 4B and 26B single models one each — while the Gemma 12B single and the Standard/Advanced/matched teams had none. Bigger isn't automatically better, and getting the timing right is where several setups slip.",
+  "title": "Clinical Dates & Longitudinal Trends Benchmark",
+  "summary": "Across two HIV patients and 16 timing-focused questions (recent labs, multi-month weight trends, active regimens), we compared three Gemma single models against four AI team tiers.",
+  "takeaway": "Solo Gemma 4 12B and the Standard + Checker team led with zero unsafe answers, while stricter temporal grading exposed fabricated longitudinal trends on smaller setups.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
@@ -12,5 +12,11 @@
     "a4b-baseline": "Google Gemma 4 26B MoE (single model)",
     "gemma-e4b-llamacpp": "Google Gemma 4 E4B (4B compact single)"
   },
-  "date": "2026-06-18"
+  "date": "2026-06-18",
+  "subtitle": "Comparing single Gemma models (4B, 12B, 26B) and four AI team tiers on 16 timing-sensitive chart questions.",
+  "highlights": [
+    "**Winner:** Solo Gemma 4 12B led at 80.2/100 (8.7/10 accuracy, 0 unsafe), followed by Standard + Checker team (76.9/100).",
+    "**Completeness Leader:** Advanced + Checker AI team achieved the highest completeness (7.8/10) with 0 unsafe answers.",
+    "**Temporal Slips:** Basic team (3 harms) and solo E4B/26B (1 harm each) occasionally misstated clinical timelines."
+  ]
 }

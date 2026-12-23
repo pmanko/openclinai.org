@@ -1,0 +1,32 @@
+{
+  "schema": "openclinai.editorial.v2",
+  "schema_version": 2,
+  "slug": "2026-12-05-chartsearchai-openrouter-frontier-scale-eval",
+  "title": "OpenRouter API: Qwen4 35B vs. Gemma 4 (31B, 26B)",
+  "subtitle": "Does dense Gemma 4 31B close the gap to Qwen4 35B-A3B over sparse Gemma 4 26B-A4B on hosted Cloud API?",
+  "summary": "On OpenRouter's OpenAI-compatible Cloud API, we compared Med Agent Hub across three open-weight models—dense Gemma 4 31B, sparse Gemma 4 26B-A4B, and sparse Qwen4 35B-A3B—over a balanced 12-scenario HIV and multi-program clinical slice (36 cells, 63 turns across 7 OpenMRS patients).",
+  "takeaway": "Stepping up from sparse Gemma 4 26B-A4B MoE to dense Gemma 4 31B combined Gemma 4's high precision with Qwen4-level completeness, taking unanimous first place across both blind judges with zero harms and zero temporal errors.",
+  "highlights": [
+    "**Dense Flagship Lead:** Gemma 4 31B ranked #1 on both judges at 89.2/100 (9.42 accuracy, 8.38 completeness, 89% citation resolution, 0 harms, 0 disputes).",
+    "**Dense vs. MoE Tradeoff:** Dense Gemma 4 31B gained +7.5 points over sparse Gemma 4 26B-A4B (81.7/100), trading ~1.2s extra turn wait (4.7s vs. 3.5s) and higher API cost ($0.20 vs. $0.0675/M input).",
+    "**Thorough Low-Cost MoE:** Qwen4 35B-A3B placed second at 82.7/100 with top completeness (8.42/10), 0 confirmed harms, 1.5s first-word wait, and the lowest input price ($0.06/M)."
+  ],
+  "note": "All 3 setups ran contemporaneously over OpenRouter's OpenAI-compatible API (`reasoning_effort: none`, unified reference date 2026-11-26) with zero HTTP errors and zero excluded patient records across all 63 Hub turns.",
+  "family": "chartsearchai",
+  "featured": true,
+  "date": "2026-12-05",
+  "hardware": {
+    "tier": "tier3_cloud_api",
+    "gpu": "OpenRouter Cloud API (Managed BF16/FP8 Open-Weight Endpoints)",
+    "serving_engine": "OpenRouter OpenAI-Compatible API (https://openrouter.ai/api/v1)"
+  },
+  "arms": {
+    "api-hub-gemma4-31b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 31B Dense)",
+    "api-hub-qwen4-35b": "OpenRouter Cloud API · Med Agent Hub (Qwen4 35B-A3B MoE)",
+    "api-hub-gemma4-26b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 26B-A4B MoE)"
+  },
+  "guide": {
+    "label": "How the answer paths differ",
+    "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+  }
+}

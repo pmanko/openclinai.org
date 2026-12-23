@@ -2,9 +2,9 @@
   "schema": "openclinai.editorial.v2",
   "schema_version": 2,
   "slug": "l5-full-default-2026-10-26-dffe15e9",
-  "title": "Follow-up run: Bundled ChartSearchAI vs. Med Agent Hub on one shared 12B engine",
-  "summary": "A repeat of the 17-question HIV chart comparison across three patients, running all three setups through the same Gemma 4 12B model: ChartSearchAI's built-in answer path on its default settings, Med Agent Hub's plain answer path, and Med Agent Hub's checked profile (which reviews each answer and flags unsupported claims).",
-  "takeaway": "Both Med Agent Hub setups (82.0 checked, 81.6 answer-only) outscored built-in ChartSearchAI (55.2) by more than 26 points on the exact same model. Built-in ChartSearchAI struggled with date calculations (8 date errors vs. 0 on the Hub) because it does not pass today's reference date or run deterministic date and guideline checks.",
+  "title": "Med Agent Hub vs. Bundled ChartSearchAI (Follow-Up)",
+  "summary": "We repeated the 17-scenario HIV comparison across three patients (105 answers) on one shared Gemma 4 12B engine, comparing built-in ChartSearchAI against Hub answer-only and Hub checked profiles.",
+  "takeaway": "Both Med Agent Hub paths (82.0 checked, 81.6 answer-only) outscored built-in ChartSearchAI (55.2/100) by over +26 points on the identical 12B model, eliminating all eight date-calculation errors.",
   "family": "chartsearchai",
   "featured": true,
   "arms": {
@@ -12,5 +12,11 @@
     "engine-parity-hub-answer-12b": "Hub, answer only",
     "hub-profile-single-12b-checked": "Hub, checked"
   },
-  "date": "2026-10-26"
+  "date": "2026-10-26",
+  "subtitle": "Repeat 17-scenario HIV comparison on one shared Gemma 4 12B engine comparing built-in, Hub plain, and Hub checked paths.",
+  "highlights": [
+    "**+26.8 Point Lead:** Hub checked (82.0) and Hub answer-only (81.6) decisively beat built-in ChartSearchAI (55.2).",
+    "**Date Grounding:** Built-in made 8 date errors because it omits today's reference date; Hub made 0.",
+    "**1-Call Sufficiency:** Plain Hub answer path came within 0.4 points of the slower multi-step checked profile."
+  ]
 }

@@ -1,0 +1,44 @@
+{
+  "schema": "openclinai.editorial.v2",
+  "schema_version": 2,
+  "slug": "2026-12-04-chartsearchai-three-tier-expanded-eval",
+  "title": "Expanded Three-Tier Eval: Qwen4, MedGemma 2 & Gemma 4",
+  "subtitle": "How do Qwen4 35B-A3B and MedGemma 2 compare against Gemma 4 across hosted Cloud API, institutional GPU, and an offline 64 GB clinic Mac?",
+  "summary": "Expanding the Dec 1 three-tier benchmark from six to nine setups, we added Qwen4 35B-A3B and MedGemma 2 (26B & E4B) across Cloud API, GPU server, and 64 GB clinic Mac over 8 patients and 34 scenarios (585 turns).",
+  "takeaway": "Med Agent Hub beat built-in ChartSearchAI across every hardware tier from 12B upward—with Qwen4 35B-A3B taking #1 overall via Cloud API and both Gemma 4 12B and MedGemma 2 26B beating GPU Built-in offline on a 64 GB clinic Mac.",
+  "highlights": [
+    "**#1 Overall (Cloud API):** Med Agent Hub with Qwen4 35B-A3B led all nine setups at 88.4/100 with 0 unsafe answers, 0 wrong dates, and 8/8 abstentions.",
+    "**Institutional GPU Parity:** Self-hosted Gemma 4 26B-A4B placed #2 at 85.9/100 (0 unsafe, 10/10 abstentions), ahead of GPU Gemma 4 12B at 84.9/100.",
+    "**Offline 64 GB Clinic Mac:** Local Gemma 4 12B (82.6/100) and medical-tuned MedGemma 2 26B (78.2/100) both outscored GPU Built-in ChartSearchAI (77.7/100)."
+  ],
+  "note": "All eight Med Agent Hub arms received identical 49k-token full-chart prompts with zero excluded patient records across 520 turns; compact 4B edge models (Gemma 4 E4B at 63.1/100 and MedGemma 2 E4B at 59.7/100) established fast laptop baselines for distillation.",
+  "family": "chartsearchai",
+  "featured": true,
+  "date": "2026-12-04",
+  "earlier": [
+    {
+      "slug": "2026-12-01-chartsearchai-three-tier-closeout-eval",
+      "label": "1 Dec 2026 (6 setups — Gemma 4 baseline pass)"
+    }
+  ],
+  "hardware": {
+    "tier": "three-tier",
+    "gpu": "Cloud API + UW CIRG GPU + 64 GB Apple Silicon Mac",
+    "serving_engine": "OpenRouter · Ollama · llama.cpp"
+  },
+  "arms": {
+    "api-hub-qwen4-35b": "OpenRouter Cloud API · Med Agent Hub (Qwen4 35B-A3B)",
+    "gpu-hub-gemma4-26b": "UW CIRG GPU · Med Agent Hub (Gemma 4 26B-A4B)",
+    "gpu-hub-gemma4-12b": "UW CIRG GPU · Med Agent Hub (Gemma 4 12B)",
+    "api-hub-gemma4-26b": "OpenRouter Cloud API · Med Agent Hub (Gemma 4 26B-A4B)",
+    "mac-hub-gemma4-12b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 12B)",
+    "mac-hub-medgemma2-26b": "Local 64 GB Mac · Med Agent Hub (MedGemma 2 26B-A4B)",
+    "gpu-bundled-gemma4-12b": "UW CIRG GPU · Built-in ChartSearchAI (Gemma 4 12B)",
+    "mac-hub-gemma4-e4b": "Local 64 GB Mac · Med Agent Hub (Gemma 4 E4B Fast)",
+    "mac-hub-medgemma2-e4b": "Local 64 GB Mac · Med Agent Hub (MedGemma 2 E4B)"
+  },
+  "guide": {
+    "label": "How the answer paths differ",
+    "url": "https://openclinai.org/chartsearchai/comparing-answer-paths/"
+  }
+}
