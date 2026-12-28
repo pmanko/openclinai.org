@@ -90,6 +90,7 @@ Every published port binds strictly to `127.0.0.1` with zero port collisions acr
 ## 4. Patient Launchpad, Component Dev & Verification Smokes
 
 - **Patient launchpad:** Restoring the baseline writes `artifacts/clinical-sandbox/sandbox.html`. Open it in a browser to filter all 5,404 patients by clinical pathway, inspect withheld ground-truth facts, and deep-link into OpenMRS, OpenELIS, and the Central SHR.
+- **Loading another cohort alongside an overlay.** Use `scripts/build-sandbox-corpus.py build --overlay --overlay-offset N` with the normal patient inputs and output directory. Choose a nonnegative offset after checking unused key ranges. It shifts generated row IDs, keeping patient identities unchanged. Loading the SQL replaces clinical rows for the selected patients. Use separate patient identities to keep parallel versions. An OpenMRS visit identifier groups its encounters. When an exact product is unavailable the medication label stays as free text.
 - **Component builds against the running sandbox:** Run `make openmrs-source-pair-build` (builds `targets/querystore` and `targets/chartsearchai` into `artifacts/openmrs/modules/`), `make chartsearch-esm-build` (or `make chartsearch-esm-dev` for HMR), and `make med-agent-hub-up` to rebuild and swap local component edits into the sandbox.
 
 | Check | Command | Prerequisites |

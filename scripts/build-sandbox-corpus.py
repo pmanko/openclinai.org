@@ -116,6 +116,8 @@ _DICT_TABLES = frozenset(
     {
         "concept",
         "concept_name",
+        "encounter_type",
+        "order_frequency",
         "concept_reference_map",
         "concept_reference_term",
         "concept_reference_source",
@@ -364,7 +366,7 @@ def ensure_concept_sqlite(source_path: Path, cache_dir: Path | None = None) -> P
         raise FileNotFoundError(f"OpenMRS SQL dump not found: {resolved}")
     digest = sha256_file(resolved)[:16]
     base_cache = cache_dir or (Path.home() / ".cache" / "clinical-fhir-datasets" / "openmrs")
-    db_path = base_cache / f"dict-{digest}.sqlite"
+    db_path = base_cache / f"dict-v2-{digest}.sqlite"
     if db_path.is_file() and db_path.stat().st_size > 0:
         return db_path
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -474,15 +476,32 @@ class OpenMRSConceptResolver:
                 rc = ResolvedConcept(int(cid), int(dt), int(cl), str(cuuid))
                 self.by_ref.setdefault((str(src), str(code)), rc)
 
-            self.drugs_by_concept: dict[int, int] = {}
-            try:
-                for did, cid in conn.execute(
-                    "SELECT drug_id, concept_id FROM drug WHERE retired = 0 ORDER BY drug_id ASC"
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.frequencies = {}
+            if "order_frequency" in tables:
+                self.frequencies = dict(conn.execute(
+                    "SELECT concept_id, min(order_frequency_id) FROM order_frequency "
+                    "WHERE retired = 0 GROUP BY concept_id HAVING count(*) = 1"
+                ))
+            self.encounter_types = {}
+            if "encounter_type" in tables:
+                self.encounter_types = dict(conn.execute(
+                    "SELECT name, encounter_type_id FROM encounter_type WHERE retired = 0"
+                ))
+            # A concept can cover several strengths. Only bind a unique exact product.
+            self.products = {}
+            if "drug" in tables:
+                for cid, name, did in conn.execute(
+                    "SELECT concept_id, lower(trim(name)), min(drug_id) FROM drug "
+                    "WHERE retired = 0 AND concept_id IS NOT NULL AND trim(name) != '' "
+                    "GROUP BY concept_id, lower(trim(name)) HAVING count(*) = 1"
                 ):
-                    if cid is not None:
-                        self.drugs_by_concept.setdefault(int(cid), int(did))
-            except sqlite3.Error:
-                pass
+                    self.products[cid, name] = did
+            self.labels = set()
+            if "concept_name" in tables:
+                self.labels = set(conn.execute(
+                    "SELECT concept_id, lower(trim(name)) FROM concept_name WHERE voided = 0 AND locale = 'en'"
+                ))
         finally:
             conn.close()
 
@@ -520,6 +539,15 @@ class OpenMRSConceptResolver:
             code = str(coding.get("code") or "").strip()
             if not code:
                 continue
+            if sys_url == f"{OPENMRS_BASE_URI}/CodeSystem/openmrs-concept":
+                # Legacy numeric IDs are local. Require matching target terminology as well.
+                hit = self.resolve_ciel(code)
+                label = (coding.get("display") or cc.get("text") or "").strip().lower()
+                # The original adult form predates the current SpO2 label.
+                if code == "5092" and label == "blood oxygen saturation":
+                    label = "spo2"
+                if hit and (hit.concept_id, label) in self.labels:
+                    return hit, True
             if sys_url == CIEL_SYSTEM:
                 hit = self.resolve_ciel(code)
                 if hit:
@@ -1007,6 +1035,41 @@ def _openelis_preamble_sql() -> list[str]:
     return lines
 
 
+def _prescription_fields(res: dict, resolver: OpenMRSConceptResolver) -> dict:
+    """Map a single recorded regimen through the target dictionary, without inferring a schedule."""
+    def concept(cc):
+        resolved, _ = resolver.resolve(cc)
+        return resolved.concept_id if resolved else None
+
+    def unit(quantity):
+        return concept({"coding": [quantity]}) if quantity.get("code") else None
+
+    instructions = res.get("dosageInstruction") or []
+    instruction = instructions[0] if len(instructions) == 1 else {}
+    timing = instruction.get("timing") or {}
+    bounds = (timing.get("repeat") or {}).get("boundsDuration") or {}
+    rates = instruction.get("doseAndRate") or []
+    dose = (rates[0].get("doseQuantity") or {}) if len(rates) == 1 else {}
+    dispense = res.get("dispenseRequest") or {}
+    quantity = dispense.get("quantity") or {}
+    fields = {
+        "dose": dose.get("value"),
+        "dose_units": unit(dose),
+        "route": concept(instruction.get("route")),
+        "frequency": resolver.frequencies.get(concept(timing.get("code"))),
+        "quantity": quantity.get("value"),
+        "quantity_units": unit(quantity),
+        "num_refills": dispense.get("numberOfRepeatsAllowed"),
+    }
+    if bounds.get("system") == "http://unitsofmeasure.org" and bounds.get("code") == "d":
+        days = resolver.resolve_ciel("1072")
+        if days and isinstance(bounds.get("value"), int):
+            fields.update(duration=bounds["value"], duration_units=days.concept_id)
+    if all(fields[k] is not None for k in ("dose", "dose_units", "route", "frequency")):
+        fields["dosing_type"] = "org.openmrs.SimpleDosingInstructions"
+    return {k: v for k, v in fields.items() if v is not None}
+
+
 def project_corpus(
     inputs: list[PatientInput],
     resolver: OpenMRSConceptResolver,
@@ -1015,6 +1078,7 @@ def project_corpus(
     shr_base_url: str = "http://shr-hapi:8080/fhir",
     source_release: str = "datasets-v0.2.0",
     overlay: bool = False,
+    overlay_offset: int = 0,
 ) -> dict[str, Any]:
     """Project selected patient inputs into OpenMRS SQL, OpenELIS SQL, SHR NDJSON, manifest & HTML."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1024,15 +1088,16 @@ def project_corpus(
     manifest_path = output_dir / "corpus-manifest.json"
     html_path = output_dir / "sandbox.html"
 
-    # Counters for deterministic OpenMRS integer PKs above base dump (or full-corpus) maxima
-    next_visit_id = OVERLAY_VISIT_ID_START if overlay else VISIT_ID_START
-    next_enc_id = OVERLAY_ENCOUNTER_ID_START if overlay else ENCOUNTER_ID_START
-    next_enc_prov_id = OVERLAY_ENCOUNTER_PROVIDER_ID_START if overlay else ENCOUNTER_PROVIDER_ID_START
-    next_obs_id = OVERLAY_OBS_ID_START if overlay else OBS_ID_START
-    next_order_id = OVERLAY_ORDER_ID_START if overlay else ORDER_ID_START
-    next_cond_id = OVERLAY_CONDITION_ID_START if overlay else CONDITION_ID_START
-    next_allergy_id = OVERLAY_ALLERGY_ID_START if overlay else ALLERGY_ID_START
-    oe_sample_seq = OVERLAY_OE_SAMPLE_SEQ_START if overlay else 1
+    if overlay_offset < 0 or (overlay_offset and not overlay):
+        raise ValueError("A nonnegative overlay offset requires --overlay")
+    next_visit_id = OVERLAY_VISIT_ID_START + overlay_offset if overlay else VISIT_ID_START
+    next_enc_id = OVERLAY_ENCOUNTER_ID_START + overlay_offset if overlay else ENCOUNTER_ID_START
+    next_enc_prov_id = OVERLAY_ENCOUNTER_PROVIDER_ID_START + overlay_offset if overlay else ENCOUNTER_PROVIDER_ID_START
+    next_obs_id = OVERLAY_OBS_ID_START + overlay_offset if overlay else OBS_ID_START
+    next_order_id = OVERLAY_ORDER_ID_START + overlay_offset if overlay else ORDER_ID_START
+    next_cond_id = OVERLAY_CONDITION_ID_START + overlay_offset if overlay else CONDITION_ID_START
+    next_allergy_id = OVERLAY_ALLERGY_ID_START + overlay_offset if overlay else ALLERGY_ID_START
+    oe_sample_seq = OVERLAY_OE_SAMPLE_SEQ_START + overlay_offset if overlay else 1
 
     # Shared SHR resources deduplicated across patients
     shared_resources: dict[str, dict[str, Any]] = {
@@ -1266,6 +1331,9 @@ def project_corpus(
             fallback_enc_id: int | None = None
             fallback_enc_dt = "2025-01-01 09:00:00"
 
+            # A visit can span several encounters. Never infer membership from the date.
+            visits = {}
+            encounters = []
             for entry in entries:
                 res = entry.get("resource") or {}
                 if res.get("resourceType") != "Encounter":
@@ -1274,8 +1342,27 @@ def project_corpus(
                 period = res.get("period") or {}
                 start_dt = to_mysql_dt(period.get("start"))
                 end_dt = to_mysql_dt(period.get("end"), fallback=start_dt)
+                parent = (res.get("partOf") or {}).get("identifier") or {}
+                key = enc_uuid
+                if parent.get("system") == f"{OPENMRS_BASE_URI}/sid/openmrs-visit" and parent.get("value"):
+                    key = f"{pat_uuid}:{parent['value']}"
+                lo, hi = visits.get(key, (start_dt, end_dt))
+                visits[key] = min(lo, start_dt), max(hi, end_dt)
+                name = (res.get("type") or [{}])[0].get("text")
+                encounters.append((key, enc_uuid, start_dt, resolver.encounter_types.get(name, 2)))
+
+            visit_ids = {}
+            for key, (start_dt, end_dt) in visits.items():
                 vid = next_visit_id
                 next_visit_id += 1
+                visit_ids[key] = vid
+                omrs_fh.write(
+                    f"INSERT INTO visit (visit_id, patient_id, visit_type_id, date_started, date_stopped, location_id, creator, date_created, voided, uuid) "
+                    f"VALUES ({vid}, {omrs_pid}, 1, {sql_str(start_dt)}, {sql_str(end_dt)}, 5, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {sql_str(deterministic_uuid('Visit', key))});\n"
+                )
+
+            for key, enc_uuid, start_dt, encounter_type in encounters:
+                vid = visit_ids[key]
                 eid = next_enc_id
                 next_enc_id += 1
                 epid = next_enc_prov_id
@@ -1286,12 +1373,8 @@ def project_corpus(
                     fallback_enc_id = eid
                     fallback_enc_dt = start_dt
                 omrs_fh.write(
-                    f"INSERT INTO visit (visit_id, patient_id, visit_type_id, date_started, date_stopped, location_id, creator, date_created, voided, uuid) "
-                    f"VALUES ({vid}, {omrs_pid}, 1, {sql_str(start_dt)}, {sql_str(end_dt)}, 5, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {sql_str(deterministic_uuid('Visit', enc_uuid))});\n"
-                )
-                omrs_fh.write(
                     f"INSERT INTO encounter (encounter_id, encounter_type, patient_id, location_id, encounter_datetime, creator, date_created, voided, visit_id, uuid) "
-                    f"VALUES ({eid}, 2, {omrs_pid}, 5, {sql_str(start_dt)}, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {vid}, {sql_str(enc_uuid)});\n"
+                    f"VALUES ({eid}, {encounter_type}, {omrs_pid}, 5, {sql_str(start_dt)}, 1, {sql_str(safe_audit_dt(start_dt))}, 0, {vid}, {sql_str(enc_uuid)});\n"
                 )
                 omrs_fh.write(
                     f"INSERT INTO encounter_provider (encounter_provider_id, encounter_id, provider_id, encounter_role_id, creator, date_created, voided, uuid) "
@@ -1511,7 +1594,10 @@ def project_corpus(
                             val_num = sql_num(vq["value"])
                         elif vcc:
                             vrc, _ = resolver.resolve(vcc)
-                            if vrc:
+                            if not rc:
+                                label = (res.get("code") or {}).get("text") or "Other"
+                                val_text = sql_str(f"{label} – {vcc.get('text') or ''}")
+                            elif vrc:
                                 val_coded = str(vrc.concept_id)
                             else:
                                 val_text = sql_str(vcc.get("text") or "")
@@ -1526,6 +1612,9 @@ def project_corpus(
                             val_dt = sql_str(to_mysql_dt(res.get("valueDateTime")))
                         elif res.get("valueString") is not None:
                             val_text = sql_str(res.get("valueString"))
+                            if cid == resolver.visit_note_concept_id:
+                                note_obs_uuids.append(new_uuid)
+                                totals["notes"] += 1
                         omrs_fh.write(
                             f"INSERT INTO obs (obs_id, person_id, concept_id, encounter_id, obs_datetime, location_id, value_coded, value_numeric, value_datetime, value_text, creator, date_created, voided, uuid, status) "
                             f"VALUES ({obs_id}, {omrs_pid}, {cid}, {eid}, {sql_str(obs_dt)}, 5, {val_coded}, {val_num}, {val_dt}, {val_text}, 1, {sql_str(safe_audit_dt(obs_dt))}, 0, {sql_str(new_uuid)}, 'FINAL');\n"
@@ -1539,7 +1628,8 @@ def project_corpus(
                     status = "INACTIVE" if any(c.get("code") in ("resolved", "inactive", "remission") for c in clin_codes) else "ACTIVE"
                     onset = to_mysql_dt(res.get("onsetDateTime"), fallback=fallback_enc_dt)
                     abatement = to_mysql_dt(res.get("abatementDateTime")) if res.get("abatementDateTime") else None
-                    eid = resolve_enc_id((res.get("encounter") or {}).get("reference"))
+                    ref = (res.get("encounter") or {}).get("reference")
+                    eid = resolve_enc_id(ref) if ref else "NULL"
                     cond_pk = next_cond_id
                     next_cond_id += 1
                     omrs_fh.write(
@@ -1567,19 +1657,25 @@ def project_corpus(
                 elif rt == "MedicationRequest":
                     rc, _ = resolver.resolve(res.get("medicationCodeableConcept"))
                     cid = rc.concept_id if rc else resolver.other_concept_id
-                    drug_inv = resolver.drugs_by_concept.get(cid) if rc else None
-                    med_text = str(res.get("medicationCodeableConcept", {}).get("text") or "Medication")
-                    authored = to_mysql_dt(res.get("authoredOn"), fallback=fallback_enc_dt)
+                    medication = res.get("medicationCodeableConcept") or {}
+                    first_code = (medication.get("coding") or [{}])[0]
+                    label = medication.get("text") or first_code.get("display")
+                    med_text = str(label or "Medication")
+                    drug_inv = resolver.products.get((cid, med_text.strip().lower())) if rc and label else None
+                    validity = (res.get("dispenseRequest") or {}).get("validityPeriod") or {}
+                    authored = to_mysql_dt(validity.get("start") or res.get("authoredOn"), fallback=fallback_enc_dt)
                     med_status = str(res.get("status") or "").strip().lower()
-                    end_raw = ((res.get("dispenseRequest") or {}).get("validityPeriod") or {}).get("end")
+                    end_raw = validity.get("end")
                     date_stopped_sql = "NULL"
                     auto_expire_sql = "NULL"
                     if med_status in {"stopped", "cancelled", "entered-in-error"}:
                         end_dt = max(authored, to_mysql_dt(end_raw, fallback=authored))
                         date_stopped_sql = sql_str(end_dt)
-                    elif med_status == "completed" and end_raw:
-                        end_dt = max(authored, to_mysql_dt(end_raw, fallback=authored))
-                        auto_expire_sql = sql_str(end_dt)
+                    elif end_raw:
+                        expiry = to_mysql_dt(end_raw, fallback="")
+                        if not expiry or expiry < authored:
+                            raise ValueError(f"{dataset_id}: invalid order expiry for {oid}")
+                        auto_expire_sql = sql_str(expiry)
                     eid = resolve_enc_id((res.get("encounter") or {}).get("reference"))
                     ord_id = next_order_id
                     next_order_id += 1
@@ -1591,9 +1687,12 @@ def project_corpus(
                         f"INSERT INTO orders (order_id, order_type_id, concept_id, orderer, encounter_id, date_activated, auto_expire_date, date_stopped, creator, date_created, voided, patient_id, uuid, urgency, order_number, order_action, care_setting) "
                         f"VALUES ({ord_id}, 2, {cid}, 1, {eid}, {sql_str(authored)}, {auto_expire_sql}, {date_stopped_sql}, 1, {sql_str(safe_audit_dt(authored))}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1);\n"
                     )
+                    fields = _prescription_fields(res, resolver)
+                    columns = "".join(f", {key}" for key in fields)
+                    values = "".join(f", {sql_str(v)}" for v in fields.values())
                     omrs_fh.write(
-                        f"INSERT INTO drug_order (order_id, drug_inventory_id, dosing_instructions, drug_non_coded) "
-                        f"VALUES ({ord_id}, {sql_num(drug_inv)}, {sql_str(dosing or None)}, {sql_str(None if drug_inv else med_text, max_len=255)});\n"
+                        f"INSERT INTO drug_order (order_id, drug_inventory_id, dosing_instructions, drug_non_coded{columns}) "
+                        f"VALUES ({ord_id}, {sql_num(drug_inv)}, {sql_str(dosing or None)}, {sql_str(None if drug_inv else med_text, max_len=255)}{values});\n"
                     )
                     totals["drug_orders"] += 1
 
@@ -2174,6 +2273,8 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--limit", type=int)
     p_build.add_argument("--patients", help="Comma-separated dataset patient IDs to include.")
     p_build.add_argument("--overlay", action="store_true", help="Overlay onto an existing sandbox DB (safe PK offsets, preserve QueryStore progress, clean OpenELIS prior patient rows).")
+    p_build.add_argument("--overlay-offset", type=int, default=0,
+                         help="Reserve a separate key range when loading alongside an existing overlay.")
     p_build.add_argument("--shr-base-url", default="http://shr-hapi:8080/fhir")
     p_build.add_argument("--source-release", default="datasets-v0.2.0")
 
@@ -2227,6 +2328,7 @@ def main(argv: list[str] | None = None) -> int:
             shr_base_url=args.shr_base_url,
             source_release=args.source_release,
             overlay=args.overlay,
+            overlay_offset=args.overlay_offset,
         )
         print(json.dumps(manifest["totals"], indent=2))
         return 0
