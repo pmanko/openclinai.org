@@ -2262,6 +2262,17 @@ def main(argv: list[str] | None = None) -> int:
                                 if exc.code not in (404, 410):
                                     raise
             print(f"  replaced prior SHR resources: deleted {deleted_total} resource(s)", flush=True)
+            if deleted_total > 0:
+                expunge_params = {
+                    "resourceType": "Parameters",
+                    "parameter": [
+                        {"name": "expungeDeletedResources", "valueBoolean": True},
+                        {"name": "expungePreviousVersions", "valueBoolean": True},
+                        {"name": "limit", "valueInteger": max(10000, deleted_total * 4)},
+                    ],
+                }
+                _http_json(f"{shr_url}/$expunge", method="POST", payload=expunge_params, timeout=180)
+                print("  expunged deleted SHR resources before transaction reload", flush=True)
         workers = max(1, int(args.workers))
 
         def post_bundle(item: tuple[int, str]) -> int:
