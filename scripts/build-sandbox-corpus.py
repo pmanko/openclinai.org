@@ -490,7 +490,7 @@ class OpenMRSConceptResolver:
                 ))
             # A concept can cover several strengths. Only bind a unique exact product.
             self.products = {}
-            if "drug" in tables:
+            if any(col[1] == "name" for col in conn.execute("PRAGMA table_info(drug)")):
                 for cid, name, did in conn.execute(
                     "SELECT concept_id, lower(trim(name)), min(drug_id) FROM drug "
                     "WHERE retired = 0 AND concept_id IS NOT NULL AND trim(name) != '' "
