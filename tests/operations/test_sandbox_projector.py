@@ -264,6 +264,10 @@ def test_three_way_projector_preserves_uuids_notes_cutoffs_and_transfer_isolatio
     assert ", 3473, " in omrs_sql
     assert "reports travel barrier." in omrs_sql
 
+    # With no inventory names the dictionary cannot verify a formulation.
+    drug = next(ln for ln in omrs_sql.splitlines() if ln.startswith("INSERT INTO drug_order "))
+    assert MOD._parse_mysql_tuple_line(drug.split(" VALUES ", 1)[1])[0][1:4] == (None, None, "TLD")
+
     # Returned lab in OpenMRS obs; delayed 21d lab + transfer-in outside lab NOT in OpenMRS obs
     returned_uuid = omrs_p["returned_lab_uuids"][0]
     delayed_uuid = omrs_p["unreturned_lab_uuids"][0]
