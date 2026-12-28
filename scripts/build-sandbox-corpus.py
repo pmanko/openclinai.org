@@ -50,6 +50,7 @@ CORPUS_SCHEMA = "openclinai.sandbox_corpus.v1"
 
 OPENMRS_BASE_URI = "https://openclinai.org/fhir"
 PERSON_UUID_SYSTEM = f"{OPENMRS_BASE_URI}/sid/openmrs-person-uuid"
+OPENMRS_IDENTIFIER_SYSTEM = f"{OPENMRS_BASE_URI}/sid/openmrs-identifier"
 PROVIDER_UUID_SYSTEM = f"{OPENMRS_BASE_URI}/sid/openmrs-provider-uuid"
 SANDBOX_DATASET_ID_SYSTEM = f"{OPENMRS_BASE_URI}/sid/sandbox-dataset-id"
 CIEL_SYSTEM = "https://openconceptlab.org/orgs/CIEL/sources/CIEL"
@@ -68,6 +69,30 @@ OBS_ID_START = 1000000
 ORDER_ID_START = 1000000
 CONDITION_ID_START = 100000
 ALLERGY_ID_START = 10000
+
+OVERLAY_VISIT_ID_START = 500000
+OVERLAY_ENCOUNTER_ID_START = 500000
+OVERLAY_ENCOUNTER_PROVIDER_ID_START = 500000
+OVERLAY_OBS_ID_START = 5000000
+OVERLAY_ORDER_ID_START = 5000000
+OVERLAY_CONDITION_ID_START = 500000
+OVERLAY_ALLERGY_ID_START = 50000
+OVERLAY_OE_SAMPLE_SEQ_START = 500001
+
+CLEAN_COHORT_VARIANTS = frozenset({"enriched", "control", "structured"})
+SHR_PATIENT_RESOURCE_TYPES = (
+    "Task",
+    "DiagnosticReport",
+    "DocumentReference",
+    "MedicationDispense",
+    "MedicationRequest",
+    "ServiceRequest",
+    "Observation",
+    "Procedure",
+    "Condition",
+    "AllergyIntolerance",
+    "Encounter",
+)
 
 _UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -570,8 +595,23 @@ def _rewrite_references(obj: Any, ref_map: dict[str, str]) -> Any:
     return obj
 
 
-def _extract_patient_identity(dataset_id: str, patient_res: dict[str, Any]) -> tuple[str, int, str, str]:
-    """Return `(patient_uuid, openmrs_patient_id, chart_number, display_name)`."""
+def _clean_plain_note_text(note_text: str) -> str:
+    """Strip Markdown bold/heading syntax so CIEL:162169 plain-text observations render cleanly."""
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", note_text)
+    cleaned = re.sub(r"(?m)^#{1,6}\s+", "", cleaned)
+    return cleaned
+
+
+def _extract_patient_identity(
+    dataset_id: str,
+    patient_res: dict[str, Any],
+    baseline_patient_res: dict[str, Any] | None = None,
+) -> tuple[str, int, str, str]:
+    """Return `(patient_uuid, openmrs_patient_id, chart_number, display_name)`.
+
+    Falls back to `baseline_patient_res` when a `cfd cohort` overlay stripped
+    `openmrs-person-uuid` or `openmrs-identifier`.
+    """
     names = patient_res.get("name") or []
     display_name = dataset_id
     if names:
@@ -586,13 +626,15 @@ def _extract_patient_identity(dataset_id: str, patient_res: dict[str, Any]) -> t
 
     chart_number = dataset_id
     openmrs_uuid = None
-    for ident in patient_res.get("identifier") or []:
-        sys_url = ident.get("system")
-        val = str(ident.get("value") or "").strip()
-        if sys_url == PERSON_UUID_SYSTEM and is_uuid(val):
-            openmrs_uuid = val.lower()
-        elif sys_url == f"{OPENMRS_BASE_URI}/sid/openmrs-identifier" and val and chart_number == dataset_id:
-            chart_number = val
+    sources = [patient_res] + ([baseline_patient_res] if baseline_patient_res else [])
+    for src in sources:
+        for ident in src.get("identifier") or []:
+            sys_url = ident.get("system")
+            val = str(ident.get("value") or "").strip()
+            if sys_url == PERSON_UUID_SYSTEM and is_uuid(val) and openmrs_uuid is None:
+                openmrs_uuid = val.lower()
+            elif sys_url == OPENMRS_IDENTIFIER_SYSTEM and val and chart_number == dataset_id:
+                chart_number = val
 
     if dataset_id.startswith("openmrs-"):
         num = int(dataset_id.split("-", 1)[1])
@@ -793,6 +835,67 @@ def load_cohort_inputs(
     return items
 
 
+def load_cfd_cohort_run_inputs(
+    cohort_run_dir: Path,
+    variant: str = "enriched",
+    openmrs_baseline_dir: Path | None = None,
+    synthea_baseline_dir: Path | None = None,
+) -> list[PatientInput]:
+    """Load clean clinical FHIR bundles from a `cfd cohort` run directory (never `altered` or `private/`)."""
+    if variant not in CLEAN_COHORT_VARIANTS:
+        raise ValueError(
+            f"Unsupported cohort variant {variant!r}; expected one of {sorted(CLEAN_COHORT_VARIANTS)} (never 'altered')"
+        )
+    variant_dir = cohort_run_dir / variant
+    if not variant_dir.is_dir():
+        raise FileNotFoundError(f"Cohort variant directory not found: {variant_dir}")
+
+    run_manifest: dict[str, str] = {}
+    manifest_path = cohort_run_dir / "manifest.json"
+    if manifest_path.is_file():
+        loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            run_manifest = {str(k): str(v) for k, v in loaded.items()}
+
+    items: list[PatientInput] = []
+    for bp in sorted(variant_dir.glob("*.fhir.json")):
+        rel_key = f"{variant}/{bp.name}"
+        if rel_key in run_manifest:
+            actual_sha = sha256_file(bp)
+            if actual_sha != run_manifest[rel_key]:
+                raise ValueError(
+                    f"Checksum mismatch for {rel_key}: expected {run_manifest[rel_key]}, got {actual_sha}"
+                )
+        dataset_id = bp.name.removesuffix(".fhir.json")
+        if dataset_id.startswith("openmrs-"):
+            cohort = "openmrs"
+            base_dir = openmrs_baseline_dir
+        elif dataset_id.startswith("synthea-"):
+            cohort = "synthea"
+            base_dir = synthea_baseline_dir
+        else:
+            raise ValueError(f"Unsupported dataset patient_id prefix in {bp.name!r}")
+        base_bp = (base_dir / bp.name) if base_dir else None
+        if base_bp is not None and not base_bp.is_file():
+            base_bp = None
+        items.append(
+            PatientInput(
+                cohort=cohort,
+                manifest_path=manifest_path if manifest_path.is_file() else bp,
+                bundle_path=bp,
+                baseline_bundle_path=base_bp,
+                manifest={
+                    "patient_id": dataset_id,
+                    "bundle_file": bp.name,
+                    "applied_recipes": [],
+                    "withheld_facts": [],
+                },
+                bundle=json.loads(bp.read_text(encoding="utf-8")),
+            )
+        )
+    return items
+
+
 def select_stratified_smoke_patients(inputs: list[PatientInput], count: int = 20) -> list[PatientInput]:
     """Deterministically pick 20 stratified patients covering every clinical pathway."""
     openmrs_items = [p for p in inputs if p.cohort == "openmrs"]
@@ -911,6 +1014,7 @@ def project_corpus(
     *,
     shr_base_url: str = "http://shr-hapi:8080/fhir",
     source_release: str = "datasets-v0.2.0",
+    overlay: bool = False,
 ) -> dict[str, Any]:
     """Project selected patient inputs into OpenMRS SQL, OpenELIS SQL, SHR NDJSON, manifest & HTML."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -920,15 +1024,15 @@ def project_corpus(
     manifest_path = output_dir / "corpus-manifest.json"
     html_path = output_dir / "sandbox.html"
 
-    # Counters for deterministic OpenMRS integer PKs above base dump maxima
-    next_visit_id = VISIT_ID_START
-    next_enc_id = ENCOUNTER_ID_START
-    next_enc_prov_id = ENCOUNTER_PROVIDER_ID_START
-    next_obs_id = OBS_ID_START
-    next_order_id = ORDER_ID_START
-    next_cond_id = CONDITION_ID_START
-    next_allergy_id = ALLERGY_ID_START
-    oe_sample_seq = 1
+    # Counters for deterministic OpenMRS integer PKs above base dump (or full-corpus) maxima
+    next_visit_id = OVERLAY_VISIT_ID_START if overlay else VISIT_ID_START
+    next_enc_id = OVERLAY_ENCOUNTER_ID_START if overlay else ENCOUNTER_ID_START
+    next_enc_prov_id = OVERLAY_ENCOUNTER_PROVIDER_ID_START if overlay else ENCOUNTER_PROVIDER_ID_START
+    next_obs_id = OVERLAY_OBS_ID_START if overlay else OBS_ID_START
+    next_order_id = OVERLAY_ORDER_ID_START if overlay else ORDER_ID_START
+    next_cond_id = OVERLAY_CONDITION_ID_START if overlay else CONDITION_ID_START
+    next_allergy_id = OVERLAY_ALLERGY_ID_START if overlay else ALLERGY_ID_START
+    oe_sample_seq = OVERLAY_OE_SAMPLE_SEQ_START if overlay else 1
 
     # Shared SHR resources deduplicated across patients
     shared_resources: dict[str, dict[str, Any]] = {
@@ -1014,8 +1118,28 @@ def project_corpus(
             manifest = p.manifest
             entries = bundle.get("entry") or []
 
+            baseline_bundle = (
+                json.loads(p.baseline_bundle_path.read_text(encoding="utf-8"))
+                if p.baseline_bundle_path
+                else None
+            )
+            baseline_pat_res = (
+                next(
+                    (
+                        e["resource"]
+                        for e in (baseline_bundle.get("entry") or [])
+                        if (e.get("resource") or {}).get("resourceType") == "Patient"
+                    ),
+                    None,
+                )
+                if baseline_bundle
+                else None
+            )
+
             pat_res = next(e["resource"] for e in entries if e["resource"]["resourceType"] == "Patient")
-            pat_uuid, omrs_pid, chart_number, display_name = _extract_patient_identity(dataset_id, pat_res)
+            pat_uuid, omrs_pid, chart_number, display_name = _extract_patient_identity(
+                dataset_id, pat_res, baseline_pat_res
+            )
             gender = str(pat_res.get("gender") or "unknown").lower()
             omrs_gender = "M" if gender == "male" else ("F" if gender == "female" else "U")
             birth_date = to_mysql_date(pat_res.get("birthDate"))
@@ -1024,11 +1148,6 @@ def project_corpus(
             death_date = to_mysql_dt(death_raw) if death_raw else None
 
             # Recover outside transfer-in baseline observations (SHR only!)
-            baseline_bundle = (
-                json.loads(p.baseline_bundle_path.read_text(encoding="utf-8"))
-                if p.baseline_bundle_path
-                else None
-            )
             transfer_obs_raw = _recover_transfer_outside_obs(
                 manifest,
                 baseline_bundle,
@@ -1078,16 +1197,18 @@ def project_corpus(
 
             # Update/insert OpenMRS person + patient + identifier
             names = pat_res.get("name") or []
-            given_name = ((names[0].get("given") or [""])[0] if names else "") or "Patient"
-            family_name = (names[0].get("family") or "") if names else dataset_id
+            given_list = [str(g).strip() for g in ((names[0].get("given") or []) if names else []) if str(g).strip()]
+            given_name = given_list[0] if given_list else "Patient"
+            middle_name = given_list[1] if len(given_list) > 1 else None
+            family_name = (str(names[0].get("family") or "").strip() if names else "") or dataset_id
             if p.cohort == "synthea":
                 omrs_fh.write(
                     f"INSERT IGNORE INTO person (person_id, gender, birthdate, birthdate_estimated, dead, death_date, creator, date_created, voided, uuid) "
                     f"VALUES ({omrs_pid}, {sql_str(omrs_gender)}, {sql_str(birth_date)}, 0, {dead}, {sql_str(death_date)}, 1, '2025-01-01 00:00:00', 0, {sql_str(pat_uuid)});\n"
                 )
                 omrs_fh.write(
-                    f"INSERT IGNORE INTO person_name (preferred, person_id, given_name, family_name, creator, date_created, voided, uuid) "
-                    f"VALUES (1, {omrs_pid}, {sql_str(given_name, max_len=50)}, {sql_str(family_name, max_len=50)}, 1, '2025-01-01 00:00:00', 0, {sql_str(deterministic_uuid('PersonName', dataset_id))});\n"
+                    f"INSERT IGNORE INTO person_name (preferred, person_id, given_name, middle_name, family_name, creator, date_created, voided, uuid) "
+                    f"VALUES (1, {omrs_pid}, {sql_str(given_name, max_len=50)}, {sql_str(middle_name, max_len=50)}, {sql_str(family_name, max_len=50)}, 1, '2025-01-01 00:00:00', 0, {sql_str(deterministic_uuid('PersonName', dataset_id))});\n"
                 )
                 omrs_fh.write(
                     f"INSERT IGNORE INTO patient (patient_id, creator, date_created, voided, allergy_status) "
@@ -1101,16 +1222,41 @@ def project_corpus(
                 omrs_fh.write(
                     f"UPDATE person SET gender={sql_str(omrs_gender)}, birthdate={sql_str(birth_date)}, dead={dead}, death_date={sql_str(death_date)}, uuid={sql_str(pat_uuid)} WHERE person_id={omrs_pid};\n"
                 )
+                omrs_fh.write(
+                    f"UPDATE person_name SET given_name={sql_str(given_name, max_len=50)}, middle_name={sql_str(middle_name, max_len=50)}, family_name={sql_str(family_name, max_len=50)}, preferred=1 WHERE person_id={omrs_pid} AND voided=0 LIMIT 1;\n"
+                )
+                omrs_fh.write(
+                    f"UPDATE patient_identifier SET preferred=1 WHERE patient_id={omrs_pid} AND voided=0 LIMIT 1;\n"
+                )
 
-            # Upsert OpenELIS person & patient
+            # Upsert OpenELIS person & patient (and clear prior overlay rows when --overlay is set)
+            oe_overlay_cleanup = ""
+            if overlay:
+                oe_overlay_cleanup = (
+                    "SELECT array_agg(samp_id) INTO v_sids FROM clinlims.sample_human WHERE patient_id = v_pid; "
+                    "DELETE FROM clinlims.electronic_order WHERE patient_id = v_pid; "
+                    "IF v_sids IS NOT NULL THEN "
+                    "DELETE FROM clinlims.result WHERE analysis_id IN ("
+                    "SELECT a.id FROM clinlims.analysis a JOIN clinlims.sample_item si ON si.id = a.sampitem_id WHERE si.samp_id = ANY(v_sids)); "
+                    "DELETE FROM clinlims.analysis WHERE sampitem_id IN (SELECT id FROM clinlims.sample_item WHERE samp_id = ANY(v_sids)); "
+                    "DELETE FROM clinlims.sample_item WHERE samp_id = ANY(v_sids); "
+                    "DELETE FROM clinlims.sample_human WHERE patient_id = v_pid AND samp_id = ANY(v_sids); "
+                    "DELETE FROM clinlims.sample WHERE id = ANY(v_sids) AND accession_number LIKE 'SBX%' "
+                    "AND NOT EXISTS (SELECT 1 FROM clinlims.sample_human sh WHERE sh.samp_id = clinlims.sample.id); "
+                    "END IF; "
+                )
             oe_fh.write(
-                f"DO $pt_{omrs_pid}$ DECLARE v_pid numeric(10,0); v_per_id numeric(10,0); BEGIN "
+                f"DO $pt_{omrs_pid}$ DECLARE v_pid numeric(10,0); v_per_id numeric(10,0); v_sids numeric(10,0)[]; BEGIN "
                 f"SELECT id INTO v_pid FROM clinlims.patient WHERE fhir_uuid = {pg_str(pat_uuid)}::uuid; "
                 f"IF v_pid IS NULL THEN "
                 f"v_per_id := nextval('clinlims.person_seq'); "
                 f"INSERT INTO clinlims.person (id, first_name, last_name, lastupdated) VALUES (v_per_id, {pg_str(given_name, max_len=255)}, {pg_str(family_name, max_len=255)}, timestamp '2026-01-01 00:00:00'); "
                 f"v_pid := nextval('clinlims.patient_seq'); "
                 f"INSERT INTO clinlims.patient (id, fhir_uuid, person_id, gender, birth_date, external_id, lastupdated) VALUES (v_pid, {pg_str(pat_uuid)}::uuid, v_per_id, {pg_str(omrs_gender)}, {pg_str(to_pg_ts(birth_date, '1990-01-01 00:00:00'))}::timestamp, {pg_str(chart_number, max_len=255)}, timestamp '2026-01-01 00:00:00'); "
+                f"ELSE "
+                f"UPDATE clinlims.patient SET gender = {pg_str(omrs_gender)}, birth_date = {pg_str(to_pg_ts(birth_date, '1990-01-01 00:00:00'))}::timestamp, external_id = {pg_str(chart_number, max_len=255)}, lastupdated = timestamp '2026-01-01 00:00:00' WHERE id = v_pid; "
+                f"UPDATE clinlims.person SET first_name = {pg_str(given_name, max_len=255)}, last_name = {pg_str(family_name, max_len=255)}, lastupdated = timestamp '2026-01-01 00:00:00' WHERE id = (SELECT person_id FROM clinlims.patient WHERE id = v_pid); "
+                f"{oe_overlay_cleanup}"
                 f"END IF; END $pt_{omrs_pid}$;\n"
             )
 
@@ -1219,7 +1365,8 @@ def project_corpus(
 
                 if rt == "DocumentReference":
                     b64 = ((res.get("content") or [{}])[0].get("attachment") or {}).get("data") or ""
-                    note_text = base64.b64decode(b64).decode("utf-8", errors="replace") if b64 else ""
+                    raw_note_text = base64.b64decode(b64).decode("utf-8", errors="replace") if b64 else ""
+                    note_text = _clean_plain_note_text(raw_note_text) if raw_note_text else ""
                     if note_text:
                         enc_refs = ((res.get("context") or {}).get("encounter") or [])
                         eid = resolve_enc_id(enc_refs[0].get("reference") if enc_refs else None)
@@ -1423,6 +1570,16 @@ def project_corpus(
                     drug_inv = resolver.drugs_by_concept.get(cid) if rc else None
                     med_text = str(res.get("medicationCodeableConcept", {}).get("text") or "Medication")
                     authored = to_mysql_dt(res.get("authoredOn"), fallback=fallback_enc_dt)
+                    med_status = str(res.get("status") or "").strip().lower()
+                    end_raw = ((res.get("dispenseRequest") or {}).get("validityPeriod") or {}).get("end")
+                    date_stopped_sql = "NULL"
+                    auto_expire_sql = "NULL"
+                    if med_status in {"stopped", "cancelled", "entered-in-error"}:
+                        end_dt = max(authored, to_mysql_dt(end_raw, fallback=authored))
+                        date_stopped_sql = sql_str(end_dt)
+                    elif med_status == "completed" and end_raw:
+                        end_dt = max(authored, to_mysql_dt(end_raw, fallback=authored))
+                        auto_expire_sql = sql_str(end_dt)
                     eid = resolve_enc_id((res.get("encounter") or {}).get("reference"))
                     ord_id = next_order_id
                     next_order_id += 1
@@ -1431,8 +1588,8 @@ def project_corpus(
                     if dosage and dosage[0].get("text"):
                         dosing = str(dosage[0]["text"])
                     omrs_fh.write(
-                        f"INSERT INTO orders (order_id, order_type_id, concept_id, orderer, encounter_id, date_activated, creator, date_created, voided, patient_id, uuid, urgency, order_number, order_action, care_setting) "
-                        f"VALUES ({ord_id}, 2, {cid}, 1, {eid}, {sql_str(authored)}, 1, {sql_str(safe_audit_dt(authored))}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1);\n"
+                        f"INSERT INTO orders (order_id, order_type_id, concept_id, orderer, encounter_id, date_activated, auto_expire_date, date_stopped, creator, date_created, voided, patient_id, uuid, urgency, order_number, order_action, care_setting) "
+                        f"VALUES ({ord_id}, 2, {cid}, 1, {eid}, {sql_str(authored)}, {auto_expire_sql}, {date_stopped_sql}, 1, {sql_str(safe_audit_dt(authored))}, 0, {omrs_pid}, {sql_str(new_uuid)}, 'ROUTINE', {sql_str(f'SBX-ORD-{ord_id}')}, 'NEW', 1);\n"
                     )
                     omrs_fh.write(
                         f"INSERT INTO drug_order (order_id, drug_inventory_id, dosing_instructions, drug_non_coded) "
@@ -1552,9 +1709,10 @@ def project_corpus(
         for line in patient_shr_lines:
             shr_fh.write(line + "\n")
 
+        if not overlay:
+            omrs_fh.write("\nDELETE FROM querystore_bootstrap_progress;\n")
         omrs_fh.write(
-            "\nDELETE FROM querystore_bootstrap_progress;\n"
-            "COMMIT;\nSET autocommit=1;\nSET UNIQUE_CHECKS=1;\nSET FOREIGN_KEY_CHECKS=1;\n"
+            "\nCOMMIT;\nSET autocommit=1;\nSET UNIQUE_CHECKS=1;\nSET FOREIGN_KEY_CHECKS=1;\n"
         )
         oe_fh.write("\nCOMMIT;\n")
 
@@ -1949,17 +2107,22 @@ def verify_live_projection(
     )
     assert oe_neg_lags == 0, f"Found {oe_neg_lags} negative turnaround lags in OpenELIS"
 
-    # 6. Pending Task parity between Central SHR and OpenELIS electronic_order
-    oe_tasks = set(oe_query("SELECT external_id FROM clinlims.electronic_order WHERE status_id = 21 AND type = 'FHIR';"))
+    # 6. Pending Task parity between Central SHR and OpenELIS electronic_order (scoped to projected patients)
+    oe_tasks = set(
+        oe_query(
+            f"SELECT eo.external_id FROM clinlims.electronic_order eo "
+            f"JOIN clinlims.patient p ON p.id = eo.patient_id "
+            f"WHERE eo.status_id = 21 AND eo.type = 'FHIR' AND p.fhir_uuid::text IN ({uuid_csv});"
+        )
+    )
     assert oe_tasks == set(expected_pending_tasks), (
         f"OpenELIS pending eOrders mismatch: only_oe={oe_tasks - set(expected_pending_tasks)}, only_manifest={set(expected_pending_tasks) - oe_tasks}"
     )
-    _, shr_task_bundle = _http_json(f"{shr_base_url.rstrip('/')}/Task?status=in-progress&_count=500")
-    shr_tasks = {
-        e["resource"]["id"]
-        for e in (shr_task_bundle.get("entry") or [])
-        if e.get("resource", {}).get("id") in set(expected_pending_tasks)
-    }
+    shr_tasks: set[str] = set()
+    for tid in expected_pending_tasks:
+        st, t_res = _http_json(f"{shr_base_url.rstrip('/')}/Task/{tid}")
+        if st == 200 and t_res.get("status") in ("in-progress", "requested", "ready"):
+            shr_tasks.add(tid)
     assert shr_tasks == set(expected_pending_tasks), (
         f"SHR pending Tasks mismatch: missing={set(expected_pending_tasks) - shr_tasks}"
     )
@@ -1998,7 +2161,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_build = sub.add_parser("build", help="Generate SQL dumps, SHR NDJSON, corpus manifest, and static sandbox.html.")
-    p_build.add_argument("--openmrs-patients-dir", type=Path, required=True)
+    p_build.add_argument("--openmrs-patients-dir", type=Path)
+    p_build.add_argument("--cohort-run-dir", type=Path, help="Clean `cfd cohort` run directory (uses --cohort-variant, never altered/private).")
+    p_build.add_argument("--cohort-variant", choices=sorted(CLEAN_COHORT_VARIANTS), default="enriched")
     p_build.add_argument("--openmrs-baseline-dir", type=Path)
     p_build.add_argument("--synthea-patients-dir", type=Path)
     p_build.add_argument("--synthea-baseline-dir", type=Path)
@@ -2008,6 +2173,7 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--stratified-smoke-20", action="store_true")
     p_build.add_argument("--limit", type=int)
     p_build.add_argument("--patients", help="Comma-separated dataset patient IDs to include.")
+    p_build.add_argument("--overlay", action="store_true", help="Overlay onto an existing sandbox DB (safe PK offsets, preserve QueryStore progress, clean OpenELIS prior patient rows).")
     p_build.add_argument("--shr-base-url", default="http://shr-hapi:8080/fhir")
     p_build.add_argument("--source-release", default="datasets-v0.2.0")
 
@@ -2015,6 +2181,8 @@ def main(argv: list[str] | None = None) -> int:
     p_load_shr.add_argument("--ndjson", type=Path, required=True)
     p_load_shr.add_argument("--shr-url", default="http://127.0.0.1:8090/fhir")
     p_load_shr.add_argument("--workers", type=int, default=1, help="Parallel worker threads for patient bundles (line 1 runs first synchronously).")
+    p_load_shr.add_argument("--replace-patients", action="store_true", help="Delete existing SHR resources for patients listed in --corpus-manifest before loading.")
+    p_load_shr.add_argument("--corpus-manifest", type=Path, help="Path to corpus-manifest.json (required with --replace-patients).")
 
     p_verify = sub.add_parser("verify-live", help="Verify cross-store projection invariants against running sandbox.")
     p_verify.add_argument("--corpus-dir", type=Path, required=True)
@@ -2030,9 +2198,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
-        inputs = load_cohort_inputs(args.openmrs_patients_dir, "openmrs", args.openmrs_baseline_dir)
-        if args.synthea_patients_dir:
-            inputs.extend(load_cohort_inputs(args.synthea_patients_dir, "synthea", args.synthea_baseline_dir))
+        if not args.openmrs_patients_dir and not args.cohort_run_dir:
+            parser.error("Provide at least one of --openmrs-patients-dir or --cohort-run-dir")
+        if args.cohort_run_dir:
+            inputs = load_cfd_cohort_run_inputs(
+                args.cohort_run_dir,
+                variant=args.cohort_variant,
+                openmrs_baseline_dir=args.openmrs_baseline_dir,
+                synthea_baseline_dir=args.synthea_baseline_dir,
+            )
+        else:
+            inputs = load_cohort_inputs(args.openmrs_patients_dir, "openmrs", args.openmrs_baseline_dir)
+            if args.synthea_patients_dir:
+                inputs.extend(load_cohort_inputs(args.synthea_patients_dir, "synthea", args.synthea_baseline_dir))
         if args.patients:
             wanted = {s.strip() for s in args.patients.split(",") if s.strip()}
             inputs = [p for p in inputs if str(p.manifest["patient_id"]) in wanted]
@@ -2048,6 +2226,7 @@ def main(argv: list[str] | None = None) -> int:
             args.output_dir,
             shr_base_url=args.shr_base_url,
             source_release=args.source_release,
+            overlay=args.overlay,
         )
         print(json.dumps(manifest["totals"], indent=2))
         return 0
@@ -2055,8 +2234,45 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "load-shr":
         import concurrent.futures
         import time
+        import urllib.error
 
         shr_url = args.shr_url.rstrip("/")
+        if args.replace_patients:
+            if not args.corpus_manifest or not args.corpus_manifest.is_file():
+                parser.error("--replace-patients requires an existing --corpus-manifest")
+            manifest = json.loads(args.corpus_manifest.read_text(encoding="utf-8"))
+            deleted_total = 0
+            for pat in manifest.get("patients") or []:
+                puuid = pat["patient_uuid"]
+                for rtype in SHR_PATIENT_RESOURCE_TYPES:
+                    while True:
+                        search_url = f"{shr_url}/{rtype}?patient={puuid}&_count=500"
+                        _, bundle = _http_json(search_url, method="GET", timeout=60)
+                        entries = bundle.get("entry") or []
+                        if not entries:
+                            break
+                        for entry in entries:
+                            rid = (entry.get("resource") or {}).get("id")
+                            if not rid:
+                                continue
+                            try:
+                                _http_json(f"{shr_url}/{rtype}/{rid}", method="DELETE", timeout=60)
+                                deleted_total += 1
+                            except urllib.error.HTTPError as exc:
+                                if exc.code not in (404, 410):
+                                    raise
+            print(f"  replaced prior SHR resources: deleted {deleted_total} resource(s)", flush=True)
+            if deleted_total > 0:
+                expunge_params = {
+                    "resourceType": "Parameters",
+                    "parameter": [
+                        {"name": "expungeDeletedResources", "valueBoolean": True},
+                        {"name": "expungePreviousVersions", "valueBoolean": True},
+                        {"name": "limit", "valueInteger": max(10000, deleted_total * 4)},
+                    ],
+                }
+                _http_json(f"{shr_url}/$expunge", method="POST", payload=expunge_params, timeout=180)
+                print("  expunged deleted SHR resources before transaction reload", flush=True)
         workers = max(1, int(args.workers))
 
         def post_bundle(item: tuple[int, str]) -> int:
